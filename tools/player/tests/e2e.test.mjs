@@ -1,0 +1,205 @@
+// End-to-end test: real headless Chrome + serve.py on a tiny fixture series (tests/fixture, 2 short
+// episodes). Drives the page over the Chrome DevTools Protocol, no npm packages needed.
+// Run: node --experimental-websocket --test tools/player/tests/      (Node 22+: flag not needed)
+// Skipped when no Chrome/Chromium is installed. Set CHROME=/path/to/chrome to choose one.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SERVE = path.join(HERE, '..', 'serve.py');
+const FIXTURE = path.join(HERE, 'fixture');
+
+function findChrome() {
+  for (const c of [process.env.CHROME, 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'].filter(Boolean)) {
+    try { return execFileSync('which', [c]).toString().trim() || (fs.existsSync(c) ? c : null); } catch {}
+    if (fs.existsSync(c)) return c;
+  }
+  return null;
+}
+const freePort = () => new Promise((ok) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => ok(p)); }); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function waitHttp(url, ms = 10000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { try { if ((await fetch(url)).ok) return; } catch {} await sleep(100); }
+  throw new Error('server did not start: ' + url);
+}
+
+// minimal DevTools Protocol client
+class CDP {
+  constructor(ws) {
+    this.ws = ws; this.id = 0; this.pending = new Map(); this.handlers = {};
+    ws.onmessage = (m) => {
+      const msg = JSON.parse(m.data);
+      if (msg.id && this.pending.has(msg.id)) {
+        const { ok, fail } = this.pending.get(msg.id); this.pending.delete(msg.id);
+        msg.error ? fail(new Error(msg.error.message)) : ok(msg.result);
+      } else if (msg.method) (this.handlers[msg.method] || []).forEach((h) => h(msg.params));
+    };
+  }
+  static async connect(url) {
+    const ws = new WebSocket(url);
+    await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error('CDP connect failed')); });
+    return new CDP(ws);
+  }
+  send(method, params = {}) {
+    const id = ++this.id;
+    return new Promise((ok, fail) => { this.pending.set(id, { ok, fail }); this.ws.send(JSON.stringify({ id, method, params })); });
+  }
+  on(method, fn) { (this.handlers[method] ||= []).push(fn); }
+  async eval(expression) {
+    const r = await this.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+    return r.result.value;
+  }
+  async waitFor(expression, what, ms = 8000) {
+    const end = Date.now() + ms;
+    let last;
+    while (Date.now() < end) {
+      try { last = await this.eval(expression); if (last) return last; } catch (e) { last = e.message; }
+      await sleep(100);
+    }
+    throw new Error(`timed out waiting for ${what} (${expression}) -> ${JSON.stringify(last)}`);
+  }
+  close() { this.ws.close(); }
+}
+
+const chrome = findChrome();
+const hasWS = typeof WebSocket !== 'undefined';
+
+test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromium found' : !hasWS ? 'needs WebSocket: node --experimental-websocket' : false, timeout: 90000 }, async (t) => {
+  const port = await freePort();
+  const python = process.env.PYTHON || 'python3';
+  const server = spawn(python, [SERVE, FIXTURE, '--port', String(port)], { stdio: 'ignore' });
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'songngu-e2e-'));
+  const browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+    '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required', '--mute-audio',
+    '--no-sandbox', '--window-size=1280,900', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], detached: true });
+  t.after(async () => {
+    server.kill();
+    if (browser.exitCode === null) {
+      const gone = new Promise((r) => browser.once('exit', r));
+      try { process.kill(-browser.pid, 'SIGKILL'); } catch { browser.kill('SIGKILL'); }   // Chrome and its helper processes
+      await gone;
+    }
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch {}   // temp dir: best effort
+  });
+
+  const debugPort = await new Promise((ok, fail) => {
+    let buf = '';
+    browser.stderr.on('data', (d) => { buf += d; const m = buf.match(/DevTools listening on ws:\/\/[^:]+:(\d+)\//); if (m) ok(m[1]); });
+    browser.on('exit', () => fail(new Error('Chrome exited: ' + buf.slice(-500))));
+  });
+  const base = `http://127.0.0.1:${port}/`;
+  await waitHttp(base + 'media/_list');
+  const pages = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json();
+  const cdp = await CDP.connect(pages.find((p) => p.type === 'page').webSocketDebuggerUrl);
+  t.after(() => cdp.close());
+
+  const errors = [];
+  cdp.on('Runtime.exceptionThrown', (p) => errors.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text));
+  cdp.on('Runtime.consoleAPICalled', (p) => { if (p.type === 'error') errors.push(p.args.map((a) => a.value ?? a.description).join(' ')); });
+  cdp.on('Log.entryAdded', (p) => { if (p.entry.level === 'error') errors.push(`${p.entry.text} ${p.entry.url || ''}`); });
+  await cdp.send('Runtime.enable'); await cdp.send('Log.enable'); await cdp.send('Page.enable');
+
+  await cdp.send('Page.navigate', { url: base + '#Demo/0001' });
+  await cdp.waitFor("document.title.startsWith('Demo 0001')", 'episode 0001 to open');
+  await cdp.waitFor('video.readyState >= 1', 'video metadata');   // the page seeks to the saved position on load
+
+  await t.test('episode list and lines are shown', async () => {
+    await cdp.waitFor("document.querySelectorAll('#episodes li[data-ep]').length === 2", 'two episodes');
+    assert.equal(await cdp.eval("document.querySelectorAll('#lines li').length"), 4);
+    assert.equal(await cdp.eval("document.querySelector('#btn-signin').hidden"), true);
+  });
+
+  await t.test('bilingual subtitle follows the video time', async () => {
+    await cdp.eval("video.pause(); video.currentTime = 3.0; true");
+    // text without the furigana (<rt>) that sits inside the Japanese line
+    const ja = "(() => { const d = document.querySelector('#sub-ja').cloneNode(true); d.querySelectorAll('rt').forEach((r) => r.remove()); return d.textContent; })()";
+    await cdp.waitFor(`${ja} === '宿題を手伝ってよ。'`, 'Japanese line 2');
+    assert.match(await cdp.eval("document.querySelector('#sub-ja').innerHTML"), /<ruby>宿題<rt>しゅくだい<\/rt><\/ruby>/);
+    assert.equal(await cdp.eval("document.querySelector('#sub-vi').textContent.trim()"), 'Giúp tớ làm bài tập đi.');
+  });
+
+  await t.test('subtitle shift moves the subtitles and the text track', async () => {
+    await cdp.eval("document.querySelector('#off-later').click(); document.querySelector('#off-later').click(); true");
+    assert.equal(await cdp.eval("document.querySelector('#off-label').textContent"), 'Phụ đề +1.0s');
+    await cdp.waitFor("document.querySelector('#sub-vi').textContent.includes('(Nobita) Doraemon!')", 'line 1 after +1 s');
+    assert.equal(await cdp.eval('video.textTracks[0].cues[1].startTime'), 3.2);
+    await cdp.eval("document.querySelector('#off-earlier').click(); document.querySelector('#off-earlier').click(); true");
+    assert.equal(await cdp.eval("document.querySelector('#off-label').textContent"), 'Phụ đề ±0s');
+    await cdp.waitFor("document.querySelector('#sub-vi').textContent.includes('bài tập')", 'line 2 again');
+  });
+
+  await t.test('subtitles are also a text track (fullscreen of the video alone, iPhone)', async () => {
+    const cues = await cdp.eval('[...video.textTracks[0].cues].map((c) => [c.startTime, c.text])');
+    assert.equal(cues.length, 4);
+    assert.deepEqual(cues[1], [2.2, '宿題を手伝ってよ。\nGiúp tớ làm bài tập đi.']);
+    assert.equal(await cdp.eval('video.textTracks[0].mode'), 'hidden');      // our overlay is used outside fullscreen
+    assert.equal(await cdp.eval("video.getAttribute('controlslist')"), 'nofullscreen');
+  });
+
+  await t.test('word card shows the Vietnamese meaning and saves to the notebook', async () => {
+    await cdp.eval("[...document.querySelectorAll('#subs .w')].find((w) => w.textContent.includes('宿題')).click(); true");
+    await cdp.waitFor("!document.querySelector('#popup').hidden", 'word popup');
+    assert.equal(await cdp.eval("document.querySelector('#w-meaning').textContent"), 'bài tập về nhà');
+    await cdp.eval("document.querySelector('#w-star').click(); document.querySelector('#w-close').click(); true");
+    await cdp.eval("document.querySelector('.tabs button[data-tab=notebook]').click(); true");
+    await cdp.waitFor("document.querySelector('#notebook').textContent.includes('宿題')", 'saved word in notebook');
+  });
+
+  await t.test('Anki export contains the saved word with meaning and furigana', async () => {
+    await cdp.eval('download = (name, text) => { window.__dl = { name, text }; }; document.querySelector("#nb-anki").click(); true');
+    const dl = await cdp.waitFor('window.__dl', 'export');
+    const rows = dl.text.trim().split('\n');
+    assert.equal(rows[0], '#separator:tab');
+    const cols = rows[3].split('\t');
+    assert.deepEqual(cols.slice(0, 3), ['宿題', 'しゅくだい', 'bài tập về nhà']);
+    assert.match(cols[5], /宿題\[しゅくだい\]/);
+    assert.equal(cols[6], 'Giúp tớ làm bài tập đi.');
+  });
+
+  await t.test('analysis tab explains the line word by word', async () => {
+    await cdp.eval("document.querySelector('.tabs button[data-tab=analysis]').click(); true");
+    await cdp.waitFor("document.querySelector('#analysis').textContent.includes('giúp đỡ')", 'meaning of 手伝う');
+  });
+
+  await t.test('dictation grades a correct kana answer as 100%', async () => {
+    await cdp.eval("document.querySelector('[data-mode=dictation]').click(); practiceGoto(1, false); true");
+    await cdp.eval(`const i = document.querySelector('#dict-input'); i.value = 'しゅくだいをてつだってよ';
+      i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); true`);
+    await cdp.waitFor("document.querySelector('#dict-score').textContent.includes('100%')", 'dictation score');
+    await cdp.eval("document.querySelector('[data-mode=watch]').click(); true");
+  });
+
+  await t.test('editing the #episode in the address bar switches episode', async () => {
+    await cdp.eval("location.hash = '#Demo/0002'; true");
+    await cdp.waitFor("document.title.startsWith('Demo 0002')", 'episode 0002');
+    assert.equal(await cdp.eval("document.querySelectorAll('#lines li').length"), 2);
+    assert.equal(await cdp.eval('video.textTracks[0].cues.length'), 2);
+  });
+
+  await t.test('video streams from the local server and plays', async () => {
+    await cdp.eval('video.muted = true; video.currentTime = 0; video.play(); true');
+    await cdp.waitFor('video.currentTime > 0.5', 'playback');
+    await cdp.eval('video.pause(); true');
+  });
+
+  await t.test('phone layout: no sideways scrolling, subtitles visible', async () => {
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 2, mobile: true });
+    await sleep(300);
+    assert.ok(await cdp.eval('document.documentElement.scrollWidth <= 375'), 'page wider than the phone');
+    assert.ok(await cdp.eval("document.querySelector('#subs').getBoundingClientRect().height > 40"));
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+  });
+
+  await t.test('no errors in the console', () => {
+    assert.deepEqual(errors, []);
+  });
+});

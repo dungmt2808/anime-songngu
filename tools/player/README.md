@@ -108,6 +108,30 @@ Mở web trên điện thoại, vào **⚙ → Nguồn video → Google Drive**,
 
 Tuỳ chọn: điền `driveFolderId` trong `config.js` bằng ID thư mục phim (phần cuối URL của thư mục trên Drive). Web sẽ chỉ tìm file trong thư mục đó.
 
+## Test
+
+```bash
+node --experimental-websocket --test tools/player/tests/
+```
+Chạy từ thư mục `anime/`. Cần Node 20 trở lên, `python3`, và Chrome hoặc Chromium (không có Chrome thì phần end-to-end tự bỏ qua). Không cần cài gói npm nào.
+
+- `tests/unit.test.mjs`: nạp thẳng các file trong `web/` vào Node với một DOM giả, kiểm tra:
+  - đồng bộ sổ tay (bản mới hơn thắng, xóa cũng được đồng bộ);
+  - tìm câu theo thời gian, có tính độ lệch phụ đề;
+  - furigana kiểu Anki, xuất Anki/CSV;
+  - chấm chép chính tả;
+  - phần Drive (API giả lập): phân trang, file trùng tên, id cũ, token hết hạn, lưu sổ tay;
+  - service worker stream video (Range, `bytes=-N`, lỗi từ Drive).
+- `tests/e2e.test.mjs`: chạy `serve.py` với bộ phim mẫu `tests/fixture/` (2 tập vài giây, dữ liệu tạo bằng `build_data.py`), mở Chrome headless rồi kiểm tra:
+  - phụ đề hai thứ tiếng theo thời gian video, nút lệch phụ đề;
+  - text track dùng khi phóng to riêng video;
+  - thẻ từ có nghĩa, lưu vào sổ tay, xuất Anki;
+  - tab Phân tích, chép chính tả, đổi tập bằng `#tập` trên URL;
+  - phát video, giao diện điện thoại, không có lỗi trong console.
+
+Trên GitHub, workflow `.github/workflows/pages.yml` chạy các test này mỗi lần push. Test hỏng thì không deploy lên Pages.
+Muốn tạo lại bộ phim mẫu: sửa các file `.srt` trong `tests/fixture/` rồi chạy `python3.11 tools/player/build_data.py tools/player/tests/fixture --series Demo`.
+
 ## Cách web phát video riêng tư từ Drive
 
 Thẻ `<video>` không gửi kèm được mã đăng nhập, nên web dùng một service worker (`sw.js`) làm trung gian:

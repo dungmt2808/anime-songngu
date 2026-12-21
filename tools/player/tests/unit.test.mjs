@@ -1,0 +1,244 @@
+// Unit tests for the web player's logic. Run: node --test tools/player/tests/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadPage, loadServiceWorker, mockFetch, readFixture } from './harness.mjs';
+
+const PAGE = ['config.js', 'drive.js', 'app.js', 'practice.js'];
+const ep1 = readFixture('Demo-0001.sub.json');
+
+// ---------- app.js ----------
+test('merge: newest entry wins in each direction, deletions sync as tombstones', () => {
+  const { ev } = loadPage(PAGE);
+  const merge = ev('merge');
+  const a = { words: { x: { b: 'old', ts: 1 }, y: { b: 'mine', ts: 5 } }, shifts: { 'D/1': { v: 1, ts: 9 } } };
+  const b = { words: { x: { b: 'new', ts: 2 }, y: { del: 1, ts: 3 }, z: { b: 'z', ts: 1 } }, progress: { 'D/1': { t: 5, ts: 1 } } };
+  const m = merge(a, b);
+  assert.equal(m.words.x.b, 'new');          // remote newer
+  assert.equal(m.words.y.b, 'mine');         // local newer than the remote deletion
+  assert.equal(m.words.z.b, 'z');
+  assert.equal(m.shifts['D/1'].v, 1);
+  assert.equal(m.progress['D/1'].t, 5);
+  assert.deepEqual(Object.keys(m).sort(), ['history', 'lines', 'progress', 'shifts', 'words']);
+  assert.equal(merge(null, b).words.z.b, 'z');
+  assert.equal(merge({ words: { y: { b: 'mine', ts: 1 } } }, b).words.y.del, 1);   // newer deletion wins
+});
+
+test('lineAt finds the line on screen, honouring the per-episode subtitle shift', () => {
+  const { ctx, ev } = loadPage(PAGE);
+  ctx.__ep = ep1;
+  ev('ep = __ep');
+  const lineAt = ev('lineAt');
+  assert.equal(lineAt(0.1), -1);             // before the first line
+  assert.equal(lineAt(0.5), 0);
+  assert.equal(lineAt(3.0), 1);
+  assert.equal(lineAt(100), ep1.lines.length - 1);
+  ev("state.shifts['Demo/0001'] = { v: 1.0, ts: 1 }");   // subtitles 1 s later
+  assert.equal(lineAt(3.0), 0);
+  assert.equal(lineAt(3.3), 1);
+  ev("state.shifts['Demo/0001'] = { v: -1.0, ts: 1 }");  // 1 s earlier
+  assert.equal(lineAt(1.3), 1);
+});
+
+test('text helpers: plain text, Anki furigana, HTML escaping, time format', () => {
+  const { ev } = loadPage(PAGE);
+  const line = ep1.lines[1];                   // 宿題を手伝ってよ。
+  assert.equal(ev('plain')(line), '宿題を手伝ってよ。');
+  const furi = ev('ankiFuri')(line);
+  assert.match(furi, /宿題\[しゅくだい\]/);
+  assert.match(furi, /手伝\[てつだ\]って/);
+  assert.equal(ev('ankiFuri')(line, 0), '<b> 宿題[しゅくだい]</b>を 手伝[てつだ]ってよ。');
+  assert.equal(ev('htmlMark')(line, 0), '<b>宿題</b>を手伝ってよ。');
+  assert.equal(ev('esc')('<a href="x">&'), '&lt;a href=&quot;x&quot;&gt;&amp;');
+  assert.equal(ev('fmt')(125.9), '2:05');
+  // the speaker tag （のび太） is kept out of the clickable words
+  assert.ok(ep1.lines[0].t.some((t) => t.sp));
+  assert.equal(ev('plain')(ep1.lines[0]), 'ドラえもん！');
+});
+
+test('Anki export: header lines, tab-separated, no tabs or newlines leaking from cells', () => {
+  const { ctx, ev } = loadPage(PAGE);
+  ev('download = (name, text, type) => { __dl = { name, text, type }; }');
+  const row = ev('wordRow')({ b: '宿題', r: 'しゅくだい', m: 'bài tập\tvề nhà', c: '名詞', ja: '<b>宿題</b>を…', furi: 'f', vi: 'Giúp\ntớ', s: 'Demo', ep: '0001', at: 2.2 });
+  ev('exportList')('anki', [row], ev('WORD_COLS'), 'tu');
+  const lines = ctx.__dl.text.split('\n');
+  assert.equal(lines[0], '#separator:tab');
+  assert.equal(lines[1], '#html:true');
+  assert.equal(lines[2], '#columns:Từ\tCách đọc\tNghĩa\tTừ loại\tCâu ví dụ\tCâu (furigana)\tDịch câu\tNguồn');
+  assert.deepEqual(lines[3].split('\t'), ['宿題', 'しゅくだい', 'bài tập về nhà', 'Danh từ', '<b>宿題</b>を…', 'f', 'Giúp tớ', 'Demo 0001 0:02']);
+  assert.match(ctx.__dl.name, /^tu-anki-\d{4}-\d\d-\d\d\.txt$/);
+});
+
+test('CSV export: BOM for Excel, quoted cells, <b> stripped', () => {
+  const { ctx, ev } = loadPage(PAGE);
+  ev('download = (name, text, type) => { __dl = { name, text, type }; }');
+  ev('exportList')('csv', [['<b>宿題</b>', 'say "hi", ok']], ['A', 'B'], 'x');
+  assert.equal(ctx.__dl.text, '﻿"A","B"\r\n"宿題","say ""hi"", ok"');
+  ctx.__dl = null;
+  ev('exportList')('csv', [], ['A'], 'x');      // nothing to export -> no file
+  assert.equal(ctx.__dl, null);
+});
+
+// ---------- practice.js (dictation) ----------
+test('dictation: normalisation, targets and scoring', () => {
+  const { ev } = loadPage(PAGE);
+  const norm = ev('norm'), targets = ev('targets'), align = ev('align');
+  assert.equal(norm('ドラエモン！'), 'どらえもん');               // katakana -> hiragana, punctuation dropped
+  assert.equal(norm('ＡＢＣ１２３　です。'), 'abc123です');       // full-width -> half-width
+  const tg = targets(ep1.lines[1]);
+  assert.equal(tg.reading, 'しゅくだいをてつだってよ');
+  assert.equal(tg.surface, '宿題を手伝ってよ');
+  assert.equal(align(tg.reading, norm('しゅくだいをてつだってよ')).score, 1);
+  assert.equal(align(tg.surface, norm('宿題を手伝ってよ。')).score, 1);
+  const half = align(tg.reading, 'しゅくだい');
+  assert.ok(half.score > 0.3 && half.score < 0.6, String(half.score));
+  assert.deepEqual([...half.ok.slice(0, 5)], [true, true, true, true, true]);   // copy: array from the vm realm
+  assert.equal(align('', '').score, 1);
+});
+
+// ---------- drive.js ----------
+const driveFile = (id, name, size = 10) => ({ id, name, size: String(size) });
+
+test('local server is only probed over http or on localhost', async () => {
+  const { ev } = loadPage(PAGE);
+  const isLocal = ev('isLocalServer');
+  assert.equal(isLocal({ protocol: 'http:', hostname: '192.168.1.5' }), true);
+  assert.equal(isLocal({ protocol: 'https:', hostname: 'localhost' }), true);
+  assert.equal(isLocal({ protocol: 'https:', hostname: 'dungmt2808.github.io' }), false);
+
+  const fetch = mockFetch(() => ({ status: 404 }));
+  const hosted = loadPage(PAGE, { location: 'https://dungmt2808.github.io/anime-songngu/', fetch });
+  assert.equal(await hosted.ev('new LocalSource().available()'), false);
+  assert.equal(fetch.calls.length, 0);
+});
+
+test('Drive list(): all pages read, newest copy of a name wins, stale cached ids dropped', async () => {
+  const pages = {
+    '': { nextPageToken: 'p2', files: [driveFile('NEW', 'Demo.index.json'), driveFile('S1', 'Demo-0001.sub.json'), driveFile('x', 'notes.txt')] },
+    p2: { files: [driveFile('OLD', 'Demo.index.json'), driveFile('V', 'Demo.vocab.json')] },
+  };
+  const fetch = mockFetch((u) => ({ body: pages[u.searchParams.get('pageToken') || ''] }));
+  const { ctx, ev } = loadPage(PAGE, { fetch });
+  ctx.localStorage.setItem('driveIds', JSON.stringify({ 'Gone.sub.json': { id: 'gone' }, 'Demo-0001.mp4': { id: 'vid' } }));
+  ev("__d = new DriveSource({ googleClientId: 'cid' }); __d.token = 'tok'; __d.expires = Date.now() + 3600e3");
+  assert.deepEqual([...await ev('__d.list()')], ['Demo.index.json']);
+  const ids = ev('__d.ids');
+  assert.equal(ids['Demo.index.json'].id, 'NEW');
+  assert.equal(ids['Demo.vocab.json'].id, 'V');
+  assert.equal(ids['notes.txt'], undefined);
+  assert.equal(ids['Gone.sub.json'], undefined);          // no longer on Drive
+  assert.equal(ids['Demo-0001.mp4'].id, 'vid');           // videos are looked up on demand, keep them
+  assert.deepEqual(JSON.parse(ctx.localStorage.getItem('driveIds'))['Demo.index.json'], { id: 'NEW', size: 10 });
+  const first = fetch.calls[0];
+  assert.equal(first.init.headers.Authorization, 'Bearer tok');
+  assert.equal(first.url.searchParams.get('orderBy'), 'modifiedTime desc');
+  assert.match(first.url.searchParams.get('q'), /mimeType = 'application\/json'.*and trashed = false$/);
+  assert.equal(fetch.calls.length, 2);
+});
+
+test('Drive folder setting restricts every query to that folder', async () => {
+  const fetch = mockFetch(() => ({ body: { files: [] } }));
+  const { ev } = loadPage(PAGE, { fetch });
+  ev("__d = new DriveSource({ googleClientId: 'cid', driveFolderId: 'FOLDER' }); __d.token = 't'; __d.expires = Date.now() + 3600e3");
+  await ev('__d.list()');
+  assert.match(fetch.calls[0].url.searchParams.get('q'), /and 'FOLDER' in parents$/);
+});
+
+test("Drive find(): escapes quotes, prefers the newest file, caches the id", async () => {
+  const fetch = mockFetch(() => ({ body: { files: [driveFile('A1', "Nobita's.mp4", 99)] } }));
+  const { ev } = loadPage(PAGE, { fetch });
+  ev("__d = new DriveSource({ googleClientId: 'cid' }); __d.token = 't'; __d.expires = Date.now() + 3600e3");
+  assert.deepEqual({ ...await ev(`__d.find("Nobita's.mp4")`) }, { id: 'A1', size: 99 });
+  assert.match(fetch.calls[0].url.searchParams.get('q'), /^name = 'Nobita\\'s\.mp4'/);
+  assert.equal(fetch.calls[0].url.searchParams.get('orderBy'), 'modifiedTime desc');
+  await ev(`__d.find("Nobita's.mp4")`);
+  assert.equal(fetch.calls.length, 1);
+});
+
+test('Drive json(): a re-uploaded file (stale id) is looked up again once', async () => {
+  const fetch = mockFetch((u) => {
+    if (u.pathname.endsWith('/files/OLD')) return { status: 404, body: 'gone' };
+    if (u.pathname.endsWith('/files/NEW')) return { body: { ok: true } };
+    return { body: { files: [driveFile('NEW', 'Demo.vocab.json')] } };
+  });
+  const { ctx, ev } = loadPage(PAGE, { fetch });
+  ctx.localStorage.setItem('driveIds', JSON.stringify({ 'Demo.vocab.json': { id: 'OLD', size: 1 } }));
+  ev("__d = new DriveSource({ googleClientId: 'cid' }); __d.token = 't'; __d.expires = Date.now() + 3600e3");
+  assert.equal((await ev("__d.json('Demo.vocab.json')")).ok, true);
+  assert.equal(ev('__d.ids')['Demo.vocab.json'].id, 'NEW');
+});
+
+test('Drive: an expired token turns into a sign-in request', async () => {
+  const fetch = mockFetch(() => ({ status: 401, body: 'expired' }));
+  const { ev } = loadPage(PAGE, { fetch });
+  ev("__d = new DriveSource({ googleClientId: 'cid' }); __d.token = 't'; __d.expires = Date.now() + 3600e3");
+  await assert.rejects(ev('__d.list()'), { message: 'signin' });
+  assert.equal(ev('__d.signedIn()'), false);
+});
+
+test('Drive videoURL(): through the service worker when it controls the page, else a direct URL', async () => {
+  const withSw = loadPage(PAGE, { navigator: { serviceWorker: { controller: {} } } });
+  withSw.ev("__d = new DriveSource({ googleClientId: 'cid' }); __d.token = 'a b'; __d.expires = Date.now() + 3600e3; __d.ids['v.mp4'] = { id: 'VID', size: 123 }");
+  assert.equal(await withSw.ev("__d.videoURL('v.mp4')"), 'gdrive/VID?t=a%20b&size=123');
+  const noSw = loadPage(PAGE);
+  noSw.ev("__d = new DriveSource({ googleClientId: 'cid' }); __d.token = 'tok'; __d.expires = Date.now() + 3600e3; __d.ids['v.mp4'] = { id: 'VID', size: 123 }");
+  assert.equal(await noSw.ev("__d.videoURL('v.mp4')"), 'https://www.googleapis.com/drive/v3/files/VID?alt=media&access_token=tok');
+});
+
+test('Drive saveState(): creates the app-data file once, then updates it in place', async () => {
+  const fetch = mockFetch((u, init) => (init.method === 'POST' ? { body: { id: 'STATE' } } : { body: {} }));
+  const { ev } = loadPage(PAGE, { fetch });
+  ev("__d = new DriveSource({ googleClientId: 'cid' }); __d.token = 't'; __d.expires = Date.now() + 3600e3");
+  await ev('__d.saveState({ words: {} })');
+  await ev('__d.saveState({ words: { a: 1 } })');
+  assert.equal(fetch.calls[0].init.method, 'POST');
+  assert.match(fetch.calls[0].url.href, /uploadType=multipart/);
+  assert.equal(fetch.calls[1].init.method, 'PATCH');
+  assert.match(fetch.calls[1].url.pathname, /\/files\/STATE$/);
+  assert.equal(fetch.calls[1].init.body, '{"words":{"a":1}}');
+});
+
+// ---------- sw.js (video streaming proxy) ----------
+function swWith(handler) {
+  const fetch = mockFetch(handler);
+  return { ...loadServiceWorker({ fetch }), fetch };
+}
+const videoBody = (n) => ({ status: 206, body: 'x'.repeat(n), headers: { 'content-type': 'video/mp4', 'content-length': String(n) } });
+
+test('service worker forwards a byte range with the token and rebuilds Content-Range', async () => {
+  const { ev, fetch } = swWith(() => videoBody(100));
+  const res = await ev('streamDrive')('FILE', 'tok', 1000, new Request('https://example.github.io/gdrive/FILE', { headers: { range: 'bytes=100-199' } }));
+  assert.equal(res.status, 206);
+  assert.equal(res.headers.get('content-range'), 'bytes 100-199/1000');
+  assert.equal(fetch.calls[0].init.headers.Authorization, 'Bearer tok');
+  assert.equal(fetch.calls[0].init.headers.Range, 'bytes=100-199');
+  assert.equal(fetch.calls[0].url.href, 'https://www.googleapis.com/drive/v3/files/FILE?alt=media');
+});
+
+test('service worker turns a suffix range (bytes=-N) into an absolute one', async () => {
+  const { ev, fetch } = swWith(() => videoBody(100));
+  const res = await ev('streamDrive')('F', 't', 1000, new Request('https://e/gdrive/F', { headers: { range: 'bytes=-100' } }));
+  assert.equal(fetch.calls[0].init.headers.Range, 'bytes=900-');
+  assert.equal(res.headers.get('content-range'), 'bytes 900-999/1000');
+});
+
+test('service worker: whole file, ignored range, and Drive errors', async () => {
+  let r = await swWith(() => ({ status: 200, body: 'y'.repeat(1000) })).ev('streamDrive')('F', 't', 1000, new Request('https://e/gdrive/F'));
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('content-length'), '1000');
+  r = await swWith(() => ({ status: 200, body: 'y'.repeat(1000), headers: { 'content-length': '1000' } }))
+    .ev('streamDrive')('F', 't', 1000, new Request('https://e/gdrive/F', { headers: { range: 'bytes=500-' } }));
+  assert.equal(r.headers.get('content-range'), 'bytes 0-999/1000');     // server sent everything from 0
+  r = await swWith(() => ({ status: 403, body: 'quota' })).ev('streamDrive')('F', 't', 1000, new Request('https://e/gdrive/F'));
+  assert.equal(r.status, 403);
+  assert.equal(await r.text(), 'quota');
+});
+
+test('service worker only answers its own gdrive/ URLs', () => {
+  const { listeners } = swWith(() => videoBody(1));
+  const answered = [];
+  const send = (url) => listeners.fetch({ request: new Request(url), respondWith: (p) => answered.push(url) });
+  send('https://example.github.io/anime-songngu/gdrive/ABC_d-1?t=x&size=5');
+  send('https://example.github.io/anime-songngu/app.js');
+  send('https://other.site/gdrive/ABC');
+  assert.deepEqual(answered, ['https://example.github.io/anime-songngu/gdrive/ABC_d-1?t=x&size=5']);
+});

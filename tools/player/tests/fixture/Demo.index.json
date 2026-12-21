@@ -1,0 +1,323 @@
+{
+"series": "Demo",
+"episodes": [
+{
+"id": "0001",
+"video": "Demo-0001.webm",
+"sub": "Demo-0001.sub.json",
+"title": "",
+"lines": 4,
+"vi": true
+},
+{
+"id": "0002",
+"video": "Demo-0002.webm",
+"sub": "Demo-0002.sub.json",
+"title": "",
+"lines": 2,
+"vi": true
+}
+],
+"grammar": {
+"te_iru": {
+"name": "～ている / ～てる",
+"level": "N5",
+"vi": "Đang làm gì đó, hoặc trạng thái kéo dài sau khi việc đã xảy ra (đang mặc, đã đến rồi...). Văn nói hay rút gọn thành ～てる.",
+"n": 0
+},
+"te_shimau": {
+"name": "～てしまう / ～ちゃう",
+"level": "N4",
+"vi": "Làm xong hẳn, hoặc lỡ làm (tiếc nuối): \"...mất rồi\". Văn nói: ～ちゃう / ～じゃう.",
+"n": 0
+},
+"te_kudasai": {
+"name": "～てください",
+"level": "N5",
+"vi": "Lịch sự nhờ/bảo ai làm gì: \"hãy... / làm ơn...\".",
+"n": 0
+},
+"te_kureru": {
+"name": "～てくれる",
+"level": "N4",
+"vi": "Ai đó làm gì CHO MÌNH (mình được lợi). くれ / くれよ ở cuối câu = \"...cho tớ đi\".",
+"n": 0
+},
+"te_ageru": {
+"name": "～てあげる",
+"level": "N4",
+"vi": "Mình làm gì CHO NGƯỜI KHÁC.",
+"n": 0
+},
+"te_morau": {
+"name": "～てもらう",
+"level": "N4",
+"vi": "Được ai đó làm cho / nhờ ai đó làm.",
+"n": 0
+},
+"te_oku": {
+"name": "～ておく / ～とく",
+"level": "N4",
+"vi": "Làm sẵn, làm trước để chuẩn bị; hoặc để nguyên như vậy.",
+"n": 0
+},
+"te_miru": {
+"name": "～てみる",
+"level": "N4",
+"vi": "Thử làm gì đó.",
+"n": 0
+},
+"te_iku": {
+"name": "～ていく",
+"level": "N4",
+"vi": "Làm rồi đi; hoặc thay đổi dần từ bây giờ về sau.",
+"n": 0
+},
+"te_kuru": {
+"name": "～てくる",
+"level": "N4",
+"vi": "Làm rồi quay lại; hoặc thay đổi dần cho tới bây giờ; hoặc hướng về phía người nói.",
+"n": 0
+},
+"te_mo_ii": {
+"name": "～てもいい",
+"level": "N4",
+"vi": "Được phép làm: \"...cũng được / ...được không?\".",
+"n": 0
+},
+"te_wa_dame": {
+"name": "～ては(ちゃ)だめ / いけない",
+"level": "N4",
+"vi": "Không được làm (cấm).",
+"n": 0
+},
+"nakereba": {
+"name": "～なければ / なきゃ / なくちゃ",
+"level": "N4",
+"vi": "Phải làm: \"...phải...\". (Gốc: ～なければならない; văn nói cắt còn なきゃ, なくちゃ.)",
+"n": 0
+},
+"naide": {
+"name": "～ないで",
+"level": "N4",
+"vi": "\"Đừng...\" (ở cuối câu), hoặc \"mà không...\".",
+"n": 0
+},
+"tai": {
+"name": "～たい",
+"level": "N5",
+"vi": "Muốn làm gì.",
+"n": 0
+},
+"nai": {
+"name": "～ない (phủ định)",
+"level": "N5",
+"vi": "Thể phủ định thân mật: \"không...\".",
+"n": 0
+},
+"ta": {
+"name": "～た (quá khứ)",
+"level": "N5",
+"vi": "Thể quá khứ thân mật: \"đã...\".",
+"n": 1
+},
+"tara": {
+"name": "～たら",
+"level": "N4",
+"vi": "\"Nếu... thì\" / \"Khi... thì\". Cuối câu: ～たら？ = \"...thì sao? / ...đi\" (gợi ý).",
+"n": 0
+},
+"ba": {
+"name": "～ば",
+"level": "N4",
+"vi": "Điều kiện: \"nếu... thì\".",
+"n": 0
+},
+"volitional": {
+"name": "～う / ～よう / ～ましょう",
+"level": "N4",
+"vi": "Rủ rê \"...nhé / ...thôi\" hoặc ý định \"định...\".",
+"n": 1
+},
+"masu": {
+"name": "～ます (lịch sự)",
+"level": "N5",
+"vi": "Đuôi lịch sự của động từ.",
+"n": 0
+},
+"desu": {
+"name": "～です (lịch sự)",
+"level": "N5",
+"vi": "Đuôi lịch sự: \"là...\".",
+"n": 0
+},
+"passive": {
+"name": "～れる / ～られる",
+"level": "N4",
+"vi": "Bị động (\"bị...\"), khả năng (\"có thể...\"), hoặc kính ngữ.",
+"n": 0
+},
+"causative": {
+"name": "～せる / ～させる",
+"level": "N4",
+"vi": "Sai khiến / cho phép: \"bắt (ai) làm, cho (ai) làm\".",
+"n": 0
+},
+"nasai": {
+"name": "～なさい",
+"level": "N5",
+"vi": "Mệnh lệnh nhẹ của người trên (bố mẹ, thầy cô): \"...đi!\".",
+"n": 0
+},
+"nagara": {
+"name": "～ながら",
+"level": "N4",
+"vi": "Vừa... vừa....",
+"n": 0
+},
+"sou_look": {
+"name": "～そう (trông có vẻ)",
+"level": "N4",
+"vi": "Trông có vẻ..., sắp....",
+"n": 0
+},
+"sou_hear": {
+"name": "～そうだ (nghe nói)",
+"level": "N4",
+"vi": "Nghe nói là....",
+"n": 0
+},
+"rashii": {
+"name": "～らしい",
+"level": "N4",
+"vi": "Hình như..., nghe nói...; hoặc \"đúng kiểu...\".",
+"n": 0
+},
+"mitai": {
+"name": "～みたい",
+"level": "N4",
+"vi": "Giống như..., hình như....",
+"n": 0
+},
+"kamoshirenai": {
+"name": "～かもしれない",
+"level": "N4",
+"vi": "Có lẽ..., không chừng....",
+"n": 0
+},
+"darou": {
+"name": "～だろう / ～でしょう",
+"level": "N4",
+"vi": "Phỏng đoán \"chắc là...\", hoặc hỏi lại \"...phải không?\".",
+"n": 0
+},
+"noda": {
+"name": "～んだ / ～のだ",
+"level": "N4",
+"vi": "Giải thích, nêu lý do hoặc nhấn mạnh cảm xúc. ～んですか = hỏi để hiểu tình huống.",
+"n": 0
+},
+"kara": {
+"name": "～から",
+"level": "N5",
+"vi": "Sau mệnh đề: \"vì...\" (lý do). Sau danh từ: \"từ...\".",
+"n": 0
+},
+"node": {
+"name": "～ので",
+"level": "N4",
+"vi": "Vì..., nên... (khách quan, lịch sự hơn から).",
+"n": 0
+},
+"kedo": {
+"name": "～けど / けれど",
+"level": "N4",
+"vi": "\"Nhưng...\"; cuối câu = nói lửng, mềm giọng.",
+"n": 0
+},
+"noni": {
+"name": "～のに",
+"level": "N4",
+"vi": "\"Vậy mà..., thế mà...\" (trái ý, bực bội); hoặc \"để...\".",
+"n": 0
+},
+"bakari": {
+"name": "～ばかり / ばっかり",
+"level": "N4",
+"vi": "\"Toàn là..., chỉ toàn...\". Vた+ばかり = vừa mới....",
+"n": 0
+},
+"sugiru": {
+"name": "～すぎる",
+"level": "N4",
+"vi": "Quá..., ...quá mức.",
+"n": 0
+},
+"koto_dekiru": {
+"name": "～ことができる",
+"level": "N4",
+"vi": "Có thể làm....",
+"n": 0
+},
+"koto_aru": {
+"name": "～ことがある",
+"level": "N4",
+"vi": "Đã từng... (Vた) / thỉnh thoảng có khi... (Vる).",
+"n": 0
+},
+"tsumori": {
+"name": "～つもり",
+"level": "N4",
+"vi": "Định..., có ý định....",
+"n": 0
+},
+"hazu": {
+"name": "～はず",
+"level": "N4",
+"vi": "Chắc chắn là..., lẽ ra....",
+"n": 0
+},
+"tte": {
+"name": "～って",
+"level": "N4",
+"vi": "Văn nói: trích dẫn \"(nói) là...\"; \"nghe nói...\"; hoặc thay cho は: \"...thì\".",
+"n": 0
+},
+"ja_nai": {
+"name": "～じゃない",
+"level": "N5",
+"vi": "\"Không phải là...\"; lên giọng cuối câu = \"chẳng phải... sao!\".",
+"n": 0
+},
+"ppanashi": {
+"name": "～っぱなし",
+"level": "N3",
+"vi": "Để nguyên (làm xong rồi bỏ đó, không dọn).",
+"n": 0
+},
+"yo": {
+"name": "よ (cuối câu)",
+"level": "N5",
+"vi": "Nhấn mạnh, báo cho người nghe điều họ chưa biết: \"...đấy!\".",
+"n": 1
+},
+"ne": {
+"name": "ね (cuối câu)",
+"level": "N5",
+"vi": "Tìm sự đồng tình: \"...nhỉ / ...nhé\".",
+"n": 1
+},
+"zo": {
+"name": "ぞ / ぜ (cuối câu)",
+"level": "N4",
+"vi": "Nhấn mạnh mạnh, giọng con trai: \"...đấy!\", \"...nào!\".",
+"n": 0
+},
+"kana": {
+"name": "かな (cuối câu)",
+"level": "N4",
+"vi": "Tự hỏi: \"không biết... nhỉ?\".",
+"n": 0
+}
+}
+}

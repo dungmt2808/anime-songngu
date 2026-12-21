@@ -1,20 +1,36 @@
-# Publishes the web player (tools/player/web) to GitHub Pages on every push to main.
+# Tests the web player, then publishes it (tools/player/web) to GitHub Pages on every push to main.
+# Pull requests and other branches only run the tests.
 # One-time setup on GitHub: Settings -> Pages -> Source: "GitHub Actions".
 name: Deploy player to GitHub Pages
 on:
   push:
-    branches: [main]
-    paths: ['tools/player/web/**', '.github/workflows/pages.yml']
+    paths: ['tools/player/**', '.github/workflows/pages.yml']
+  pull_request:
+    paths: ['tools/player/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
   pages: write
   id-token: write
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # unit tests + end-to-end in headless Chrome (preinstalled on ubuntu-latest) against serve.py
+      - run: node --experimental-websocket --test tools/player/tests/
+        env:
+          CHROME: google-chrome
+          PYTHON: python3
   deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

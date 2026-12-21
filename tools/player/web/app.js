@@ -134,12 +134,42 @@ function applyView() {
   video.playbackRate = settings.rate;
   document.documentElement.style.setProperty('--ja-size', settings.jaSize + 'px');
   document.documentElement.style.setProperty('--vi-size', Math.round(settings.jaSize * 0.63) + 'px');
+  buildTrack();
 }
+
+// Subtitles as a real text track too. Our own overlay (#subs) only covers fullscreen of the whole
+// stage (⛶ button). When the <video> alone goes fullscreen — the player's own button in some
+// browsers, or the native player on iPhone — only a text track can show on top of the picture.
+let track = null;
+const videoAloneFullscreen = () => document.fullscreenElement === video || !!video.webkitDisplayingFullscreen;
+function trackText(line) {
+  const parts = [];
+  if (settings.ja) parts.push(plain(line, '\n'));
+  if (settings.vi && line.vi) parts.push(line.vi);
+  return parts.join('\n');
+}
+function buildTrack() {
+  if (!ep || typeof VTTCue === 'undefined' || !video.addTextTrack) return;
+  if (!track) track = video.addTextTrack('subtitles', 'Song ngữ', 'ja');
+  for (const c of [...(track.cues || [])]) track.removeCue(c);
+  ep.lines.forEach((line, i) => {
+    const text = trackText(line);
+    if (text) track.addCue(new VTTCue(Math.max(0, vStart(i)), Math.max(0, vEnd(i)), text));
+  });
+  syncTrackMode();
+}
+function syncTrackMode() { if (track) track.mode = videoAloneFullscreen() ? 'showing' : 'hidden'; }
+document.addEventListener('fullscreenchange', syncTrackMode);
+video.addEventListener('webkitbeginfullscreen', () => { if (track) track.mode = 'showing'; });
+video.addEventListener('webkitendfullscreen', () => { if (track) track.mode = 'hidden'; });
+// double-click on the picture = our fullscreen (with subtitles), not the browser's video-only one
+video.addEventListener('dblclick', (e) => { e.preventDefault(); $('#btn-full').click(); });
 function applyShiftLabel() {
   const v = shift();
   const l = $('#off-label');
   l.textContent = v ? `Phụ đề ${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}s` : 'Phụ đề ±0s';
   l.classList.toggle('set', !!v);
+  buildTrack();
 }
 
 function renderLines() {
@@ -288,6 +318,7 @@ async function openEpisode(seriesName, id, t = null, play = false) {
     ep = data; cur = -1; shown = -2; pausedAt = -1; segment = null;
     if (!same) {
       renderLines();
+      buildTrack();
       $('#empty').hidden = true;
       video.src = await src.videoURL(ep.video);
       const p = state.progress[epKey()];
@@ -308,8 +339,8 @@ async function openEpisode(seriesName, id, t = null, play = false) {
 }
 
 function handleError(e) {
+  if (e.message === 'signin') { showSignIn(); return; }     // not an error: just not signed in yet
   console.error(e);
-  if (e.message === 'signin') { showSignIn(); return; }
   toast('Lỗi: ' + e.message, 6000);
 }
 
@@ -709,6 +740,7 @@ async function start() {
     await src.ready();
     await loadSeriesList();
   } catch (e) { handleError(e); return; }
+  $('#btn-signin').hidden = true;
   if (src.kind === 'drive') pullState();
   if (!seriesList.length) { $('#empty-msg').textContent = 'Chưa có phim nào (thiếu file *.index.json).'; return; }
   const [hs, hid] = decodeURIComponent(location.hash.slice(1)).split('/');
@@ -718,7 +750,7 @@ async function start() {
   renderSeries();
   getVocab(series.series);
   if (pick && series.episodes.some((e) => e.id === pick[1])) openEpisode(series.series, pick[1]);
-  else { $('#empty-msg').textContent = ''; switchTab('episodes'); }
+  else { $('#empty-msg').textContent = 'Bấm vào một tập trong danh sách bên cạnh.'; switchTab('episodes'); }
 }
 
 // a pasted/edited link like #Doraemon/0050 opens that episode without reloading the page

@@ -3,9 +3,14 @@
 //   DriveSource - the user's own Google Drive (sign in with Google, read-only)
 // Both expose: list() -> [index file names], json(name), videoURL(name), ready()
 
+// serve.py is plain http on this computer or the home network; a hosted copy (GitHub Pages, https)
+// has no media/ folder, so don't probe it there (it would only log a 404).
+const isLocalServer = (loc) => loc.protocol === 'http:' || /^(localhost|127\.|\[::1\])/.test(loc.hostname);
+
 class LocalSource {
   constructor() { this.kind = 'local'; }
   async available() {
+    if (!isLocalServer(location)) return false;
     try { return (await fetch('media/_list')).ok; } catch { return false; }
   }
   async ready() { return true; }
