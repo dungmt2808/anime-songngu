@@ -1,7 +1,7 @@
 // Unit tests for the web player's logic. Run: node --test tools/player/tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPage, loadServiceWorker, mockFetch, readFixture } from './harness.mjs';
+import { loadPage, loadServiceWorker, mockFetch, readFixture, MemoryCaches } from './harness.mjs';
 
 const PAGE = ['config.js', 'drive.js', 'app.js', 'practice.js'];
 const ep1 = readFixture('Demo-0001.sub.json');
@@ -147,7 +147,7 @@ test("Drive find(): escapes quotes, prefers the newest file, caches the id", asy
   const fetch = mockFetch(() => ({ body: { files: [driveFile('A1', "Nobita's.mp4", 99)] } }));
   const { ev } = loadPage(PAGE, { fetch });
   ev("__d = new DriveSource({ googleClientId: 'cid' }); __d.token = 't'; __d.expires = Date.now() + 3600e3");
-  assert.deepEqual({ ...await ev(`__d.find("Nobita's.mp4")`) }, { id: 'A1', size: 99 });
+  assert.deepEqual({ ...await ev(`__d.find("Nobita's.mp4")`) }, { id: 'A1', size: 99, m: undefined });
   assert.match(fetch.calls[0].url.searchParams.get('q'), /^name = 'Nobita\\'s\.mp4'/);
   assert.equal(fetch.calls[0].url.searchParams.get('orderBy'), 'modifiedTime desc');
   await ev(`__d.find("Nobita's.mp4")`);
@@ -286,4 +286,53 @@ test('service worker streams with the newest token the page sent, not the stale 
   listeners.message({ data: { token: 'FRESH' } });
   await ev('streamDrive')('F', 'STALE', 100, new Request('https://e/gdrive/F', { headers: { range: 'bytes=0-9' } }));
   assert.equal(fetch.calls[0].init.headers.Authorization, 'Bearer FRESH');
+});
+
+// ---------- faster reopening: data and app shell kept on the device ----------
+test('Drive JSON is cached by file id + modified time, and fetched again after a re-upload', async () => {
+  let version = '2026-01-01T00:00:00Z', downloads = 0;
+  const fetch = mockFetch((u) => {
+    if (u.searchParams.get('alt') === 'media') { downloads++; return { body: { v: version } }; }
+    return { body: { files: [{ id: 'VOC', name: 'Demo.vocab.json', size: '9', modifiedTime: version }] } };
+  });
+  const caches = new MemoryCaches();
+  const page = () => { const p = loadPage(PAGE, { fetch, caches }); p.ev("__d = new DriveSource({ googleClientId: 'cid' }); __d.token = 't'; __d.expires = Date.now() + 3600e3"); return p; };
+  let p = page(); await p.ev('__d.list()');
+  assert.equal((await p.ev("__d.json('Demo.vocab.json')")).v, version);
+  p = page(); await p.ev('__d.list()');                       // app reopened: no download
+  assert.equal((await p.ev("__d.json('Demo.vocab.json')")).v, version);
+  assert.equal(downloads, 1);
+  version = '2026-02-01T00:00:00Z';                          // file replaced on Drive
+  p = page(); await p.ev('__d.list()');
+  assert.equal((await p.ev("__d.json('Demo.vocab.json')")).v, version);
+  assert.equal(downloads, 2);
+  assert.equal((await caches.open('songngu-data'))._map.size, 1);   // old copy removed
+});
+
+test('service worker: versioned scripts come from the cache, the page itself from the network', async () => {
+  let n = 0;
+  const { listeners } = swWith((u) => ({ body: `v${++n} ${u.pathname}` }));
+  const get = async (url, mode = 'no-cors') => {
+    let p = null;
+    listeners.fetch({ request: { url, method: 'GET', mode }, respondWith: (x) => (p = x) });
+    return p && (await p).text();
+  };
+  const A = 'https://example.github.io/anime-songngu/app.js?v=aaaa';
+  assert.equal(await get(A), 'v1 /anime-songngu/app.js');
+  assert.equal(await get(A), 'v1 /anime-songngu/app.js');        // cache hit, no new request
+  assert.equal(await get('https://example.github.io/anime-songngu/app.js?v=bbbb'), 'v2 /anime-songngu/app.js');
+  const page = 'https://example.github.io/anime-songngu/';
+  assert.equal(await get(page, 'navigate'), 'v3 /anime-songngu/');
+  assert.equal(await get(page, 'navigate'), 'v4 /anime-songngu/');   // always fresh when online
+  assert.equal(await get('https://example.github.io/anime-songngu/icon.svg'), null);  // left to the browser
+  assert.equal(await get('https://www.googleapis.com/drive/v3/files/x'), null);
+});
+
+test('service worker: the page still opens offline from the last copy', async () => {
+  let online = true;
+  const { listeners } = swWith(() => { if (!online) throw new TypeError('offline'); return { body: 'shell' }; });
+  const nav = async () => { let p; listeners.fetch({ request: { url: 'https://example.github.io/anime-songngu/?x=1', method: 'GET', mode: 'navigate' }, respondWith: (x) => (p = x) }); return (await p).text(); };
+  assert.equal(await nav(), 'shell');
+  online = false;
+  assert.equal(await nav(), 'shell');
 });

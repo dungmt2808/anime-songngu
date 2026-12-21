@@ -262,6 +262,20 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     assert.ok(after.h < before.h, 'only Japanese -> smaller');
     assert.ok(after.bottom < before.bottom - 10, 'moved up');
     await cdp.eval("{ const b = document.querySelector('#ovl-bar'); b.querySelector('[data-o=vi]').click(); b.querySelector('[data-o=down]').click(); } true");
+    // paused: the player's seek bar is on screen, subtitles sit higher than while playing
+    const gap = () => cdp.eval("innerHeight - document.querySelector('#subs').getBoundingClientRect().bottom");
+    await cdp.eval("document.querySelector('#stage').classList.remove('ui'); true");
+    await sleep(300);
+    const pausedGap = await gap();
+    await cdp.eval("document.querySelector('#stage').classList.remove('paused'); true");
+    await sleep(300);
+    assert.ok(pausedGap > (await gap()) + 40, 'subtitles lifted while paused');
+    // the bar folds into one small "Aa" button, remembered
+    await cdp.eval("document.querySelector('#ovl-bar [data-o=hide]').click(); true");
+    assert.deepEqual(await cdp.eval("[...document.querySelectorAll('#ovl-bar button')].filter((b) => getComputedStyle(b).display !== 'none').map((b) => b.textContent)"), ['Aa']);
+    assert.equal(await cdp.eval("JSON.parse(localStorage.getItem('settings')).barCollapsed"), true);
+    await cdp.eval("document.querySelector('#ovl-bar [data-o=open]').click(); true");
+    assert.ok(await cdp.eval("[...document.querySelectorAll('#ovl-bar button')].filter((b) => getComputedStyle(b).display !== 'none').length") > 5);
     await cdp.send('Emulation.clearDeviceMetricsOverride');
   });
 

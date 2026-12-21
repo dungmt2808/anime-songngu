@@ -113,12 +113,12 @@ class DriveSource {
     do {
       // uploaders label .json differently (Drive web: application/json, some tools: text/plain)
       const q = "(mimeType = 'application/json' or mimeType = 'text/plain' or mimeType = 'application/octet-stream')";
-      const params = { q: this._q(q), fields: 'nextPageToken,files(id,name,size)',
+      const params = { q: this._q(q), fields: 'nextPageToken,files(id,name,size,modifiedTime)',
         pageSize: 1000, orderBy: 'modifiedTime desc', spaces: 'drive' };
       if (pageToken) params.pageToken = pageToken;
       const page = await (await this._api('files', params)).json();
       for (const f of page.files) {
-        if (f.name.endsWith('.json') && !json[f.name]) json[f.name] = { id: f.id, size: Number(f.size) };
+        if (f.name.endsWith('.json') && !json[f.name]) json[f.name] = { id: f.id, size: Number(f.size), m: f.modifiedTime };
       }
       pageToken = page.nextPageToken || '';
     } while (pageToken);
@@ -130,11 +130,11 @@ class DriveSource {
   async find(name) {
     if (this.ids[name]) return this.ids[name];
     const safe = name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    const r = await this._api('files', { q: this._q(`name = '${safe}'`), fields: 'files(id,name,size)',
+    const r = await this._api('files', { q: this._q(`name = '${safe}'`), fields: 'files(id,name,size,modifiedTime)',
       orderBy: 'modifiedTime desc', pageSize: 5 });
     const { files } = await r.json();
     if (!files.length) throw new Error(`Không thấy "${name}" trên Drive`);
-    this.ids[name] = { id: files[0].id, size: Number(files[0].size) };
+    this.ids[name] = { id: files[0].id, size: Number(files[0].size), m: files[0].modifiedTime };
     this._save();
     return this.ids[name];
   }
@@ -169,15 +169,38 @@ class DriveSource {
     if (!r.ok) throw new Error(`Drive ${r.status}: ${(await r.text()).slice(0, 160)}`);
   }
   async json(name) {
-    const f = await this.find(name);
+    let f = await this.find(name);
+    const hit = await this._cacheGet(f);
+    if (hit) return hit;
+    let data;
     try {
-      return (await this._api('files/' + f.id, { alt: 'media' })).json();
+      data = await (await this._api('files/' + f.id, { alt: 'media' })).json();
     } catch (e) {                    // file was re-uploaded -> stale id; look it up again once
       if (e.message === 'signin') throw e;
       delete this.ids[name];
-      const g = await this.find(name);
-      return (await this._api('files/' + g.id, { alt: 'media' })).json();
+      f = await this.find(name);
+      data = await (await this._api('files/' + f.id, { alt: 'media' })).json();
     }
+    this._cachePut(f, data);
+    return data;
+  }
+
+  // Subtitle/vocab JSON is kept on the device (Cache Storage), keyed by Drive file id + modified time:
+  // reopening the app or an episode needs no download, and a re-uploaded file is fetched again.
+  _cacheKey(f) { return f?.m ? `https://songngu.cache/${f.id}?m=${encodeURIComponent(f.m)}` : null; }
+  async _cacheGet(f) {
+    const k = this._cacheKey(f);
+    if (!k || typeof caches === 'undefined') return null;
+    try { const r = await (await caches.open('songngu-data')).match(k); return r ? await r.json() : null; } catch { return null; }
+  }
+  async _cachePut(f, data) {
+    const k = this._cacheKey(f);
+    if (!k || typeof caches === 'undefined') return;
+    try {
+      const c = await caches.open('songngu-data');
+      for (const req of await c.keys()) if (req.url.startsWith(`https://songngu.cache/${f.id}?`)) await c.delete(req);
+      await c.put(k, new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } }));
+    } catch { /* storage full or unavailable: just don't cache */ }
   }
   async videoURL(name) {
     const f = await this.find(name);

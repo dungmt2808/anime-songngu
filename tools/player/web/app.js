@@ -24,7 +24,7 @@ const store = {
 };
 // subtitle look (⚙ → Phụ đề). Sizes are % of the screen's own base size (smaller on phones).
 // subPos: height above the bottom of the picture, in %, when subtitles sit over the video (sideways / fullscreen)
-const SUB_DEFAULTS = { subScale: 100, viScale: 100, jaColor: '#eef3fa', viColor: '#c9d6e8', subBox: 'none', subOutline: false, subPos: 10 };
+const SUB_DEFAULTS = { subScale: 100, viScale: 100, jaColor: '#eef3fa', viColor: '#c9d6e8', subBox: 'none', subOutline: false, subPos: 10, barCollapsed: false };
 const JA_COLORS = ['#eef3fa', '#f5c84b', '#8cc8f5', '#ffb4c2', '#a8e6a1'];
 const VI_COLORS = ['#c9d6e8', '#eef3fa', '#f5c84b', '#8cc8f5', '#a8e6a1'];
 const settings = Object.assign({ ja: true, furi: true, vi: true, autopause: false, rate: 1, source: null,
@@ -90,8 +90,14 @@ const epKey = () => key(ep.series, ep.id);
 const shift = () => (ep && state.shifts[epKey()]?.v) || 0;      // seconds; negative = subtitles earlier
 const grammarDefs = () => seriesList.find((s) => s.series === ep?.series)?.grammar || {};
 
+// in fullscreen only the fullscreen element is drawn: overlays must live inside it
+function showLayer(id) {
+  const el = document.getElementById(id), host = document.fullscreenElement || document.body;
+  if (el.parentElement !== host) host.appendChild(el);
+  el.hidden = false;
+}
 function toast(msg, ms = 3500) {
-  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  const t = $('#toast'); t.textContent = msg; showLayer('toast');
   clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), ms);
 }
 function esc(s) { return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -144,6 +150,7 @@ function applyView() {
   root.setProperty('--sub-vi-color', settings.viColor);
   root.setProperty('--sub-pos', settings.subPos);
   for (const k of ['ja', 'furi', 'vi']) $(`#ovl-bar [data-o=${k}]`).classList.toggle('on', settings[k]);
+  $('#ovl-bar').classList.toggle('collapsed', !!settings.barCollapsed);
   b.classList.toggle('box-soft', settings.subBox === 'soft');
   b.classList.toggle('box-solid', settings.subBox === 'solid');
   b.classList.toggle('sub-outline', !!settings.subOutline);
@@ -342,6 +349,10 @@ async function openEpisode(seriesName, id, t = null, play = false) {
     const title = series.episodes.find((e) => e.id === id)?.title;
     $('#ep-title').innerHTML = `<b>${esc(ep.series)} ${esc(ep.id)}</b>${title ? `<span>${esc(title)}</span>` : ''}`;
     document.title = `${ep.series} ${ep.id} · Song Ngữ`;
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: `${ep.series} ${ep.id}`, artist: title || 'Song Ngữ',
+        artwork: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml' }] });
+    }
     history.replaceState(null, '', `#${ep.series}/${ep.id}`);
     store.set('last', [ep.series, ep.id]);
     applyShiftLabel(); renderSeries();
@@ -471,7 +482,7 @@ async function openWord(lemma, info, ctx = null) {
   const ul = $('#w-ex'); ul.innerHTML = '<li class="muted">Đang tải…</li>';
   popupWasPlaying = !video.paused;
   if (settings.pausePopup) video.pause();
-  $('#popup').hidden = false;
+  showLayer('popup');
   const items = [];
   for (const [id, li] of v.ex) {
     try {
@@ -674,6 +685,15 @@ $('#btn-full').onclick = () => {
   else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();   // iPhone: video only
 };
 video.addEventListener('play', () => { if (settings.autopause && settings.mode === 'watch') pausedAt = -1; });
+// lock screen / notification / headset buttons: previous and next line instead of skipping the episode
+if ('mediaSession' in navigator) {
+  const ms = navigator.mediaSession;
+  const set = (action, fn) => { try { ms.setActionHandler(action, fn); } catch {} };
+  set('play', () => video.play());
+  set('pause', () => video.pause());
+  set('previoustrack', () => $('#btn-prev').click());
+  set('nexttrack', () => $('#btn-next').click());
+}
 video.addEventListener('seeked', () => { pausedAt = -1; });
 
 document.addEventListener('keydown', (e) => {
@@ -697,7 +717,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---------- settings / sources ----------
-$('#btn-settings').onclick = () => { renderSettings(); $('#settings').hidden = false; };
+$('#btn-settings').onclick = () => { renderSettings(); showLayer('settings'); };
 $('#s-close').onclick = () => ($('#settings').hidden = true);
 $('#settings').addEventListener('click', (e) => { if (e.target.id === 'settings') $('#settings').hidden = true; });
 $('#s-pause-popup').onchange = (e) => { settings.pausePopup = e.target.checked; saveSettings(); };
@@ -713,6 +733,7 @@ $('#ovl-bar').addEventListener('click', (e) => {
   e.stopPropagation();
   const o = b.dataset.o;
   if (o === 'ja' || o === 'furi' || o === 'vi') toggle(o);
+  else if (o === 'hide' || o === 'open') { settings.barCollapsed = o === 'hide'; saveSettings(); applyView(); }
   else if (o === 'up' || o === 'down') setSub('subPos', clamp(settings.subPos + (o === 'up' ? 4 : -4), 0, 60));
   else {
     const d = o === 'bigger' ? 10 : -10;
@@ -721,18 +742,21 @@ $('#ovl-bar').addEventListener('click', (e) => {
   }
   showUi();
 });
-// the bar appears on touch / mouse move and while paused, and fades 3 s after that
+// the bar appears on touch / mouse move and fades 3 s later (also when paused: it must not cover the picture)
 let uiTimer = null;
 function showUi() {
   const st = $('#stage');
   st.classList.add('ui');
   clearTimeout(uiTimer);
-  uiTimer = setTimeout(() => { if (!video.paused) st.classList.remove('ui'); }, 3000);
+  uiTimer = setTimeout(() => st.classList.remove('ui'), 3000);
 }
 $('#stage').addEventListener('pointerdown', showUi);
 $('#stage').addEventListener('mousemove', showUi);
-video.addEventListener('pause', () => $('#stage').classList.add('ui'));
-video.addEventListener('play', showUi);
+// paused = the browser's own seek bar stays on screen: subtitles move up so they don't sit on it
+const syncPaused = () => $('#stage').classList.toggle('paused', video.paused);
+video.addEventListener('pause', () => { syncPaused(); showUi(); });
+video.addEventListener('play', () => { syncPaused(); showUi(); });
+video.addEventListener('loadedmetadata', syncPaused);   // a video that never played fires no 'pause'
 // in fullscreen only the stage is visible: carry the word card, settings and toasts into it
 document.addEventListener('fullscreenchange', () => {
   const host = document.fullscreenElement || document.body;

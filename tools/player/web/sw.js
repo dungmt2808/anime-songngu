@@ -12,11 +12,49 @@ let latestToken = null;
 self.addEventListener('message', (e) => { if (e.data?.token) latestToken = e.data.token; });
 
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
+  const req = event.request, url = new URL(req.url);
   const m = url.pathname.match(/\/gdrive\/([\w-]+)$/);
-  if (!m || url.origin !== self.location.origin) return;
-  event.respondWith(streamDrive(m[1], url.searchParams.get('t'), Number(url.searchParams.get('size')), event.request));
+  if (m && url.origin === self.location.origin) {
+    event.respondWith(streamDrive(m[1], url.searchParams.get('t'), Number(url.searchParams.get('size')), req));
+    return;
+  }
+  if (req.method !== 'GET') return;
+  // App shell, so the app opens fast: the page itself network-first (always the newest version when
+  // online), scripts/styles tagged ?v=<commit> and Google Fonts cache-first (their URL changes when they do).
+  if (url.origin === self.location.origin) {
+    if (req.mode === 'navigate') event.respondWith(networkFirst(req));
+    else if (url.searchParams.has('v')) event.respondWith(cacheFirst(req, url));
+  } else if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+    event.respondWith(cacheFirst(req, url));
+  }
 });
+
+const SHELL = 'songngu-shell';
+async function cacheFirst(req, url) {
+  const c = await caches.open(SHELL);
+  const hit = await c.match(req);
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.ok || res.type === 'opaque') {
+    if (url.searchParams.has('v')) {             // forget older versions of the same file
+      for (const k of await c.keys()) { const u = new URL(k.url); if (u.pathname === url.pathname && u.search !== url.search) await c.delete(k); }
+    }
+    await c.put(req, res.clone());
+  }
+  return res;
+}
+async function networkFirst(req) {
+  const c = await caches.open(SHELL);
+  try {
+    const res = await fetch(req);
+    if (res.ok) await c.put(req, res.clone());
+    return res;
+  } catch (e) {
+    const hit = await c.match(req, { ignoreSearch: true });
+    if (hit) return hit;
+    throw e;
+  }
+}
 
 async function streamDrive(id, token, size, request) {
   const range = request.headers.get('range');
