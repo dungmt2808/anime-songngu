@@ -1,0 +1,129 @@
+# Song Ngữ: trình phát anime song ngữ Nhật–Việt
+
+Đây là một trang web, dùng được trên cả máy tính và điện thoại. Video lấy từ **Google Drive của cậu**, hoặc từ chính máy tính này.
+
+Tính năng:
+- **Xem:** phụ đề Nhật có furigana và tiếng Việt (khi có `.vi.srt`), bấm vào từ để mở bảng từ, bấm vào câu để tua, nút dừng sau mỗi câu, chỉnh tốc độ.
+- **Chỉnh phụ đề sớm/muộn** bằng nút `−` `+` hoặc phím `[` `]`, mỗi lần 0.5 giây. Mỗi tập lưu một độ lệch riêng.
+- **Phân tích:** câu đang nói được tách thành từng từ (cách đọc, từ loại, dạng chia). Có thêm các mẫu ngữ pháp tìm tự động (khoảng 50 mẫu văn nói, xem `grammar.py`), kèm giải thích tiếng Việt và số câu trong cả bộ có mẫu đó.
+- **Sổ tay:**
+  - *Đã lưu*: những từ cậu bấm ☆;
+  - *Đã tra*: tự lưu mọi từ cậu đã bấm vào;
+  - *Câu*: những câu cậu bấm ♡.
+
+  Mỗi danh sách xuất được ra **Anki** (`.txt`, có câu ví dụ, furigana kiểu Anki và từ được in đậm) hoặc **CSV**. Có thêm nút xuất **toàn bộ từ trong phần đã xem** để nhập vào Anki một lần.
+- **Chép chính tả:** nghe một câu, gõ lại (hiragana hoặc kanji), rồi web chấm điểm và tô đỏ chữ sai. Câu trong danh sách bị làm mờ để không lộ đáp án.
+- **Shadowing:** nghe mẫu, ghi âm giọng mình, rồi nghe lại hoặc so sánh với bản gốc. Có chế độ tự chạy cả tập.
+- **Đồng bộ qua Google Drive:** sổ tay, độ lệch phụ đề và chỗ đang xem nằm trong một file ẩn trong Drive của cậu (thư mục app-data), nên máy tính và điện thoại dùng chung.
+
+```
+tools/player/
+  build_data.py   tạo dữ liệu cho web (tách từ, furigana, từ vựng) từ các file .ja.srt
+  serve.py        máy chủ nhỏ để xem ngay trên máy tính / qua Wi-Fi
+  web/            mã của trang web (không chứa phim hay phụ đề)
+    config.js     ← dán Google Client ID vào đây
+```
+
+## 1. Tạo dữ liệu (sau mỗi lần chạy subsync hoặc khi có thêm `.vi.srt`)
+
+```bash
+cd anime/tools/player
+python3.11 -m pip install --user fugashi unidic-lite     # một lần
+python3.11 build_data.py ../../Doraemon-SongNgu --series Doraemon --report ../../.subsync-cache/doraemon-2005/report.json
+```
+
+Lệnh này ghi thêm vào **chính thư mục phim** các file sau:
+- `Doraemon-0002.sub.json`, `Doraemon-0003.sub.json`, ... (mỗi tập một file);
+- `Doraemon.index.json` (danh sách tập);
+- `Doraemon.vocab.json` (từ vựng của cả bộ).
+
+Chạy mất khoảng 6 giây cho 95 tập.
+
+## 2. Xem ngay trên máy tính
+
+```bash
+python3.11 serve.py ../../Doraemon-SongNgu
+```
+
+Rồi mở http://localhost:8765. Có nhiều bộ phim thì liệt kê thêm thư mục: `serve.py ../../Doraemon-SongNgu ../../Maruko-SongNgu`.
+
+Muốn xem trên điện thoại ở nhà, khỏi cần Drive: thêm `--lan`, rồi mở địa chỉ mà lệnh in ra trên điện thoại (dùng chung Wi-Fi). Cách này cần máy tính đang bật.
+
+## 3. Kết nối Google Drive (làm một lần)
+
+### 3a. Đưa phim lên Drive
+
+Upload **cả thư mục** `Doraemon-SongNgu`, gồm video `.mp4`, các file `.sub.json`, `Doraemon.index.json` và `Doraemon.vocab.json`. File `.ja.srt` up lên cũng được, nhưng web không cần.
+
+- Cách dễ: mở drive.google.com rồi kéo thả thư mục vào. Thư mục nặng 46 GB, nên để máy chạy qua đêm.
+- Cách chắc hơn cho dung lượng lớn: dùng `rclone`, vì nó tự tải lại phần bị lỗi mạng.
+  ```bash
+  sudo apt install rclone
+  rclone config                 # tạo remote tên "gdrive", loại "drive", đăng nhập bằng tài khoản 5TB
+  rclone copy ../../Doraemon-SongNgu gdrive:SongNgu/Doraemon -P --exclude "*.srt"
+  ```
+
+Đổi tên file trên Drive là web không tìm thấy, nên giữ nguyên tên.
+Khi chạy lại `build_data.py` (thêm vietsub, thêm nghĩa từ) thì chỉ cần upload lại các file `.json`, không phải upload lại video:
+```bash
+rclone copy ../../Doraemon-SongNgu gdrive:SongNgu/Doraemon -P --include "*.json"
+```
+rclone ghi đè file cùng tên. Nếu upload bằng trình duyệt thì chọn **Thay thế tệp hiện có** (Replace). Lỡ chọn giữ cả hai thì web vẫn dùng bản mới nhất, nhưng nên xóa bản cũ cho gọn.
+Không cần chia sẻ công khai: web đọc bằng quyền của chính cậu sau khi đăng nhập.
+
+### 3b. Tạo Google Client ID (miễn phí, khoảng 10 phút)
+
+1. Vào https://console.cloud.google.com/, đăng nhập **đúng tài khoản Drive 5TB**, rồi tạo project mới (ví dụ tên `SongNgu`).
+2. Vào **APIs & Services → Library**, tìm **Google Drive API** và bấm **Enable**.
+3. Vào **Google Auth Platform**, hay còn gọi là **OAuth consent screen**:
+   - App name `SongNgu`, chọn email của cậu, Audience chọn **External**.
+   - Ở mục **Audience → Test users**, thêm chính Gmail của cậu.
+   - Ở mục **Data access → Add scopes**, chọn `.../auth/drive.readonly` (đọc phim) và `.../auth/drive.appdata` (file ẩn để đồng bộ sổ tay).
+4. Vào **Clients → Create client**, loại **Web application**. Ở **Authorized JavaScript origins**, thêm:
+   - `http://localhost:8765` để xem trên máy tính;
+   - địa chỉ web ở bước 3c, ví dụ `https://<tên-github>.github.io`.
+5. Copy **Client ID** (có dạng `xxxx.apps.googleusercontent.com`) và dán vào `web/config.js`:
+   ```js
+   googleClientId: 'xxxx.apps.googleusercontent.com',
+   ```
+   Client ID không phải mật khẩu, nên để trong code là bình thường.
+
+Lần đầu đăng nhập, Google sẽ báo *"Google hasn't verified this app"*. App này là của cậu, nên chọn **Continue**.
+Mỗi lần đăng nhập có hiệu lực khoảng 1 giờ. Khi hết hạn, web sẽ hiện nút đăng nhập lại.
+
+### 3c. Đưa web lên mạng để dùng trên điện thoại
+
+Chỉ cần đưa thư mục `web/` lên mạng. Thư mục này không chứa phim hay phụ đề, vì những thứ đó nằm trong Drive của cậu. Có hai cách, đều miễn phí:
+- **GitHub Pages (đã chuẩn bị sẵn):** thư mục `anime/` có sẵn `.gitignore` (chỉ đưa code lên, không đưa phim, phụ đề hay file làm việc) và workflow `.github/workflows/pages.yml`.
+  1. Tạo repo trên GitHub (nên để **Private** nếu không muốn ai xem code), rồi push thư mục `anime/` lên nhánh `main`.
+  2. Vào **Settings → Pages → Source**, chọn **GitHub Actions**.
+  3. Mỗi lần push thay đổi trong `tools/player/web/`, GitHub tự deploy lại. Web có địa chỉ `https://<tên-github>.github.io/<repo>/`.
+
+  Repo private vẫn dùng được GitHub Pages với tài khoản GitHub Pro; tài khoản miễn phí thì repo phải là Public. Code không chứa gì bí mật: Client ID là thông tin công khai, phim và phụ đề nằm trong Drive của cậu.
+- **Cloudflare Pages / Netlify:** kéo thả thư mục `web/` vào là xong.
+
+Nhớ thêm địa chỉ này vào *Authorized JavaScript origins* ở bước 3b. Chỉ thêm phần gốc, không có đường dẫn: `https://<tên-github>.github.io`.
+
+Mở web trên điện thoại, vào **⚙ → Nguồn video → Google Drive**, rồi bấm **Đăng nhập Google**.
+
+Tuỳ chọn: điền `driveFolderId` trong `config.js` bằng ID thư mục phim (phần cuối URL của thư mục trên Drive). Web sẽ chỉ tìm file trong thư mục đó.
+
+## Cách web phát video riêng tư từ Drive
+
+Thẻ `<video>` không gửi kèm được mã đăng nhập, nên web dùng một service worker (`sw.js`) làm trung gian:
+1. Video trỏ tới `gdrive/<id>`.
+2. `sw.js` chặn yêu cầu đó và gọi Drive API kèm mã đăng nhập, giữ nguyên Range, nhờ vậy tua được.
+3. `sw.js` trả dữ liệu về cho video.
+
+Mã đăng nhập không rời khỏi trình duyệt.
+
+## Ghi chú / lỗi có thể gặp
+
+- **iPhone:** nút toàn màn hình của iPhone chỉ phóng to video, phụ đề của web không hiện được ở chế độ đó. Hãy **xoay ngang điện thoại**: web tự phóng video ra cả màn hình và đặt phụ đề đè lên hình.
+- **iPhone không có tiếng:** video Doraemon dùng âm thanh mp3. Nếu Safari không phát được, chuyển âm thanh sang AAC. Lệnh dưới nhanh vì không nén lại hình:
+  ```bash
+  ffmpeg -i in.mp4 -c:v copy -c:a aac -b:a 160k -movflags +faststart out.mp4
+  ```
+  Tuỳ chọn `+faststart` còn giúp video trên Drive bắt đầu phát nhanh hơn.
+- Tách từ dùng UniDic (`fugashi`). Đôi khi nó tách tên riêng hơi lạ, ví dụ `のび太` hay `ドラえも～ん`.
+- Nghĩa tiếng Việt của từ nằm ở `tools/player/meanings/vi.tsv` (dạng `lemma|reading<TAB>nghĩa`). `build_data.py` gộp file này vào `*.vocab.json` (trường `m`) mỗi lần build, nên build lại không mất nghĩa. Hiện có 944 từ hay gặp nhất (xuất hiện ≥ 20 lần), phủ khoảng 89% số từ trong phụ đề. Từ chưa có nghĩa vẫn bấm được để mở Mazii. Muốn thêm nghĩa: thêm dòng vào file TSV rồi build lại.

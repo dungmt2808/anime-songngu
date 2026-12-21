@@ -1,0 +1,11 @@
+# Repo = code only. Videos, subtitles and work files stay on this computer / Google Drive.
+/*
+!/.gitignore
+!/.github/
+!/tools/
+/.claude/*
+!/.claude/
+!/.claude/skills/
+!/.claude/launch.json
+__pycache__/
+*.pyc

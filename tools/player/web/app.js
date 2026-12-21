@@ -1,0 +1,738 @@
+// Song Ngữ player — core: playback, subtitles, analysis, word popup, notebook, sync.
+// practice.js adds the dictation and shadowing modes on top of this.
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const video = $('#video');
+
+const POS_VI = {
+  名詞: 'Danh từ', 動詞: 'Động từ', 形容詞: 'Tính từ đuôi i', 形状詞: 'Tính từ đuôi na', 副詞: 'Phó từ',
+  助詞: 'Trợ từ', 助動詞: 'Trợ động từ', 代名詞: 'Đại từ', 感動詞: 'Thán từ', 接尾辞: 'Hậu tố',
+  接頭辞: 'Tiền tố', 連体詞: 'Liên thể từ', 接続詞: 'Liên từ',
+};
+const FORM_VI = {
+  連用形: 'dạng liên dụng (nối ます / て / た)', 未然形: 'dạng ない (phủ định, bị động)', 終止形: 'dạng từ điển',
+  連体形: 'dạng bổ nghĩa cho danh từ', 仮定形: 'dạng điều kiện (ば)', 命令形: 'dạng mệnh lệnh',
+  意志推量形: 'dạng ý chí (う / よう)', 語幹: 'gốc từ',
+};
+const CONTENT_POS = new Set(['名詞', '動詞', '形容詞', '形状詞', '副詞', '連体詞', '接続詞', '感動詞', '代名詞']);
+const FUNCTION_POS = new Set(['助詞', '助動詞', '接尾辞', '接頭辞']);
+
+// ---------- persistent state (localStorage, synced to Drive app-data when signed in) ----------
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { localStorage.setItem(k, JSON.stringify(v)); },
+};
+const settings = Object.assign({ ja: true, furi: true, vi: true, autopause: false, rate: 1, source: null,
+  pausePopup: true, mode: 'watch', jaSize: 30, nb: 'words' }, store.get('settings', {}));
+const saveSettings = () => store.set('settings', settings);
+
+// Every entry carries ts (last change). Deleting keeps {del: 1, ts} so the deletion syncs too.
+const COLLECTIONS = ['words', 'history', 'lines', 'shifts', 'progress'];
+let state = Object.assign(Object.fromEntries(COLLECTIONS.map((c) => [c, {}])), store.get('state', {}));
+const live = (coll) => Object.entries(state[coll]).filter(([, v]) => !v.del);
+function put(coll, k, v) { state[coll][k] = { ...v, ts: Date.now() }; changed(); }
+function del(coll, k) { state[coll][k] = { del: 1, ts: Date.now() }; changed(); }
+function merge(a, b) {
+  const out = {};
+  for (const c of COLLECTIONS) {
+    out[c] = { ...(a?.[c] || {}) };
+    for (const [k, v] of Object.entries(b?.[c] || {})) if (!out[c][k] || (v.ts || 0) > (out[c][k].ts || 0)) out[c][k] = v;
+  }
+  return out;
+}
+let syncTimer = null, dirty = false;
+function changed() {
+  store.set('state', state);
+  dirty = true;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(pushState, 4000);
+}
+async function pushState() {
+  if (!dirty || src?.kind !== 'drive' || !drive.signedIn()) return;
+  try { await drive.saveState(state); dirty = false; } catch (e) { syncError(e); }
+}
+async function pullState() {
+  if (!drive.signedIn()) return;
+  try {
+    const remote = await drive.loadState();
+    const merged = merge(state, remote);
+    const differs = JSON.stringify(merged) !== JSON.stringify(remote);
+    state = merged; store.set('state', state);
+    if (differs) { dirty = true; pushState(); }
+    renderNotebook(); applyShiftLabel();
+  } catch (e) { syncError(e); }
+}
+function syncError(e) {
+  console.warn('sync', e);
+  if (/403/.test(e.message)) toast('Chưa đồng bộ được sổ tay lên Drive: đăng xuất rồi đăng nhập lại để cấp quyền.', 7000);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { saveProgress(true); pushState(); } else pullState();
+});
+
+// ---------- runtime state ----------
+let src = null;                 // LocalSource | DriveSource
+let seriesList = [];            // [{series, episodes, grammar, file}]
+let series = null;              // series index being browsed
+let ep = null;                  // current episode {series, id, video, lines, hasVi}
+let cur = -1;                   // highlighted line
+let pausedAt = -1;              // autopause: line already paused after
+let segment = null;             // {end, cb}: stop playback at `end` (used by practice modes)
+let vocab = {};                 // series -> vocab json
+const epCache = new Map();
+const key = (s, id) => `${s}/${id}`;
+const epKey = () => key(ep.series, ep.id);
+const shift = () => (ep && state.shifts[epKey()]?.v) || 0;      // seconds; negative = subtitles earlier
+const grammarDefs = () => seriesList.find((s) => s.series === ep?.series)?.grammar || {};
+
+function toast(msg, ms = 3500) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), ms);
+}
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function fmt(t) { const m = Math.floor(t / 60); return `${m}:${String(Math.floor(t % 60)).padStart(2, '0')}`; }
+const surf = (tok) => tok.p.map((p) => p[0]).join('');
+const plain = (line, sep = ' ') => line.t.map((t) => (t.br ? sep : t.sp ? '' : surf(t))).join('').trim();
+const hasKanji = (s) => /[㐀-鿿々]/.test(s);
+const formVi = (f) => (f ? FORM_VI[f.split('-')[0]] || '' : '');
+
+// ---------- rendering a line ----------
+function lineHTML(line, li, words = true) {
+  let out = '';
+  line.t.forEach((tok, ti) => {
+    if (tok.br) { out += '<br>'; return; }
+    const inner = tok.p.map(([txt, rb]) => (rb ? `<ruby>${esc(txt)}<rt>${esc(rb)}</rt></ruby>` : esc(txt))).join('');
+    if (tok.sp) out += `<span class="sp">${inner}</span>`;
+    else if (words && tok.l) out += `<span class="w" data-l="${li}" data-t="${ti}">${inner}</span>`;
+    else out += inner;
+  });
+  return out;
+}
+// Anki furigana syntax: " 宿題[しゅくだい]なら". `mark` = token index to wrap in <b>.
+function ankiFuri(line, mark = -1) {
+  return line.t.map((t, ti) => {
+    if (t.br) return ' ';
+    if (t.sp) return '';
+    const s = t.p.map(([txt, rb]) => (rb ? ` ${txt}[${rb}]` : txt)).join('');
+    return ti === mark ? `<b>${s}</b>` : s;
+  }).join('').trim();
+}
+function htmlMark(line, mark) {
+  return line.t.map((t, ti) => (t.br ? ' ' : t.sp ? '' : ti === mark ? `<b>${esc(surf(t))}</b>` : esc(surf(t)))).join('').trim();
+}
+
+function applyView() {
+  const b = document.body;
+  b.classList.toggle('noja', !settings.ja);
+  b.classList.toggle('nofuri', !settings.furi);
+  b.classList.toggle('novi', !settings.vi);
+  $('#btn-ja').classList.toggle('on', settings.ja);
+  $('#btn-furi').classList.toggle('on', settings.furi);
+  $('#btn-vi').classList.toggle('on', settings.vi);
+  $('#btn-autopause').classList.toggle('on', settings.autopause);
+  $('#sel-rate').value = String(settings.rate);
+  video.playbackRate = settings.rate;
+  document.documentElement.style.setProperty('--ja-size', settings.jaSize + 'px');
+  document.documentElement.style.setProperty('--vi-size', Math.round(settings.jaSize * 0.63) + 'px');
+}
+function applyShiftLabel() {
+  const v = shift();
+  const l = $('#off-label');
+  l.textContent = v ? `Phụ đề ${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}s` : 'Phụ đề ±0s';
+  l.classList.toggle('set', !!v);
+}
+
+function renderLines() {
+  const saved = new Set(live('lines').filter(([k]) => k.startsWith(epKey() + '/')).map(([k]) => +k.split('/').pop()));
+  $('#lines').innerHTML = ep.lines.map((l, i) => `<li data-i="${i}">
+      <span class="t">${fmt(l.s)}</span>
+      <div><div class="ja">${lineHTML(l, i)}</div>${l.vi ? `<div class="vi">${esc(l.vi)}</div>` : ''}</div>
+      <button class="fav ${saved.has(i) ? 'on' : ''}" data-fav="${i}" title="Lưu câu vào sổ tay"><svg><use href="#i-heart${saved.has(i) ? '-f' : ''}"/></svg></button>
+    </li>`).join('');
+}
+
+function showLine(i, dim = false) {
+  const l = ep?.lines[i];
+  $('#sub-ja').innerHTML = l ? lineHTML(l, i) : '';
+  $('#sub-vi').textContent = l?.vi || '';
+  $('#subs').classList.toggle('dim', dim);
+}
+
+let userScrolledAt = 0;
+['wheel', 'touchmove'].forEach((ev) => $('#tab-lines').addEventListener(ev, () => (userScrolledAt = Date.now()), { passive: true }));
+
+function setCurrent(i, force) {
+  if (i === cur && !force) return;
+  $('#lines li.cur')?.classList.remove('cur');
+  cur = i;
+  const li = $('#lines').children[i];
+  if (li) {
+    li.classList.add('cur');
+    if (Date.now() - userScrolledAt > 4000) li.scrollIntoView({ block: 'center', behavior: force ? 'auto' : 'smooth' });
+  }
+  if ($('#tab-analysis').classList.contains('active')) renderAnalysis();
+}
+
+// line at video time t: the last line that started before t (subtitle time = video time - shift)
+function lineAt(t) {
+  if (!ep) return -1;
+  const L = ep.lines, x = t - shift() + 0.05;
+  let lo = 0, hi = L.length - 1, ans = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (L[m].s <= x) { ans = m; lo = m + 1; } else hi = m - 1; }
+  return ans;
+}
+const vStart = (i) => ep.lines[i].s + shift();
+const vEnd = (i) => ep.lines[i].e + shift();
+
+// ---------- playback loop ----------
+let shown = -2, shownDim = null;
+function tick() {
+  if (ep) {
+    const t = video.currentTime;
+    if (segment && t >= segment.end) {
+      const cb = segment.cb; segment = null; video.pause(); cb?.();
+    }
+    if (settings.mode === 'watch') {
+      const i = lineAt(t);
+      const active = i >= 0 && t < vEnd(i) + 0.3;
+      if (i !== cur) setCurrent(i);
+      if (i !== shown || shownDim !== !active) {
+        // keep the last line on screen (dimmed) in short gaps; clear after 3 s of silence
+        if (i >= 0 && (active || t < vEnd(i) + 3)) showLine(i, !active); else showLine(-1);
+        shown = i; shownDim = !active;
+      }
+      if (settings.autopause && !video.paused && i >= 0 && pausedAt !== i && t >= vEnd(i) - 0.08 && t < vEnd(i) + 0.5) {
+        pausedAt = i; video.pause();
+      }
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+// play one line and stop at its end (practice modes)
+function playSegment(i, cb, pad = 0.25) {
+  if (!ep || i < 0) return;
+  segment = { end: vEnd(i) + pad, cb };
+  video.currentTime = Math.max(0, vStart(i) - 0.15);
+  video.play();
+}
+
+function seekLine(i, play = true) {
+  if (!ep || i < 0 || i >= ep.lines.length) return;
+  pausedAt = -1; segment = null;
+  video.currentTime = vStart(i);
+  userScrolledAt = 0; setCurrent(i, true);
+  shown = -2;
+  if (play) video.play();
+}
+function prevLine() {
+  const i = lineAt(video.currentTime);
+  seekLine(i >= 0 && video.currentTime - vStart(i) > 1.2 ? i : i - 1);
+}
+const nextLine = () => seekLine(lineAt(video.currentTime) + 1);
+const replayLine = () => seekLine(Math.max(0, lineAt(video.currentTime)));
+
+function nudgeShift(d) {
+  if (!ep) return;
+  const v = Math.round((shift() + d) * 10) / 10;
+  if (v) put('shifts', epKey(), { v }); else del('shifts', epKey());
+  applyShiftLabel(); shown = -2;
+  toast(v ? `Phụ đề tập ${ep.id} ${v < 0 ? 'sớm' : 'muộn'} hơn ${Math.abs(v).toFixed(1)} giây — đã lưu` : 'Phụ đề về lại như cũ', 2000);
+}
+
+// ---------- loading ----------
+async function loadSeriesList() {
+  const names = await src.list();
+  seriesList = [];
+  for (const n of names) {
+    try { const idx = await src.json(n); idx.file = n; seriesList.push(idx); } catch (e) { console.warn(n, e); }
+  }
+}
+
+function renderSeries() {
+  $('#series').innerHTML = seriesList.length > 1
+    ? seriesList.map((s) => `<button data-series="${esc(s.series)}" class="${s === series ? 'on' : ''}">${esc(s.series)}</button>`).join('') : '';
+  const s = series || seriesList[0];
+  if (!s) { $('#episodes').innerHTML = ''; return; }
+  $('#ep-count').textContent = s.episodes.length;
+  $('#episodes').innerHTML = s.episodes.map((e) => {
+    const p = state.progress[key(s.series, e.id)];
+    const pct = p && p.d ? Math.min(100, (100 * (p.max || p.t)) / p.d) : 0;
+    const isCur = ep && ep.series === s.series && ep.id === e.id;
+    return `<li data-ep="${e.id}" data-s="${esc(s.series)}" class="${isCur ? 'cur' : ''}">
+      <span class="num">${e.id}</span>
+      <div class="info"><div>${esc(e.title || s.series + ' ' + e.id)}</div>
+        <div class="muted small">${e.lines} câu${e.vi ? ' · có tiếng Việt' : ''}</div>
+        <div class="bar"><i style="width:${pct}%"></i></div></div></li>`;
+  }).join('');
+}
+
+async function getEpisode(seriesName, id) {
+  const k = key(seriesName, id);
+  if (epCache.has(k)) return epCache.get(k);
+  const s = seriesList.find((x) => x.series === seriesName);
+  const e = s?.episodes.find((x) => x.id === id);
+  if (!e) throw new Error(`Không có tập ${k}`);
+  const data = await src.json(e.sub);
+  data.hasVi = data.lines.some((l) => l.vi);
+  epCache.set(k, data);
+  return data;
+}
+
+async function openEpisode(seriesName, id, t = null, play = false) {
+  try {
+    saveProgress(true);
+    series = seriesList.find((x) => x.series === seriesName) || series;
+    const data = await getEpisode(seriesName, id);
+    const same = ep && ep.series === data.series && ep.id === data.id;
+    ep = data; cur = -1; shown = -2; pausedAt = -1; segment = null;
+    if (!same) {
+      renderLines();
+      $('#empty').hidden = true;
+      video.src = await src.videoURL(ep.video);
+      const p = state.progress[epKey()];
+      const start = t ?? (p && p.d && p.t < p.d - 30 ? p.t : 0);
+      video.addEventListener('loadedmetadata', () => {
+        video.currentTime = start; video.playbackRate = settings.rate; if (play) video.play();
+      }, { once: true });
+    } else if (t != null) { video.currentTime = t; if (play) video.play(); }
+    const title = series.episodes.find((e) => e.id === id)?.title;
+    $('#ep-title').innerHTML = `<b>${esc(ep.series)} ${esc(ep.id)}</b>${title ? ' · ' + esc(title) : ''}`;
+    document.title = `${ep.series} ${ep.id} · Song Ngữ`;
+    history.replaceState(null, '', `#${ep.series}/${ep.id}`);
+    store.set('last', [ep.series, ep.id]);
+    applyShiftLabel(); renderSeries();
+    if ($('#tab-episodes').classList.contains('active')) switchTab('lines');
+    if (settings.mode !== 'watch') enterPractice();
+  } catch (e) { handleError(e); }
+}
+
+function handleError(e) {
+  console.error(e);
+  if (e.message === 'signin') { showSignIn(); return; }
+  toast('Lỗi: ' + e.message, 6000);
+}
+
+function saveProgress(force) {
+  if (!ep || !video.duration || (video.paused && !force)) return;
+  const k = epKey(), old = state.progress[k] || {};
+  const t = Math.floor(video.currentTime), d = Math.floor(video.duration);
+  if (old.t === t) return;
+  // progress changes every few seconds: keep it local and let the next sync carry it
+  state.progress[k] = { t, d, max: Math.max(old.max || 0, t), ts: Date.now() };
+  store.set('state', state); dirty = true;
+}
+setInterval(saveProgress, 5000);
+setInterval(pushState, 60000);
+
+video.addEventListener('error', () => {
+  if (!ep || !video.src) return;
+  if (src.kind === 'drive' && !src.signedIn()) { showSignIn('Phiên Google hết hạn, đăng nhập lại để xem tiếp.'); return; }
+  toast('Không phát được video. ' + (video.error?.message || ''), 6000);
+});
+const syncPlayIcon = () => $('#btn-play use').setAttribute('href', video.paused ? '#i-play' : '#i-pause');
+video.addEventListener('play', syncPlayIcon);
+video.addEventListener('pause', syncPlayIcon);
+
+// ---------- analysis tab ----------
+function renderAnalysis() {
+  const box = $('#analysis');
+  const i = cur >= 0 ? cur : 0;
+  const line = ep?.lines[i];
+  if (!line) { box.innerHTML = '<p class="muted">Chọn một câu để xem phân tích.</p>'; return; }
+  if (settings.mode === 'dictation' && !solved.has(i)) {
+    box.innerHTML = '<p class="muted">Đang chép chính tả: phân tích sẽ hiện khi cậu làm xong câu này.</p>'; return;
+  }
+  const v = vocab[ep.series] || {};
+  const words = line.t.map((t, ti) => ({ t, ti })).filter(({ t }) => t.l && !t.sp);
+  const g = (line.g || []).map((id) => ({ id, ...grammarDefs()[id] })).filter((x) => x.name);
+  box.innerHTML = `
+    <div class="an-line">
+      <div class="an-meta">Câu ${i + 1}/${ep.lines.length} · ${fmt(vStart(i))}
+        <span class="grow"></span><button class="btn small ghost" id="an-replay"><svg><use href="#i-replay"/></svg>Nghe</button></div>
+      <div class="ja">${lineHTML(line, i)}</div>${line.vi ? `<div class="vi">${esc(line.vi)}</div>` : ''}
+    </div>
+    ${g.length ? `<div class="an-h">Ngữ pháp</div>${g.map((x) => `<div class="gram">
+        <span class="gn">${esc(x.name)}</span><span class="lv">${esc(x.level)}</span>
+        <div class="gv">${esc(x.vi)}</div><div class="gc">Gặp ${x.n} câu trong ${esc(ep.series)}</div></div>`).join('')}` : ''}
+    <div class="an-h">Từng từ</div>
+    <ul class="an-words">${words.map(({ t, ti }) => {
+      const info = v[t.l] || {};
+      const base = t.b || t.l.split('|')[0];
+      const saved = state.words[t.l] && !state.words[t.l].del;
+      const desc = [
+        base !== surf(t) ? `<b>${esc(base)}</b>` : '',
+        t.r && t.r !== base ? esc(t.r) : '',
+        POS_VI[t.c] || esc(t.c),
+        formVi(t.f),
+        info.m ? `<b>${esc(info.m)}</b>` : '',
+      ].filter(Boolean).join(' · ');
+      return `<li data-l="${i}" data-t="${ti}" class="${FUNCTION_POS.has(t.c) ? 'fn' : ''}">
+        <span class="wj">${t.p.map(([x, rb]) => (rb ? `<ruby>${esc(x)}<rt>${esc(rb)}</rt></ruby>` : esc(x))).join('')}</span>
+        <span class="wd">${desc}</span>
+        <button class="fav ${saved ? 'on' : ''}" data-star="${ti}" title="Lưu từ"><svg><use href="#i-star${saved ? '-f' : ''}"/></svg></button></li>`;
+    }).join('')}</ul>`;
+  $('#an-replay').onclick = () => (settings.mode === 'watch' ? seekLine(i) : playSegment(i));
+}
+$('#analysis').addEventListener('click', (e) => {
+  const star = e.target.closest('[data-star]');
+  const li = e.target.closest('li[data-t]');
+  if (star) { toggleSave(cur, +star.dataset.star); renderAnalysis(); return; }
+  if (li) openWordAt(+li.dataset.l, +li.dataset.t, li);
+  else wordClick(e);
+});
+
+// ---------- word popup ----------
+let popupWasPlaying = false, popupCtx = null;
+function wordEntry(lineIdx, ti) {
+  const line = ep.lines[lineIdx], t = line.t[ti];
+  const v = vocab[ep.series]?.[t.l] || {};
+  return {
+    b: t.b || t.l.split('|')[0], r: t.r || v.r || '', c: t.c, m: v.m || '', s: ep.series, ep: ep.id, i: lineIdx,
+    at: Math.round(vStart(lineIdx) * 10) / 10, surface: surf(t),
+    ja: htmlMark(line, ti), furi: ankiFuri(line, ti), vi: line.vi || '',
+  };
+}
+function toggleSave(lineIdx, ti) {
+  const t = ep.lines[lineIdx].t[ti];
+  if (state.words[t.l] && !state.words[t.l].del) { del('words', t.l); toast('Đã bỏ khỏi sổ tay', 1500); }
+  else { put('words', t.l, wordEntry(lineIdx, ti)); toast(`Đã lưu ${t.b || surf(t)} vào sổ tay`, 1500); }
+  renderNotebook();
+}
+function openWordAt(lineIdx, ti, el) {
+  const t = ep.lines[lineIdx].t[ti];
+  $$('.w.sel').forEach((x) => x.classList.remove('sel')); el?.classList.add('sel');
+  put('history', t.l, wordEntry(lineIdx, ti));        // every looked-up word is remembered
+  renderNotebook();
+  openWord(t.l, { ...wordEntry(lineIdx, ti), f: t.f }, { lineIdx, ti });
+}
+async function openWord(lemma, info, ctx = null) {
+  popupCtx = { lemma, info, ctx };
+  const s = info.s || ep?.series;
+  const v = (await getVocab(s))[lemma] || { n: 0, ex: [] };
+  const base = info.b || v.b || lemma.split('|')[0];
+  const reading = info.r || v.r || '';
+  $('#w-word').innerHTML = esc(base) + (reading && reading !== base && hasKanji(base) ? `<rt>${esc(reading)}</rt>` : '');
+  $('#w-pos').textContent = POS_VI[info.c] || info.c || '';
+  $('#w-form').textContent = formVi(info.f);
+  $('#w-count').textContent = `${v.n} câu trong ${s}`;
+  $('#w-meaning').textContent = info.m || v.m || '';
+  const root = lemma.split('|')[0], parts = [];
+  if (info.surface && info.surface !== base) parts.push(`Trong câu: ${info.surface}`);
+  if (root !== base) parts.push(`Gốc: ${root}`);
+  if (reading && !hasKanji(base) && reading !== base) parts.push(`Đọc: ${reading}`);
+  $('#w-surface').textContent = parts.join(' · ');
+  $('#w-mazii').href = `https://mazii.net/vi-VN/search/word/javi/${encodeURIComponent(base)}`;
+  $('#w-jisho').href = `https://jisho.org/search/${encodeURIComponent(base)}`;
+  updateStar();
+  const ul = $('#w-ex'); ul.innerHTML = '<li class="muted">Đang tải…</li>';
+  popupWasPlaying = !video.paused;
+  if (settings.pausePopup) video.pause();
+  $('#popup').hidden = false;
+  const items = [];
+  for (const [id, li] of v.ex) {
+    try {
+      const d = await getEpisode(s, id);
+      const line = d.lines[li];
+      const html = line.t.map((t) => (t.br ? ' ' : t.sp ? '' : t.l === lemma ? `<mark>${esc(surf(t))}</mark>` : esc(surf(t)))).join('');
+      items.push(`<li data-s="${esc(s)}" data-ep="${id}" data-time="${line.s}"><div>${html}</div>${line.vi ? `<div class="muted small">${esc(line.vi)}</div>` : ''}<div class="src">${esc(s)} ${id} · ${fmt(line.s)}</div></li>`);
+    } catch (e) { console.warn(e); }
+  }
+  if (popupCtx?.lemma === lemma) ul.innerHTML = items.join('') || '<li class="muted">—</li>';
+}
+function updateStar() {
+  const on = popupCtx && state.words[popupCtx.lemma] && !state.words[popupCtx.lemma].del;
+  $('#w-star').classList.toggle('on', !!on);
+  $('#w-star use').setAttribute('href', on ? '#i-star-f' : '#i-star');
+}
+async function getVocab(s) {
+  if (!vocab[s]) { try { vocab[s] = await src.json(`${s}.vocab.json`); } catch { vocab[s] = {}; } }
+  return vocab[s];
+}
+function closePopup() {
+  if ($('#popup').hidden) return;
+  $('#popup').hidden = true;
+  $$('.w.sel').forEach((x) => x.classList.remove('sel'));
+  if (settings.pausePopup && popupWasPlaying) video.play();
+}
+$('#w-star').addEventListener('click', () => {
+  const { lemma, info, ctx } = popupCtx;
+  if (state.words[lemma] && !state.words[lemma].del) del('words', lemma);
+  else if (ctx && ep) put('words', lemma, wordEntry(ctx.lineIdx, ctx.ti));
+  else put('words', lemma, { ...info });
+  updateStar(); renderNotebook();
+  if ($('#tab-analysis').classList.contains('active')) renderAnalysis();
+});
+
+// ---------- notebook (saved words, looked-up words, saved lines) + export ----------
+function nbItems(which = settings.nb) {
+  return live(which).sort((a, b) => b[1].ts - a[1].ts);
+}
+function renderNotebook() {
+  $('#nb-wc').textContent = live('words').length || '';
+  $('#nb-hc').textContent = live('history').length || '';
+  $('#nb-lc').textContent = live('lines').length || '';
+  $('#nb-count').textContent = live('words').length + live('lines').length || '';
+  $$('[data-nb]').forEach((b) => b.classList.toggle('on', b.dataset.nb === settings.nb));
+  const items = nbItems();
+  const ul = $('#notebook');
+  if (!items.length) {
+    ul.innerHTML = `<li class="nb-empty">${{
+      words: 'Chưa lưu từ nào. Bấm vào một từ trong phụ đề rồi bấm ☆ để lưu.',
+      history: 'Những từ cậu bấm vào để tra sẽ tự hiện ở đây.',
+      lines: 'Chưa lưu câu nào. Bấm ♡ cạnh một câu trong tab Hội thoại.' }[settings.nb]}</li>`;
+    return;
+  }
+  ul.innerHTML = items.map(([k, w]) => settings.nb === 'lines'
+    ? `<li data-k="${esc(k)}"><div class="nw" style="font-size:15px">${esc(w.text)}</div>
+         <button class="del" data-del="${esc(k)}" title="Xoá"><svg><use href="#i-close"/></svg></button>
+         <div class="ns">${w.vi ? esc(w.vi) + ' · ' : ''}${esc(w.s)} ${esc(w.ep)} · ${fmt(w.at || 0)}</div></li>`
+    : `<li data-k="${esc(k)}"><div><span class="nw">${esc(w.b)}</span><span class="nr">${esc(w.r !== w.b ? w.r : '')}</span>
+         ${w.m ? `<span class="nr">· ${esc(w.m)}</span>` : ''}</div>
+         <button class="del" data-del="${esc(k)}" title="Xoá"><svg><use href="#i-close"/></svg></button>
+         <div class="ns">${(w.ja || '').replace(/<\/?b>/g, '')} · ${esc(w.s)} ${esc(w.ep)}</div></li>`).join('');
+  const watched = live('progress').filter(([, p]) => p.max > 0).length;
+  $('#nb-watched-info').textContent = watched ? `Cậu đã xem ${watched} tập. Nhập lại vào Anki nhiều lần không bị trùng (Anki cập nhật theo cột Từ).` : '';
+}
+$('#notebook').addEventListener('click', (e) => {
+  const d = e.target.closest('[data-del]');
+  if (d) { del(settings.nb, d.dataset.del); renderNotebook(); if (settings.nb === 'lines' && ep) renderLines(); return; }
+  const li = e.target.closest('li[data-k]'); if (!li) return;
+  const w = state[settings.nb][li.dataset.k];
+  if (settings.nb === 'lines') openEpisode(w.s, w.ep, w.at, true);
+  else openWord(li.dataset.k, w);
+});
+$$('[data-nb]').forEach((b) => (b.onclick = () => { settings.nb = b.dataset.nb; saveSettings(); renderNotebook(); }));
+
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const tsvCell = (s) => String(s ?? '').replace(/[\t\n\r]+/g, ' ');
+const csvCell = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
+const today = () => new Date().toISOString().slice(0, 10);
+const WORD_COLS = ['Từ', 'Cách đọc', 'Nghĩa', 'Từ loại', 'Câu ví dụ', 'Câu (furigana)', 'Dịch câu', 'Nguồn'];
+const wordRow = (w) => [w.b, w.r, w.m, POS_VI[w.c] || w.c || '', w.ja, w.furi, w.vi, `${w.s} ${w.ep} ${fmt(w.at || 0)}`];
+const LINE_COLS = ['Câu', 'Câu (furigana)', 'Dịch', 'Ngữ pháp', 'Nguồn'];
+const lineRow = (l) => [l.text, l.furi, l.vi, l.g || '', `${l.s} ${l.ep} ${fmt(l.at || 0)}`];
+
+function exportList(kind, rows, cols, name) {
+  if (!rows.length) { toast('Danh sách trống, chưa có gì để xuất.'); return; }
+  if (kind === 'anki') {
+    // Anki ≥ 2.1.55 reads these header lines: tab-separated, HTML allowed (<b> marks the word)
+    const head = `#separator:tab\n#html:true\n#columns:${cols.join('\t')}\n`;
+    download(`${name}-anki-${today()}.txt`, head + rows.map((r) => r.map(tsvCell).join('\t')).join('\n') + '\n', 'text/plain;charset=utf-8');
+  } else {
+    const strip = (s) => String(s ?? '').replace(/<\/?b>/g, '');
+    download(`${name}-${today()}.csv`, '﻿' + [cols, ...rows].map((r) => r.map((c) => csvCell(strip(c))).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
+  }
+  toast(`Đã xuất ${rows.length} mục.`);
+}
+function exportCurrent(kind) {
+  const items = nbItems().map(([, v]) => v);
+  if (settings.nb === 'lines') exportList(kind, items.map(lineRow), LINE_COLS, 'cau-da-luu');
+  else exportList(kind, items.map(wordRow), WORD_COLS, settings.nb === 'words' ? 'tu-da-luu' : 'tu-da-tra');
+}
+$('#nb-anki').onclick = () => exportCurrent('anki');
+$('#nb-csv').onclick = () => exportCurrent('csv');
+
+// every content word in the parts of episodes already watched, one example sentence each
+$('#nb-watched').onclick = async () => {
+  const btn = $('#nb-watched'); btn.disabled = true;
+  try {
+    const seen = new Map();
+    for (const [k, p] of live('progress')) {
+      if (!(p.max > 0)) continue;
+      const [s, id] = k.split('/');
+      let d; try { d = await getEpisode(s, id); } catch { continue; }
+      const v = await getVocab(s);
+      const sh = state.shifts[k]?.v || 0;
+      d.lines.forEach((line, li) => {
+        if (line.s + sh > p.max) return;
+        line.t.forEach((t, ti) => {
+          if (!t.l || t.sp || !CONTENT_POS.has(t.c) || seen.has(t.l)) return;
+          seen.set(t.l, { b: t.b || t.l.split('|')[0], r: t.r, c: t.c, m: v[t.l]?.m || '', s, ep: id, at: line.s + sh,
+            ja: htmlMark(line, ti), furi: ankiFuri(line, ti), vi: line.vi || '' });
+        });
+      });
+    }
+    exportList('anki', [...seen.values()].map(wordRow), WORD_COLS, 'tu-vung-da-xem');
+  } finally { btn.disabled = false; }
+};
+
+// ---------- events ----------
+function switchTab(name) {
+  $$('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+  $$('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + name));
+  if (name === 'lines') setCurrent(cur, true);
+  if (name === 'analysis') renderAnalysis();
+  if (name === 'notebook') renderNotebook();
+}
+$('.tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) switchTab(b.dataset.tab); });
+
+function wordClick(e) {
+  const w = e.target.closest('.w');
+  if (!w || !ep) return false;
+  e.stopPropagation();
+  openWordAt(+w.dataset.l, +w.dataset.t, w);
+  return true;
+}
+$('#subs').addEventListener('click', wordClick);
+$('#shadow').addEventListener('click', wordClick);
+$('#lines').addEventListener('click', (e) => {
+  const fav = e.target.closest('[data-fav]');
+  if (fav) {
+    const i = +fav.dataset.fav, k = `${epKey()}/${i}`, line = ep.lines[i];
+    if (state.lines[k] && !state.lines[k].del) del('lines', k);
+    else put('lines', k, { s: ep.series, ep: ep.id, i, at: Math.round(vStart(i) * 10) / 10, text: plain(line),
+      furi: ankiFuri(line), vi: line.vi || '', g: (line.g || []).map((g) => grammarDefs()[g]?.name).filter(Boolean).join('; ') });
+    const on = state.lines[k] && !state.lines[k].del;
+    fav.classList.toggle('on', on); fav.querySelector('use').setAttribute('href', on ? '#i-heart-f' : '#i-heart');
+    renderNotebook();
+    return;
+  }
+  if (settings.mode === 'watch' && wordClick(e)) return;
+  const li = e.target.closest('li[data-i]');
+  if (!li) return;
+  if (settings.mode === 'watch') seekLine(+li.dataset.i); else practiceGoto(+li.dataset.i);
+});
+$('#episodes').addEventListener('click', (e) => { const li = e.target.closest('li[data-ep]'); if (li) openEpisode(li.dataset.s, li.dataset.ep); });
+$('#series').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-series]'); if (!b) return;
+  series = seriesList.find((s) => s.series === b.dataset.series); renderSeries();
+});
+$('#w-ex').addEventListener('click', (e) => {
+  const li = e.target.closest('li[data-ep]'); if (!li) return;
+  popupWasPlaying = false; closePopup();
+  openEpisode(li.dataset.s, li.dataset.ep, +li.dataset.time - 0.3, true);
+});
+$('#w-close').addEventListener('click', closePopup);
+$('#popup').addEventListener('click', (e) => { if (e.target.id === 'popup') closePopup(); });
+
+$('#btn-play').onclick = () => (video.paused ? video.play() : video.pause());
+$('#btn-prev').onclick = () => (settings.mode === 'watch' ? prevLine() : practiceGoto(pi - 1));
+$('#btn-next').onclick = () => (settings.mode === 'watch' ? nextLine() : practiceGoto(pi + 1));
+$('#btn-replay').onclick = () => (settings.mode === 'watch' ? replayLine() : playSegment(pi));
+$('#off-earlier').onclick = () => nudgeShift(-0.5);
+$('#off-later').onclick = () => nudgeShift(0.5);
+const toggle = (k) => { settings[k] = !settings[k]; saveSettings(); applyView(); if (k === 'autopause') pausedAt = lineAt(video.currentTime); };
+$('#btn-autopause').onclick = () => toggle('autopause');
+$('#btn-ja').onclick = () => toggle('ja');
+$('#btn-furi').onclick = () => toggle('furi');
+$('#btn-vi').onclick = () => toggle('vi');
+$('#sel-rate').onchange = (e) => { settings.rate = +e.target.value; saveSettings(); applyView(); };
+$('#btn-full').onclick = () => {
+  const st = $('#stage');
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (st.requestFullscreen) st.requestFullscreen();
+  else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();   // iPhone: video only
+};
+video.addEventListener('play', () => { if (settings.autopause && settings.mode === 'watch') pausedAt = -1; });
+video.addEventListener('seeked', () => { pausedAt = -1; });
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches('input, select, textarea')) return;
+  if (!$('#popup').hidden || !$('#settings').hidden) {
+    if (e.key === 'Escape') { closePopup(); $('#settings').hidden = true; }
+    return;
+  }
+  const k = e.key.toLowerCase(), watch = settings.mode === 'watch';
+  const act = {
+    ' ': () => (video.paused ? video.play() : video.pause()),
+    a: () => $('#btn-prev').click(), arrowleft: () => $('#btn-prev').click(),
+    d: () => $('#btn-next').click(), arrowright: () => $('#btn-next').click(),
+    s: () => $('#btn-replay').click(), arrowdown: () => $('#btn-replay').click(),
+    j: () => (video.currentTime -= 5), l: () => (video.currentTime += 5),
+    p: () => watch && toggle('autopause'), f: () => toggle('furi'), v: () => toggle('vi'),
+    '[': () => nudgeShift(-0.5), ']': () => nudgeShift(0.5),
+    r: () => settings.mode === 'shadow' && $('#sh-rec').click(),
+  }[k];
+  if (act && ep) { e.preventDefault(); act(); }
+});
+
+// ---------- settings / sources ----------
+$('#btn-settings').onclick = () => { renderSettings(); $('#settings').hidden = false; };
+$('#s-close').onclick = () => ($('#settings').hidden = true);
+$('#settings').addEventListener('click', (e) => { if (e.target.id === 'settings') $('#settings').hidden = true; });
+$('#s-pause-popup').onchange = (e) => { settings.pausePopup = e.target.checked; saveSettings(); };
+$('#s-size').oninput = (e) => { settings.jaSize = +e.target.value; saveSettings(); applyView(); };
+$('#s-source').onchange = (e) => { settings.source = e.target.value; saveSettings(); location.reload(); };
+$('#s-signin').onclick = () => signIn();
+$('#btn-signin').onclick = () => signIn();
+$('#s-signout').onclick = () => { pushState().finally(() => { drive.signOut(); location.reload(); }); };
+
+const drive = new DriveSource(window.PLAYER_CONFIG || {});
+const local = new LocalSource();
+
+function renderSettings() {
+  $('#s-source').value = src?.kind || settings.source || 'local';
+  $('#s-pause-popup').checked = settings.pausePopup;
+  $('#s-size').value = settings.jaSize;
+  const st = $('#s-drive-status');
+  if (!drive.configured()) st.textContent = 'Chưa có Google Client ID trong config.js (xem README, phần "Kết nối Google Drive").';
+  else st.textContent = drive.signedIn() ? 'Đã đăng nhập Google Drive. Sổ tay, độ lệch phụ đề và chỗ đang xem được đồng bộ giữa các máy.' : 'Chưa đăng nhập Google Drive.';
+  $('#s-signin').hidden = !drive.configured() || drive.signedIn();
+  $('#s-signout').hidden = !drive.signedIn();
+}
+
+function showSignIn(msg) {
+  $('#empty').hidden = false;
+  $('#empty-msg').textContent = !drive.configured()
+    ? 'Chưa có Google Client ID trong config.js (xem README, phần "Kết nối Google Drive").'
+    : msg || 'Đăng nhập Google để xem phim trong Drive của cậu (chỉ đọc).';
+  $('#btn-signin').hidden = !drive.configured();
+}
+
+async function signIn() {
+  try {
+    await drive.signIn(drive.signedIn() ? '' : 'consent');
+    settings.source = 'drive'; saveSettings();
+    const resume = ep ? [ep.series, ep.id, video.currentTime] : null;
+    await start();
+    if (resume) openEpisode(resume[0], resume[1], resume[2]);
+  } catch (e) { handleError(e); }
+}
+
+async function start() {
+  // pick a source: the saved choice, else this computer if serve.py answers, else Drive
+  const localOk = await local.available();
+  src = settings.source === 'drive' || (!localOk && drive.configured()) ? drive : local;
+  if (!localOk && src === local) {
+    $('#empty-msg').textContent = drive.configured()
+      ? 'Mở Cài đặt và chọn nguồn Google Drive.'
+      : 'Không thấy máy chủ serve.py, và chưa cấu hình Google Drive (config.js).';
+    return;
+  }
+  try {
+    await src.ready();
+    await loadSeriesList();
+  } catch (e) { handleError(e); return; }
+  if (src.kind === 'drive') pullState();
+  if (!seriesList.length) { $('#empty-msg').textContent = 'Chưa có phim nào (thiếu file *.index.json).'; return; }
+  const [hs, hid] = decodeURIComponent(location.hash.slice(1)).split('/');
+  const last = store.get('last', null);
+  const pick = hs && hid ? [hs, hid] : last;
+  series = seriesList.find((s) => s.series === pick?.[0]) || seriesList[0];
+  renderSeries();
+  getVocab(series.series);
+  if (pick && series.episodes.some((e) => e.id === pick[1])) openEpisode(series.series, pick[1]);
+  else { $('#empty-msg').textContent = ''; switchTab('episodes'); }
+}
+
+// a pasted/edited link like #Doraemon/0050 opens that episode without reloading the page
+window.addEventListener('hashchange', () => {
+  const [hs, hid] = decodeURIComponent(location.hash.slice(1)).split('/');
+  if (!hs || !hid || !seriesList.length || (ep && ep.series === hs && ep.id === hid)) return;
+  if (seriesList.some((s) => s.series === hs && s.episodes.some((e) => e.id === hid))) openEpisode(hs, hid);
+});
+
+window.addEventListener('DOMContentLoaded', () => {
+  applyView();
+  applyShiftLabel();
+  renderNotebook();
+  setMode(settings.mode, true);
+  requestAnimationFrame(tick);
+  start();
+});

@@ -1,0 +1,13 @@
+{
+  "_comment": "Mẫu cho Shin — video [BuriBuri] Crayon Shin-chan - 0001 [...].mkv, sub 'Crayon Shin-chan 0001 (1992.04.13).srt'.",
+  "name": "shin",
+  "series": "Shin",
+  "video_dir": "../../../Shin",
+  "video_glob": "*.mkv",
+  "video_id_regex": "Crayon Shin-chan - (\\d{4})",
+  "sub_dir": "../../../Shin-JA",
+  "sub_include_regex": ["Crayon Shin-chan"],
+  "output_dir": "../../../Shin-SongNgu",
+  "output_name": "Shin-{id}",
+  "work_dir": "../../../.subsync-cache/shin"
+}

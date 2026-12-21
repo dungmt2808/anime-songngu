@@ -1,0 +1,14 @@
+{
+  "_comment": "Mẫu cho Maruko — sửa video_dir / video_id_regex / sub_dir theo tên file thật rồi đổi tên file này.",
+  "name": "maruko-1995",
+  "series": "Maruko",
+  "video_dir": "../../../Maruko (1995)",
+  "video_glob": "*.mp4",
+  "video_id_regex": "#(\\d{3,4})",
+  "sub_dir": "../../../Maruko-JA",
+  "sub_extensions": [".srt", ".ass"],
+  "sub_include_regex": ["Chibi Maruko-chan"],
+  "output_dir": "../../../Maruko-SongNgu",
+  "output_name": "Maruko-{id}",
+  "work_dir": "../../../.subsync-cache/maruko-1995"
+}

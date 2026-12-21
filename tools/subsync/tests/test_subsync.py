@@ -1,0 +1,159 @@
+"""Run from tools/subsync:  python3.11 -m unittest discover -s tests -v"""
+import json
+import os
+import random
+import sys
+import tempfile
+import unittest
+
+import pysubs2
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+
+from subsync.textnorm import kana, bigrams                       # noqa: E402
+from subsync.fit import fit_segments, assign, build, quality      # noqa: E402
+from subsync.matching import anchors                              # noqa: E402
+from subsync import config as C                                   # noqa: E402
+
+
+def ev(start_s, dur_s, text):
+    return pysubs2.SSAEvent(start=int(start_s * 1000), end=int((start_s + dur_s) * 1000), text=text)
+
+
+def broadcast(n_a=50, n_b=50, start=130.0, step=3.0, cm=150.0):
+    """Two halves of captions; a cm-second caption-free break (CM) between them."""
+    lines = [ev(start + i * step, step, f'A{i}') for i in range(n_a)]
+    t = start + n_a * step + cm
+    lines += [ev(t + i * step, step, f'B{i}') for i in range(n_b)]
+    return lines
+
+
+class TextNorm(unittest.TestCase):
+    def test_speaker_tag_removed(self):
+        self.assertEqual(kana('（のび太）ドラえもん'), kana('ドラえもん'))
+
+    def test_whisper_and_caption_spelling_meet(self):
+        # Whisper often hears トラエモン; captions write ドラえもん
+        self.assertEqual(kana('トラエモン'), kana('ドラえもん'))
+        self.assertEqual(kana('ちょっと'), kana('ちよつと'))
+
+    def test_kanji_to_kana(self):
+        self.assertIn('しゆくたい', kana('宿題'))
+
+    def test_bigrams(self):
+        self.assertEqual(bigrams('あいう'), {'あい', 'いう'})
+
+
+class Fit(unittest.TestCase):
+    def setUp(self):
+        random.seed(0)
+        self.ev = broadcast()
+        # video: part A shifted by 130 s, part B by 130 + 150 (the CM is gone)
+        self.true = [130.0] * 50 + [280.0] * 50
+
+    def noisy_anchors(self, n=30, outliers=4):
+        A = []
+        for _ in range(n):
+            i = random.randrange(len(self.ev))
+            A.append((i, self.true[i] + random.uniform(-0.8, 0.8)))
+        for _ in range(outliers):
+            A.append((random.randrange(len(self.ev)), random.uniform(-500, 900)))
+        return A
+
+    def test_two_segments_found(self):
+        segs = fit_segments(self.noisy_anchors())
+        offs = [round(s[2]) for s in segs if s[3] >= 3]
+        self.assertEqual(offs, [130, 280])
+
+    def test_boundary_at_cm_gap_and_all_lines_kept(self):
+        A = self.noisy_anchors()
+        segs = fit_segments(A)
+        offs = assign(self.ev, segs, A)
+        self.assertTrue(all(abs(o - t) < 1.0 for o, t in zip(offs, self.true)))
+        lines = build(self.ev, offs, vdur=320)
+        self.assertEqual(len(lines), 100)
+        self.assertAlmostEqual(lines[0][0], 0.0, delta=1.0)        # first caption at video start
+        self.assertAlmostEqual(lines[50][0], 150.0, delta=1.0)     # part B follows A directly
+        inl, mad = quality(A, offs)
+        self.assertGreater(inl, 0.8)
+
+    def test_reordered_stories_keep_every_line(self):
+        # the video shows part B first, then part A
+        true = [130.0 - 150.0] * 50 + [280.0 + 150.0] * 50
+        A = [(i, true[i] + random.uniform(-0.5, 0.5)) for i in range(0, 100, 3)]
+        segs = fit_segments(A)
+        offs = assign(self.ev, segs, A)
+        lines = build(self.ev, offs, vdur=320)
+        self.assertEqual(len(lines), 100)
+        self.assertEqual(lines[0][2], 'B0')
+        self.assertEqual(lines[50][2], 'A0')
+
+    def test_lines_before_and_after_video_dropped(self):
+        offs = [130.0] * 100
+        lines = build(self.ev, offs, vdur=100)
+        self.assertTrue(all(0 <= s < t <= 100 for s, t, _ in lines))
+
+
+class Matching(unittest.TestCase):
+    def test_whisper_text_finds_its_caption(self):
+        e = [ev(140, 2, '（ドラえもん）まったく\\Nのび太くんは～！'),
+             ev(142, 3, 'いつも　ちらかしっぱなし\\Nなんだからぁ。'),
+             ev(150, 2, 'スロー用は　その逆。')]
+        asr = [(12.0, 14.0, 'いつも散らかしっぱなしなんだかな'), (20.0, 22.0, 'スロー用はその逆…')]
+        A = anchors(asr, e)
+        self.assertEqual([a[0] for a in A], [1, 2])
+        self.assertAlmostEqual(A[0][1], 130.0)
+
+
+class Config(unittest.TestCase):
+    def test_relative_paths_and_defaults(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, 'x.json')
+            json.dump({'name': 'x', 'video_dir': 'v', 'video_id_regex': r'(\d+)', 'sub_dir': 's',
+                       'output_dir': 'o', 'work_dir': 'w', 'whisper': {'every_s': 60}}, open(p, 'w'))  # noqa
+            cfg = C.load(p)
+            self.assertEqual(cfg['video_dir'], os.path.join(d, 'v'))
+            self.assertEqual(cfg['whisper']['every_s'], 60)
+            self.assertEqual(cfg['whisper']['model'], 'base')
+
+
+DORAEMON_CFG = os.path.join(os.path.dirname(HERE), 'configs', 'doraemon-2005.json')
+
+
+@unittest.skipUnless(os.path.exists(DORAEMON_CFG) and os.path.isdir(C.load(DORAEMON_CFG)['work_dir']),
+                     'Doraemon cache not present')
+class DoraemonRegression(unittest.TestCase):
+    """End-to-end on real cached Whisper output (no Whisper run needed, ~1 min)."""
+
+    def test_known_episodes(self):
+        from subsync.__main__ import cmd_align
+        cfg = C.load(DORAEMON_CFG)
+        with tempfile.TemporaryDirectory() as d:
+            cfg.update(output_dir=os.path.join(d, 'out'), video_output='none',
+                       work_dir=self._copy_cache(cfg['work_dir'], d, ['0002', '0084', '0039']))
+            cmd_align(cfg, {'0002', '0084', '0039'})
+            with open(os.path.join(cfg['work_dir'], 'report.json'), encoding='utf-8') as f:
+                rep = {r['id']: r for r in json.load(f)}
+        self.assertEqual(rep['0002']['subtitle'], '[shincaps] Doraemon (2005) - 002 (CS-EX1 1440x1080 MPEG2 AAC).srt')
+        self.assertEqual(rep['0084']['subtitle'], 'Doraemon_(2007.03.16).srt')   # not shincaps 084!
+        self.assertEqual(rep['0039']['status'], 'no subtitle found')             # special, not in the library
+        for k in ('0002', '0084'):
+            kept, total = map(int, rep[k]['lines_kept'].split('/'))
+            self.assertGreaterEqual(kept / total, 0.95)
+            self.assertGreaterEqual(rep[k]['inlier'], 0.6)
+
+    @staticmethod
+    def _copy_cache(src, d, ids):
+        import shutil
+        dst = os.path.join(d, 'work')
+        os.makedirs(os.path.join(dst, 'asr'))
+        for i in ids:
+            shutil.copy(os.path.join(src, 'asr', f'{i}.json'), os.path.join(dst, 'asr'))
+        if os.path.exists(os.path.join(src, 'subgrams.json')):
+            shutil.copy(os.path.join(src, 'subgrams.json'), dst)
+        return dst
+
+
+if __name__ == '__main__':
+    unittest.main()

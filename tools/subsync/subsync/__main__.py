@@ -1,0 +1,144 @@
+"""subsync — align broadcast Japanese subtitles to CM-cut anime videos.
+
+  python3.11 -m subsync CONFIG asr    [--only ID ...]   # step 1: sparse Whisper (slow, cached)
+  python3.11 -m subsync CONFIG align  [--only ID ...]   # step 2: match + align + write (fast)
+  python3.11 -m subsync CONFIG all    [--only ID ...]   # both
+"""
+import argparse
+import json
+import os
+import shutil
+import sys
+from concurrent.futures import ProcessPoolExecutor
+
+from . import config as C
+
+
+def _asr_one(args):
+    vid, video, cache, cfg = args
+    from .asr import transcribe_file
+    try:
+        return vid, transcribe_file(video, cache, cfg)
+    except Exception as e:  # keep going with the other videos
+        return vid, f'ERROR {e}'
+
+
+def cmd_asr(cfg, ids):
+    vids = C.videos(cfg)
+    os.makedirs(os.path.join(cfg['work_dir'], 'asr'), exist_ok=True)
+    jobs = [(i, vids[i], os.path.join(cfg['work_dir'], 'asr', f'{i}.json'), cfg)
+            for i in sorted(vids) if not ids or i in ids]
+    todo = [j for j in jobs if not os.path.exists(j[2])]
+    print(f'{len(jobs)} videos, {len(jobs) - len(todo)} already transcribed', flush=True)
+    with ProcessPoolExecutor(cfg['whisper']['workers']) as ex:
+        for vid, msg in ex.map(_asr_one, todo):
+            print(vid, msg, flush=True)
+
+
+def _place_video(src, dst, mode):
+    if mode == 'none' or os.path.exists(dst):
+        return
+    if mode == 'hardlink':
+        try:
+            os.link(src, dst); return
+        except OSError:
+            mode = 'symlink'   # different filesystem
+    if mode == 'symlink':
+        os.symlink(src, dst)
+    elif mode == 'copy':
+        shutil.copy2(src, dst)
+
+
+def cmd_align(cfg, ids):
+    from .matching import SubtitleLibrary
+    from .fit import fit_segments, assign, build, quality
+    from .subs import write_srt
+    vids = C.videos(cfg)
+    lib = SubtitleLibrary(C.subtitle_files(cfg), os.path.join(cfg['work_dir'], 'subgrams.json'))
+    os.makedirs(cfg['output_dir'], exist_ok=True)
+    report_path = os.path.join(cfg['work_dir'], 'report.json')
+    report = {}
+    if os.path.exists(report_path):
+        with open(report_path, encoding='utf-8') as f:
+            report = {r['id']: r for r in json.load(f)}
+    for vid in sorted(vids):
+        if ids and vid not in ids:
+            continue
+        cache = os.path.join(cfg['work_dir'], 'asr', f'{vid}.json')
+        if not os.path.exists(cache):
+            print(vid, 'no ASR yet - run the asr step first'); continue
+        with open(cache, encoding='utf-8') as f:
+            data = json.load(f)
+        asr, vdur = [tuple(s) for s in data['segments']], data['duration']
+        rec = {'id': vid, 'video': os.path.basename(vids[vid])}
+        if vid in cfg['overrides']:
+            ov = cfg['overrides'][vid]
+            cands = [os.path.join(cfg['sub_dir'], ov)] if ov else []
+        else:
+            cands = lib.shortlist(asr, cfg['shortlist'])
+        contenders, best_good = lib.contenders(asr, cands) if cands else ([], 0)
+        rec.update(best_good_anchors=best_good)
+        if not contenders:
+            rec['status'] = 'no subtitle found'
+            report[vid] = rec; print(vid, rec['status'], flush=True); continue
+        # fit every contender; keep the one whose anchors agree best with a few clean jumps
+        fits = []
+        for good, f, A in contenders:
+            ev = lib.events(f)
+            segs = fit_segments([(i, o) for i, o, _ in A])
+            offs = assign(ev, segs, A)
+            inl, mad = quality(A, offs)
+            # small penalty per extra segment: a clean single offset beats a staircase fitted to clock drift
+            fits.append(((-(inl - 0.03 * (len(segs) - 1)), mad), f, ev, A, segs, offs, inl, mad))
+        fits.sort(key=lambda x: x[0])
+        _, sub, ev, A, segs, offs, inl, mad = fits[0]
+        rec['alternatives'] = [os.path.basename(x[1]) for x in fits[1:]]
+        lines = build(ev, offs, vdur)
+        name = cfg['output_name'].format(series=cfg['series'], id=vid)
+        write_srt(lines, os.path.join(cfg['output_dir'], f"{name}.{cfg['language']}.srt"))
+        ext = os.path.splitext(vids[vid])[1]
+        _place_video(vids[vid], os.path.join(cfg['output_dir'], name + ext), cfg['video_output'])
+        warn = inl < 0.6 or len(lines) < 0.85 * len(ev)
+        rec.update(status='CHECK' if warn else 'ok', subtitle=os.path.basename(sub),
+                   segments=[[a, b, round(o, 2), k] for a, b, o, k in segs],
+                   lines_kept=f'{len(lines)}/{len(ev)}', inlier=round(inl, 2),
+                   median_err_s=round(mad, 2) if mad is not None else None)
+        report[vid] = rec
+        print(vid, rec['status'], rec['subtitle'], rec['lines_kept'], 'inlier', rec['inlier'], flush=True)
+    lib.save_cache()
+    rows = [report[k] for k in sorted(report)]
+    with open(report_path, 'w', encoding='utf-8') as f:
+        json.dump(rows, f, ensure_ascii=False, indent=1)
+    write_markdown(rows, os.path.join(cfg['work_dir'], 'report.md'), cfg)
+    n_ok = sum(r['status'] == 'ok' for r in rows)
+    print(f"\n{n_ok}/{len(rows)} ok, report: {os.path.join(cfg['work_dir'], 'report.md')}")
+
+
+def write_markdown(rows, path, cfg):
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(f"# subsync report — {cfg['name']}\n\n")
+        f.write('| id | status | subtitle | lines | inlier | median err (s) | segments (offset s) |\n')
+        f.write('|---|---|---|---|---|---|---|\n')
+        for r in rows:
+            segs = ', '.join(str(s[2]) for s in r.get('segments', []))
+            f.write(f"| {r['id']} | {r['status']} | {r.get('subtitle', '')} | {r.get('lines_kept', '')} | "
+                    f"{r.get('inlier', '')} | {r.get('median_err_s', '')} | {segs} |\n")
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog='subsync', description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('config')
+    p.add_argument('step', choices=['asr', 'align', 'all'])
+    p.add_argument('--only', nargs='*', default=[], help='video ids, e.g. 0002 0084')
+    a = p.parse_args(argv)
+    cfg = C.load(a.config)
+    ids = {i.zfill(cfg['id_width']) for i in a.only}
+    if a.step in ('asr', 'all'):
+        cmd_asr(cfg, ids)
+    if a.step in ('align', 'all'):
+        cmd_align(cfg, ids)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

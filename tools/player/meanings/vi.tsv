@@ -1,0 +1,945 @@
+# lemma|reading<TAB>nghĩa tiếng Việt (ngắn). build_data.py gộp vào <Series>.vocab.json (trường m).
+だ|だ	là (thể thường của です)
+の|の	của; (danh từ hóa); nhỉ/à (cuối câu)
+て|て	(nối động từ: rồi, và)
+た|た	(đuôi quá khứ)
+に|に	ở, vào, đến (chỉ nơi/thời điểm/đối tượng)
+よ|よ	đấy, đó (nhấn mạnh cuối câu)
+は|は	(trợ từ chủ đề) thì, là
+が|が	(trợ từ chủ ngữ); nhưng
+為る|する	làm
+も|も	cũng
+を|を	(trợ từ tân ngữ)
+で|で	ở, bằng, vì
+か|か	không? (câu hỏi); hoặc
+ない|ない	không (phủ định động từ)
+と|と	và, với; nếu/khi; rằng (trích dẫn)
+何|なに	cái gì
+から|から	từ; vì
+てる|てる	đang… (rút gọn của ている)
+ね|ね	nhỉ, nhé
+な|な	đừng (cấm); nhỉ
+無い|ない	không có
+良い|よい	tốt, được
+ノビタ|のびた	Nobita (tên)
+御|お	(tiền tố kính ngữ)
+僕|ぼく	tớ, tôi (con trai)
+そう|そう	như thế, vậy
+あっ|あっ	A! (ngạc nhiên)
+って|って	(trích dẫn: rằng / gọi là / nghe nói)
+うわ|うわ	Oa! (kinh ngạc)
+言う|いう	nói
+うん|うん	ừ
+事|こと	việc, chuyện
+どう|どう	thế nào
+ああ|ああ	à, a; như thế kia
+ちゃん|ちゃん	bé… (hậu tố thân mật)
+此れ|これ	cái này
+行く|いく	đi
+成る|なる	trở thành
+来る|くる	đến
+もう|もう	đã, rồi; nữa; trời ạ
+遣る|やる	làm; cho
+其れ|それ	cái đó
+です|です	là (lịch sự)
+さん|さん	anh/chị/ông/bà… (hậu tố)
+静か|しずか	Shizuka (tên); yên tĩnh
+ぞ|ぞ	đấy! (nhấn mạnh, giọng nam)
+んっ|んっ	Hử, ưm
+居る|いる	có, ở (người/vật sống)
+ジャイアン|じゃいあん	Jaian (biệt danh)
+ます|ます	(đuôi động từ lịch sự)
+わ|わ	(cuối câu, giọng nữ) đấy
+此の|この	… này
+見る|みる	nhìn, xem
+有る|ある	có (đồ vật)
+ドラえもん|どらえもん	Doraemon
+ちゃう|ちゃう	lỡ…, …mất (rút gọn てしまう)
+うう|うう	Ư ư
+えっ|えっ	Hả?
+ば|ば	nếu
+君|くん	cậu… (hậu tố gọi con trai)
+そんな|そんな	như thế, như vậy
+スネオ|すねお	Suneo (tên)
+れる|れる	bị…; được… (bị động/khả năng)
+ママ|まま	mẹ
+呉れる|くれる	cho (mình)
+物|もの	đồ vật
+はあ|はあ	Haa (thở dài); Hả?
+けれど|けれど	nhưng
+さ|さ	(cuối câu) mà, đấy
+本当|ほんとう	thật
+分かる|わかる	hiểu, biết
+へ|へ	về phía, đến
+ず|ず	không… (phủ định cổ)
+二人|ふたり	hai người
+君|きみ	cậu, em
+待つ|まつ	chờ
+こんな|こんな	như thế này
+わあ|わあ	Oa!
+何処|どこ	ở đâu
+ええ|ええ	vâng; Hả?
+其の|その	… đó
+なんて|なんて	… như là, … gì chứ
+んー|んー	Ưm
+はい|はい	vâng; đây (đưa đồ)
+あー|あー	A~
+達|たち	các…, bọn…
+俺|おれ	tao, tôi (nam, suồng sã)
+一寸|ちょっと	một chút; này!
+たい|たい	muốn…
+今|いま	bây giờ
+様|さま	ngài… (kính ngữ)
+出来る|できる	làm được; hoàn thành
+駄目|だめ	không được
+早い|はやい	sớm; nhanh
+えー|えー	Hả~; ờ
+皆|みな	mọi người
+せる|せる	bắt/cho… (sai khiến)
+い|い	(đuôi tính từ)
+誰|だれ	ai
+凄い|すごい	ghê, giỏi quá
+所|ところ	chỗ, nơi; lúc
+返る|かえる	trở lại
+まで|まで	đến, cho đến
+人|ひと	người
+思う|おもう	nghĩ
+ドラ|どら	Dora (gọi tắt Doraemon)
+だけ|だけ	chỉ
+うー|うー	Ưư
+や|や	và (liệt kê)
+出る|でる	ra, xuất hiện
+られる|られる	bị/được… (bị động/khả năng)
+まあ|まあ	thôi thì; Ôi!
+子|こ	đứa trẻ
+あの|あの	… kia; à này
+私|わたし	tôi, mình
+食べる|たべる	ăn
+此処|ここ	chỗ này
+パパ|ぱぱ	bố
+あれ|あれ	ơ kìa; cái kia
+様|よう	giống như, có vẻ
+為さる|なさる	làm (kính ngữ)
+有り難う|ありがとう	cảm ơn
+何時|いつ	bao giờ
+あら|あら	Ơ kìa (nữ)
+家|いえ	nhà
+おお|おお	Ồ
+御前|おまえ	mày (suồng sã)
+聞く|きく	nghe; hỏi
+助ける|たすける	cứu, giúp
+嫌|いや	ghét, không muốn
+よし|よし	được rồi!
+悪い|わるい	xấu; có lỗi
+気|き	tinh thần, cảm giác
+ふふ|ふふ	Hì hì
+みたい|みたい	giống như, hình như
+矢張り|やはり	quả nhiên, đúng là
+なんか|なんか	cái gì đó; như là
+御免|ごめん	xin lỗi
+へえ|へえ	Ồ~
+音|おと	âm thanh, tiếng
+貰う|もらう	nhận
+此方|こちら	phía này, đây
+彼れ|あれ	cái kia
+出す|だす	lấy ra, đưa ra
+あはは|あはは	Ahaha
+ううん|ううん	không (lắc đầu)
+又|また	lại, nữa
+持つ|もつ	cầm, có
+大丈夫|だいじょうぶ	không sao
+さあ|さあ	nào; chịu (không biết)
+奴|やつ	thằng, đứa, cái thứ
+ほら|ほら	kìa, đấy
+知る|しる	biết
+取る|とる	lấy
+使う|つかう	dùng
+ふふふ|ふふふ	Hì hì hì
+人|にん	người (đếm)
+こう|こう	thế này
+内|うち	nhà mình; bên trong
+今日|きょう	hôm nay
+作る|つくる	làm, chế tạo
+上げる|あげる	cho, tặng; nâng lên
+未だ|まだ	vẫn còn; chưa
+良く|よく	tốt; hay, thường
+止める|やめる	thôi, dừng
+訳|わけ	lý do
+否|いや	không
+宿題|しゅくだい	bài tập về nhà
+御|ご	(tiền tố kính ngữ)
+直ぐ|すぐ	ngay
+ふう|ふう	Phù
+ねえ|ねえ	này; nhỉ
+円|えん	yên (tiền)
+し|し	và lại (liệt kê lý do)
+彼の|あの	… kia
+中|なか	bên trong
+等|ら	các, bọn
+一|いち	một
+もっと|もっと	hơn nữa
+入る|はいる	vào
+目|め	mắt
+貴方|あなた	anh/em; bạn
+まー|まー	Ôi
+前|まえ	trước
+後|あと	sau, sau đó
+デキスギ|できすぎ	Dekisugi (tên)
+ぜ|ぜ	đấy! (nam, suồng sã)
+伸びる|のびる	duỗi ra, dài ra
+ははは|ははは	Hahaha
+くらい|くらい	khoảng, cỡ
+ばかり|ばかり	toàn, chỉ
+時|とき	lúc, khi
+一同|いちどう	mọi người
+どんな|どんな	như thế nào
+はっ|はっ	Hả!
+話|はなし	câu chuyện
+方|ほう	phía; (so sánh) …hơn
+逃げる|にげる	chạy trốn
+時間|じかん	thời gian
+声|こえ	giọng, tiếng
+返す|かえす	trả lại
+急度|きっと	chắc chắn
+旨い|うまい	ngon; giỏi
+違う|ちがう	khác; sai
+怖い|こわい	sợ, đáng sợ
+馬鹿|ばか	ngốc
+付ける|つける	gắn, bật
+頑張る|がんばる	cố gắng
+為|ため	vì, để
+日|ひ	ngày
+大変|たいへん	gay go; rất
+貸す|かす	cho mượn
+道具|どうぐ	bảo bối, dụng cụ
+自分|じぶん	bản thân
+下さる|くださる	cho (kính ngữ)
+遊ぶ|あそぶ	chơi
+面白い|おもしろい	thú vị, hay
+年|ねん	năm
+度|ど	lần; độ
+先生|せんせい	thầy, cô giáo
+かしら|かしら	không biết… nhỉ (nữ)
+酷い|ひどい	quá đáng, tệ
+ジャイ|じゃい	Jai (trong Jaiko)
+点|てん	điểm
+さっき|さっき	lúc nãy
+えーと|えーと	ờ, để xem
+頼む|たのむ	nhờ
+あんな|あんな	như thế kia
+おい|おい	ê, này
+今度|こんど	lần này; lần sau
+置く|おく	đặt, để
+買う|かう	mua
+会う|あう	gặp
+ロボット|ろぼっと	robot
+困る|こまる	khó xử, gay
+全く|まったく	thật là; hoàn toàn
+世界|せかい	thế giới
+おっ|おっ	Ồ
+じゃ|じゃ	vậy thì
+変|へん	lạ
+戻る|もどる	quay lại
+とく|とく	…sẵn (rút gọn ておく)
+こら|こら	này! (quát)
+見せる|みせる	cho xem
+ちゃんと|ちゃんと	đàng hoàng
+絶対|ぜったい	tuyệt đối
+仕様|しよう	cách làm (しょうがない: hết cách)
+考える|かんがえる	suy nghĩ
+ふん|ふん	Hừ
+いや|いや	không; ôi
+猫|ねこ	con mèo
+もの|もの	đồ; vì mà (cuối câu)
+より|より	hơn (so sánh); từ
+忘れる|わすれる	quên
+子|し	(hậu tố tên nữ: -ko)
+仕舞う|しまう	cất; lỡ… mất
+おおい|おおい	Ê~ (gọi)
+好き|すき	thích
+欲しい|ほしい	muốn có
+絵|え	bức tranh
+大|だい	lớn, đại
+顔|かお	khuôn mặt
+鳴き声|なきごえ	tiếng kêu (con vật)
+見える|みえる	nhìn thấy được
+兄|あに	anh trai
+こそ|こそ	chính… (nhấn mạnh)
+探す|さがす	tìm
+其処|そこ	chỗ đó
+ドラミ|どらみ	Dorami (em gái Doraemon)
+済む|すむ	xong
+入れる|いれる	cho vào
+兎に角|とにかく	dù sao thì
+伯父|おじ	chú, bác
+怒る|おこる	giận
+過ぎる|すぎる	quá…; trôi qua
+フン|ふん	Hừ
+てく|てく	…đi (rút gọn ていく)
+姉|ねえ	chị
+勉強|べんきょう	học
+嘘|うそ	nói dối
+夢|ゆめ	giấc mơ
+たり|たり	nào là… (liệt kê hành động)
+許す|ゆるす	tha thứ
+可愛い|かわいい	dễ thương
+らしい|らしい	hình như; đúng kiểu
+手|て	tay
+夫|おっと	chồng
+母|はは	mẹ
+寝る|ねる	ngủ
+本|ほん	sách
+つ|つ	cái (đếm đồ vật)
+頭|あたま	đầu
+友達|ともだち	bạn bè
+可笑しい|おかしい	buồn cười; kỳ lạ
+えい|えい	Hây! (dồn sức)
+どうぞ|どうぞ	xin mời
+美味しい|おいしい	ngon
+終わる|おわる	kết thúc
+一緒|いっしょ	cùng nhau
+子供|こども	trẻ con
+侭|まま	cứ để nguyên
+明日|あす	ngày mai
+願う|ねがう	cầu mong, nhờ
+筈|はず	lẽ ra, chắc chắn là
+タイム|たいむ	thời gian (time)
+未来|みらい	tương lai
+水|みず	nước
+万|まん	vạn (10.000)
+勝手|かって	tùy tiện
+一人|ひとり	một người
+付く|つく	dính, có
+学校|がっこう	trường học
+無理|むり	vô lý, không thể
+実|じつ	thật ra
+折角|せっかく	đã cất công
+しか|しか	chỉ (đi với phủ định)
+急ぐ|いそぐ	vội
+何|なん	cái gì
+テレビ|てれび	tivi
+漫画|まんが	truyện tranh
+ほど|ほど	đến mức
+若し|もし	nếu
+きゃあ|きゃあ	Kyaa! (hét)
+うふふ|うふふ	Ufufu
+よいしょ|よいしょ	Hây! (khi nâng)
+地球|ちきゅう	Trái Đất
+気持ち|きもち	cảm giác, tâm trạng
+煩い|うるさい	ồn ào
+金|かね	tiền
+一杯|いっぱい	đầy, nhiều
+部屋|へや	căn phòng
+やあ|やあ	Chào!
+少し|すこし	một chút
+用|よう	việc
+宇宙|うちゅう	vũ trụ
+人形|にんぎょう	búp bê
+一体|いったい	rốt cuộc
+変わる|かわる	thay đổi
+力|ちから	sức mạnh
+ノビ|のび	Nobi (họ)
+結婚|けっこん	kết hôn
+乗る|のる	lên (xe), cưỡi
+見付ける|みつける	tìm thấy
+頃|ころ	khoảng, hồi
+書く|かく	viết
+教える|おしえる	dạy, chỉ
+人間|にんげん	con người
+痛い|いたい	đau
+呼ぶ|よぶ	gọi
+幾ら|いくら	bao nhiêu; dù… đến đâu
+読む|よむ	đọc
+確り|しっかり	vững vàng, chắc chắn
+通り|とおり	đúng như; con đường
+海|うみ	biển
+方|かた	vị (người); cách
+男|おとこ	đàn ông, con trai
+素敵|すてき	tuyệt vời
+ぎゃあ|ぎゃあ	Áaa!
+たって|たって	dù có… đi nữa
+まさか|まさか	không lẽ
+焼き|やき	nướng (どら焼き: bánh rán)
+犬|いぬ	con chó
+いー|いー	Ii~
+御腹|おなか	bụng
+連れる|つれる	dẫn theo
+楽しい|たのしい	vui
+心配|しんぱい	lo lắng
+心|こころ	trái tim, lòng
+助かる|たすかる	được cứu, đỡ quá
+迚も|とても	rất
+歌|うた	bài hát
+テスト|てすと	bài kiểm tra
+奇麗|きれい	đẹp; sạch
+余り|あまり	không… lắm; quá
+ほっ|ほっ	Phù (nhẹ nhõm)
+昔|むかし	ngày xưa
+格好|かっこう	dáng vẻ (カッコいい: ngầu)
+落ちる|おちる	rơi
+掛ける|かける	treo; gọi (điện); ngồi
+只今|ただいま	con về rồi; ngay bây giờ
+タケシ|たけし	Takeshi (tên thật Jaian)
+国|くに	đất nước
+確か|たしか	hình như; chắc chắn
+知れる|しれる	(かもしれない: có lẽ)
+同じ|おなじ	giống nhau
+的|てき	tính… (hậu tố)
+良し|よし	được!
+次|つぎ	tiếp theo
+分|ふん	phút
+動く|うごく	chuyển động
+信ずる|しんずる	tin
+はは|はは	Haha
+御八つ|おやつ	đồ ăn vặt
+全部|ぜんぶ	tất cả
+強い|つよい	mạnh
+要る|いる	cần
+可哀想|かわいそう	tội nghiệp
+殿|との	ngài, chúa
+け|け	nhỉ (hồi tưởng: っけ)
+何方|どちら	bên nào; ai (lịch sự)
+マシン|ましん	cỗ máy
+屋|や	tiệm, người bán…
+所為|せい	tại, do (lỗi)
+因る|よる	do, tùy theo
+元|もと	gốc, như cũ
+守る|まもる	bảo vệ; giữ (lời)
+見付かる|みつかる	được tìm thấy, bị phát hiện
+えへ|えへ	Ehe
+間|あいだ	khoảng, trong lúc
+負ける|まける	thua
+邪魔|じゃま	làm phiền, vướng
+上|うえ	trên
+星|ほし	ngôi sao
+泳ぐ|およぐ	bơi
+本物|ほんもの	đồ thật
+辺|へん	vùng, quanh
+嬉しい|うれしい	vui mừng
+積り|つもり	định, ý định
+花|はな	hoa
+婆|ばば	bà già
+一|ひと	một (ひとつ…)
+たら|たら	nếu, khi
+頂く|いただく	nhận (khiêm nhường); mời (ăn)
+そろそろ|そろそろ	sắp, đến lúc
+機|き	máy
+体|からだ	cơ thể
+始める|はじめる	bắt đầu
+飛ぶ|とぶ	bay
+御座る|ござる	có, là (rất lịch sự)
+感動|かんどう	cảm động
+偉い|えらい	giỏi, đáng khen; vĩ đại
+中|ちゅう	trong lúc, đang
+素晴らしい|すばらしい	tuyệt vời
+ずっと|ずっと	suốt; hơn hẳn
+女の子|おんなのこ	bé gái
+彼奴|あいつ	thằng đó, đứa đó
+危ない|あぶない	nguy hiểm
+歩く|あるく	đi bộ
+古い|ふるい	cũ
+決まる|きまる	được quyết định
+謝る|あやまる	xin lỗi
+者|もの	người, kẻ
+簡単|かんたん	đơn giản
+町|まち	thị trấn, khu phố
+先|さき	trước; phía trước
+死ぬ|しぬ	chết
+居る|おる	có, ở (khiêm nhường)
+立つ|たつ	đứng
+成る程|なるほど	ra thế
+経つ|たつ	(thời gian) trôi qua
+鼠|ねずみ	con chuột
+約束|やくそく	lời hứa
+ざます|ざます	(kiểu nói kiểu cách: でございます)
+全然|ぜんぜん	hoàn toàn (không)
+むむ|むむ	Ư ư
+やがる|やがる	(chửi: dám…)
+起きる|おきる	thức dậy
+笑う|わらう	cười
+野球|やきゅう	bóng chày
+回|かい	lần
+詰まる|つまる	tắc, đầy (つまり: tóm lại)
+がる|がる	tỏ ra…, muốn…
+写真|しゃしん	ảnh
+捨てる|すてる	vứt bỏ
+動物|どうぶつ	động vật
+時代|じだい	thời đại
+爺|じい	ông già
+大きい|おおきい	to, lớn
+二|に	hai
+彼方|あちら	phía kia
+大事|だいじ	quan trọng, quý
+後|ご	sau (… sau)
+元気|げんき	khỏe, vui vẻ
+隠す|かくす	giấu
+不味い|まずい	dở; gay rồi
+生まれる|うまれる	sinh ra
+任せる|まかせる	giao phó
+只|ただ	chỉ; miễn phí
+間違い|まちがい	sai lầm
+叱る|しかる	mắng
+喋る|しゃべる	nói chuyện, nói
+日本|にっぽん	Nhật Bản
+恐竜|きょうりゅう	khủng long
+幸せ|しあわせ	hạnh phúc
+小さい|ちいさい	nhỏ
+落ち着く|おちつく	bình tĩnh
+ながら|ながら	vừa… vừa…
+消える|きえる	biến mất, tắt
+問題|もんだい	vấn đề; bài (toán)
+そして|そして	và rồi
+眠る|ねむる	ngủ
+生きる|いきる	sống
+他|ほか	khác, ngoài ra
+昼寝|ひるね	ngủ trưa
+気分|きぶん	tâm trạng
+捕まえる|つかまえる	bắt
+詰まり|つまり	tóm lại, nghĩa là
+狸|たぬき	con lửng (tanuki)
+伸び|のび	Nobi (họ); duỗi người
+ふっ|ふっ	Hừ (cười khẩy)
+どうせ|どうせ	đằng nào cũng
+描く|えがく	vẽ
+苦労|くろう	vất vả, khổ cực
+利き目|ききめ	hiệu nghiệm
+うお|うお	Uoa!
+先ず|まず	trước hết
+つく|つく	(nói dối: 嘘をつく)
+勝つ|かつ	thắng
+泣き声|なきごえ	tiếng khóc
+別|べつ	khác, riêng
+彼処|あそこ	chỗ kia
+遅い|おそい	muộn; chậm
+え|え	Hả?
+勿論|もちろん	tất nhiên
+させる|させる	bắt làm, cho làm
+ザ|ざ	(the)
+口|くち	miệng
+月|がつ	tháng
+誕生|たんじょう	ra đời (誕生日: sinh nhật)
+唯|ただ	chỉ
+泣く|なく	khóc
+利く|きく	hiệu nghiệm
+優しい|やさしい	hiền, dịu dàng
+日|か	ngày (mồng…)
+新しい|あたらしい	mới
+ドア|どあ	cửa
+わんわん|わんわん	gâu gâu
+あは|あは	Aha
+わし|わし	ta (ông già)
+沢山|たくさん	nhiều
+疲れる|つかれる	mệt
+宝|たから	kho báu
+空|そら	bầu trời
+大きな|おおきな	to lớn
+初めて|はじめて	lần đầu
+走る|はしる	chạy
+風|かぜ	gió
+相手|あいて	đối phương, người kia
+打つ|うつ	đánh
+苛める|いじめる	bắt nạt
+分|ぶん	phần
+不|ふ	bất, không
+マス|ます	(trong tên đồ vật)
+大好き|だいすき	rất thích
+名前|なまえ	tên
+合わせる|あわせる	ghép lại, chỉnh cho khớp
+ボール|ぼーる	quả bóng
+開ける|あける	mở
+山|やま	núi
+色々|いろいろ	nhiều thứ
+なあ|なあ	nhỉ; này
+まあまあ|まあまあ	thôi thôi; tàm tạm
+ゆっくり|ゆっくり	thong thả, từ từ
+父|ちち	bố
+さっさと|さっさと	nhanh nhanh
+無事|ぶじ	bình an
+雨|あめ	mưa
+外|そと	bên ngoài
+自信|じしん	tự tin
+神|かみ	thần
+安心|あんしん	yên tâm
+癖|くせ	thói quen, tật
+一番|いちばん	nhất, số một
+ペロ|ぺろ	Pero (chó của Shizuka)
+此奴|こいつ	thằng này, con này
+場所|ばしょ	địa điểm
+止める|とめる	dừng lại, ngăn
+わっ|わっ	Oái!
+空き地|あきち	bãi đất trống
+喜ぶ|よろこぶ	vui mừng
+卵|たまご	trứng
+扠|さて	nào, vậy thì
+面倒|めんどう	phiền phức
+隠れる|かくれる	trốn
+大体|だいたい	đại khái; vốn dĩ
+ひょっと|ひょっと	biết đâu (ひょっとして)
+仕方無い|しかたない	hết cách
+いらっしゃる|いらっしゃる	đến, ở (kính ngữ)
+珍しい|めずらしい	hiếm, lạ
+そっくり|そっくり	giống hệt
+切る|きる	cắt
+願い|ねがい	lời cầu xin, mong ước
+御陰|おかげ	nhờ có
+高い|たかい	cao; đắt
+おー|おー	Ồ~
+服|ふく	quần áo
+音|おん	âm
+税金|ぜいきん	thuế
+つう|つう	(nghĩa là: っつう)
+スイッチ|すいっち	công tắc
+馳走|ちそう	bữa ngon (ごちそうさま: cảm ơn bữa ăn)
+さえ|さえ	ngay cả; chỉ cần
+風邪|かぜ	cảm lạnh
+御覧|ごらん	xem (…てごらん: thử… xem)
+ファン|ふぁん	người hâm mộ
+カメラ|かめら	máy ảnh
+それ|それ	này! (ném); cái đó
+ノン|のん	(non)
+川|かわ	sông
+道|みち	con đường
+どんどん|どんどん	dồn dập, ngày càng
+びっくり|びっくり	giật mình
+臭い|くさい	hôi
+毎日|まいにち	mỗi ngày
+おっと|おっと	Ối!
+落とす|おとす	đánh rơi
+家|うち	nhà
+練習|れんしゅう	luyện tập
+玩具|おもちゃ	đồ chơi
+電話|でんわ	điện thoại
+上がる|あがる	lên, tăng
+開く|ひらく	mở ra
+とる|とる	(chụp ảnh, lấy)
+小遣い|こづかい	tiền tiêu vặt
+ＵＦＯ|ゆーふぉー	UFO
+くそ|くそ	chết tiệt
+いえ|いえ	không ạ
+姫|ひめ	công chúa
+蝉|せみ	con ve
+正義|せいぎ	chính nghĩa
+魚|さかな	cá
+楽しみ|たのしみ	mong chờ
+広い|ひろい	rộng
+飲む|のむ	uống
+ワン|わん	gâu; một (one)
+ゲーム|げーむ	trò chơi
+急|きゅう	đột ngột, gấp
+嫌い|きらい	ghét
+さようなら|さようなら	tạm biệt
+歌う|うたう	hát
+丁度|ちょうど	vừa đúng
+悲鳴|ひめい	tiếng hét
+降る|ふる	rơi (mưa, tuyết)
+覚える|おぼえる	nhớ, học thuộc
+鼾|いびき	tiếng ngáy
+掛かる|かかる	tốn (thời gian/tiền); mắc
+世話|せわ	chăm sóc
+木|き	cây
+是非|ぜひ	nhất định
+恥ずかしい|はずかしい	xấu hổ
+漸と|やっと	cuối cùng cũng
+恐ろしい|おそろしい	đáng sợ
+流石|さすが	đúng là, quả là
+調子|ちょうし	phong độ, tình trạng
+じゃん|じゃん	còn gì (cuối câu)
+調べる|しらべる	tìm hiểu, tra
+世紀|せいき	thế kỷ
+車|しゃ	xe
+ライオン|らいおん	sư tử
+ハナ|はな	(tên; mũi)
+やれ|やれ	(やれやれ: hết cách)
+失礼|しつれい	thất lễ; xin phép
+休み|やすみ	nghỉ
+手伝う|てつだう	giúp đỡ
+暫く|しばらく	một lúc
+時|じ	giờ
+聞こえる|きこえる	nghe thấy
+先祖|せんぞ	tổ tiên
+御飯|ごはん	cơm, bữa ăn
+味方|みかた	đồng minh, phe mình
+島|しま	hòn đảo
+ル|る	(âm ru)
+石|いし	hòn đá
+園|えん	vườn (幼稚園: mẫu giáo)
+テン|てん	(ten)
+くう|くう	Ư~
+者|しゃ	người (hậu tố)
+出掛ける|でかける	ra ngoài
+進む|すすむ	tiến lên
+使い|つかい	việc vặt (お使い)
+平和|へいわ	hòa bình
+或る|ある	một (… nào đó)
+番|ばん	lượt; số
+笑い声|わらいごえ	tiếng cười
+自動|じどう	tự động
+仕事|しごと	công việc
+客|きゃく	khách
+プール|ぷーる	bể bơi
+鳥|とり	con chim
+タロウ|たろう	Taro (tên)
+象|ぞう	con voi
+階|かい	tầng
+責任|せきにん	trách nhiệm
+然し|しかし	nhưng
+猿|さる	con khỉ
+壊れる|こわれる	hỏng
+間|ま	khoảng (間に合う: kịp)
+彼|かれ	anh ấy
+引く|ひく	kéo; (bị cảm)
+わあい|わあい	Hoan hô!
+参る|まいる	đi, đến (khiêm); chịu thua
+枚|まい	tờ, tấm (đếm)
+ふふん|ふふん	Hừm hừm (đắc ý)
+む|む	Hừm
+借りる|かりる	mượn
+住む|すむ	sống, ở
+無|む	vô, không
+試す|ためす	thử
+ひい|ひい	Híi!
+脛|すね	ống chân (スネ夫)
+決める|きめる	quyết định
+鼻歌|はなうた	ngân nga
+私|わたくし	tôi (trang trọng)
+痛|つう	đau
+ヒーロー|ひーろー	anh hùng
+近付く|ちかづく	lại gần
+現われる|あらわれる	xuất hiện
+押す|おす	ấn, đẩy
+何れ|どれ	cái nào
+遅刻|ちこく	đi muộn
+奥|おく	bên trong; bà nhà (奥さん)
+過ぎ|すぎ	quá, hơn
+加減|かげん	mức độ (いい加減: vừa phải thôi)
+戻す|もどす	trả lại chỗ cũ
+直す|なおす	sửa
+機械|きかい	máy móc
+頂戴|ちょうだい	cho (tớ) đi
+腹|はら	bụng
+映画|えいが	phim
+少年|しょうねん	thiếu niên
+弱い|よわい	yếu
+ノート|のーと	vở
+主人|しゅじん	chủ nhân; chồng
+食う|くう	ăn (suồng sã)
+随分|ずいぶん	khá là, rất
+代わり|かわり	thay thế
+止まる|とまる	dừng
+トイレ|といれ	nhà vệ sinh
+回る|まわる	quay, đi vòng
+べし|べし	phải, nên
+話す|はなす	nói chuyện
+友|とも	bạn
+つい|つい	lỡ, vô tình
+セット|せっと	bộ; cài đặt
+玉|たま	viên, quả cầu
+殴る|なぐる	đấm
+飼う|かう	nuôi
+変える|かえる	thay đổi
+台風|たいふう	bão
+てらっしゃる|てらっしゃる	(いってらっしゃい: đi nhé)
+出でる|いでる	ra, xuất (cổ)
+無くなる|なくなる	mất, hết
+歌声|うたごえ	giọng hát
+ミイ|みい	Mii (tên)
+些とも|ちっとも	chẳng… chút nào
+狡い|ずるい	gian, chơi xấu
+夜|よる	buổi tối
+帰り|かえり	lúc về
+渡す|わたす	đưa, trao
+残る|のこる	còn lại
+火星|かせい	sao Hỏa
+振り|ぶり	sau … (lâu); vẻ
+イタ|いた	(Ita…)
+立てる|たてる	dựng, lập
+食べ物|たべもの	đồ ăn
+必ず|かならず	nhất định
+プレゼント|ぷれぜんと	quà
+熱|ねつ	sốt; nhiệt
+騒ぐ|さわぐ	làm ồn
+然う然う|そうそう	đúng đúng
+長い|ながい	dài
+料理|りょうり	món ăn, nấu ăn
+冒険|ぼうけん	phiêu lưu
+ペガサス|ぺがさす	Pegasus
+発見|はっけん	phát hiện
+二|ふた	hai (ふたつ…)
+空気|くうき	không khí
+早速|さっそく	ngay lập tức
+当たる|あたる	trúng
+やい|やい	Ê! (quát)
+余計|よけい	thừa, không cần
+消す|けす	tắt, xóa
+拾う|ひろう	nhặt
+我慢|がまん	chịu đựng, nhịn
+わん|わん	gâu
+オーケー|おーけー	OK
+個|こ	cái (đếm)
+不思議|ふしぎ	kỳ lạ, bí ẩn
+着く|つく	đến nơi
+っこ|っこ	(…っこない: không thể)
+払う|はらう	trả tiền
+最後|さいご	cuối cùng
+捕まる|つかまる	bị bắt; bám vào
+ケーキ|けーき	bánh kem
+着る|きる	mặc
+ウラシマ|うらしま	Urashima
+色んな|いろんな	nhiều loại
+当たり前|あたりまえ	đương nhiên
+重い|おもい	nặng
+言葉|ことば	lời nói, từ ngữ
+ほう|ほう	Hô~; phía
+一日|ついたち	ngày mồng một
+中々|なかなか	khá; mãi không
+幼稚|ようち	ấu trĩ (幼稚園: mẫu giáo)
+公園|こうえん	công viên
+助|すけ	(tên: -suke)
+深い|ふかい	sâu
+ゴウダ|ごうだ	Goda (họ Jaian)
+最高|さいこう	tuyệt nhất
+遂に|ついに	cuối cùng
+シャッター|しゃったー	tiếng chụp ảnh; cửa cuốn
+集める|あつめる	thu thập
+届ける|とどける	giao, nộp
+仕舞い|しまい	kết thúc (おしまい)
+遠慮|えんりょ	khách sáo
+正直|しょうじき	thật thà
+直る|なおる	được sửa, khỏi
+セワシ|せわし	Sewashi (cháu chắt Nobita)
+パン|ぱん	bánh mì
+黒|くろ	màu đen
+怪しい|あやしい	đáng ngờ
+日|にち	ngày
+カグヤ|かぐや	Kaguya (công chúa)
+太い|ふとい	to, mập
+旅行|りょこう	du lịch
+向かう|むかう	hướng tới
+驚く|おどろく	ngạc nhiên
+迷惑|めいわく	phiền hà
+結構|けっこう	khá; được rồi (không cần)
+一生|いっしょう	cả đời
+車|くるま	ô tô
+茶|ちゃ	trà
+嫁|よめ	cô dâu, vợ
+様子|ようす	tình hình, dáng vẻ
+乱暴|らんぼう	thô bạo
+大人|おとな	người lớn
+宜しく|よろしく	mong được giúp đỡ
+命|いのち	mạng sống
+はははは|はははは	Hahahaha
+ヨッ|よっ	Hây!
+戦争|せんそう	chiến tranh
+其方|そちら	phía đó
+上る|のぼる	leo lên
+泥棒|どろぼう	kẻ trộm
+怪我|けが	bị thương
+例えば|たとえば	ví dụ
+天気|てんき	thời tiết
+パーティー|ぱーてぃー	bữa tiệc
+爆発|ばくはつ	nổ
+スーパー|すーぱー	siêu; siêu thị
+ボタン|ぼたん	nút bấm
+亀|かめ	con rùa
+地上|ちじょう	mặt đất
+必要|ひつよう	cần thiết
+平気|へいき	thản nhiên, không sao
+方法|ほうほう	cách làm
+超|ちょう	siêu
+起こす|おこす	đánh thức; gây ra
+離れる|はなれる	rời xa
+感じ|かんじ	cảm giác
+娘|むすめ	con gái
+朝|あさ	buổi sáng
+大人しい|おとなしい	ngoan, hiền
+風|ふう	kiểu, phong cách
+生|せい	sinh (học sinh…)
+何故|なぜ	tại sao
+今日は|こんにちは	xin chào
+ボク|ぼく	tớ
+休む|やすむ	nghỉ
+飛行|ひこう	bay (飛行機: máy bay)
+麩|ふ	(âm fu)
+便利|べんり	tiện lợi
+忙しい|いそがしい	bận
+八|はち	tám
+大した|たいした	đáng kể, ghê gớm
+億|おく	trăm triệu
+似る|にる	giống
+感ずる|かんずる	cảm thấy
+天才|てんさい	thiên tài
+嫌う|きらう	ghét
+ばん|ばん	Bùm!
+暑い|あつい	nóng
+会|かい	hội, buổi họp
+雲|くも	mây
+図鑑|ずかん	sách tranh (bách khoa)
+クラブ|くらぶ	câu lạc bộ
+リリアン|りりあん	(đan dây lilian)
+ギャング|ぎゃんぐ	băng đảng
+船|ふね	con thuyền
+ひひひ|ひひひ	Hihihi
+小さな|ちいさな	nhỏ bé
+大袈裟|おおげさ	phóng đại, làm quá
+立派|りっぱ	đàng hoàng, tuyệt
+たたた|たたた	Đau đau đau
+り|り	(âm ri)
+取れる|とれる	rời ra; lấy được
+下手糞|へたくそ	dở tệ, vụng
+ど|ど	(âm do)
+覚悟|かくご	chuẩn bị tinh thần
+男の子|おとこのこ	bé trai
+姿|すがた	hình dáng
+くくく|くくく	Khục khục
+手伝い|てつだい	giúp việc
+いいえ|いいえ	không
+グ|ぐ	(âm gu)
+眠い|ねむい	buồn ngủ
+掃除|そうじ	dọn dẹp
+ロケット|ろけっと	tên lửa
+暮らす|くらす	sinh sống
+答案|とうあん	bài thi
+へへへ|へへへ	Hehehe
+意味|いみ	ý nghĩa
+笑い|わらい	tiếng cười
+共|とも	cùng, cả
+関係|かんけい	quan hệ
+斑|ふ	(âm fu)
+仮面|かめん	mặt nạ
+よっ|よっ	Hây!
+事件|じけん	vụ việc
+笛|ふえ	cái sáo
+ジャガー|じゃがー	báo đốm (jaguar)
+一遍|いっぺん	một lần
+吊る|つる	treo
+ずつ|ずつ	mỗi, từng
+危険|きけん	nguy hiểm
+万歳|ばんざい	hoan hô
+大蛇|おろち	rắn khổng lồ
+始まる|はじまる	bắt đầu
+間に合う|まにあう	kịp
+違い|ちがい	sự khác nhau
+ぶつかる|ぶつかる	va vào
+秘密|ひみつ	bí mật
+偶に|たまに	thỉnh thoảng
+洗濯|せんたく	giặt giũ
+働く|はたらく	làm việc
+成功|せいこう	thành công
+最初|さいしょ	đầu tiên
+取り替える|とりかえる	đổi
+下|した	dưới
+くっ|くっ	Hự
+ウッ|うっ	Ư
+碌な|ろくな	ra hồn (đi với phủ định)
+役|やく	vai trò, tác dụng
+野郎|やろう	thằng (chửi)
+助け|たすけ	sự giúp đỡ
+病気|びょうき	bệnh
+思い出す|おもいだす	nhớ ra
+狙う|ねらう	nhắm
+時計|とけい	đồng hồ
+ラーメン|らーめん	mì ramen
+続く|つづく	tiếp tục
+誘拐|ゆうかい	bắt cóc
+たまん|たまん	(たまんない: không chịu nổi)
+翡翠|ひすい	ngọc bích

@@ -1,0 +1,18 @@
+{
+  "name": "doraemon-2005",
+  "series": "Doraemon",
+  "video_dir": "../../../Doraemon (2005) [JAPAN]",
+  "video_glob": "*.mp4",
+  "video_id_regex": "Broadcast (\\d{4})",
+  "sub_dir": "../../../Doraemon-JA",
+  "sub_include_regex": [
+    "^Doraemon_\\(200[5-9]",
+    "^\\[shincaps\\] Doraemon",
+    "^Doraemon \\(2005\\) - Broadcast",
+    "Latter Part \\(2008",
+    "^\\[NanakoRaws\\] Doraemon (Birthday|New Year)"
+  ],
+  "output_dir": "../../../Doraemon-SongNgu",
+  "output_name": "Doraemon-{id}",
+  "work_dir": "../../../.subsync-cache/doraemon-2005"
+}

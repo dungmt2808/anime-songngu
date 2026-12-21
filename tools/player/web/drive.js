@@ -1,0 +1,170 @@
+// Two places the player can read episodes from:
+//   LocalSource - serve.py on this computer (or over Wi-Fi with --lan)
+//   DriveSource - the user's own Google Drive (sign in with Google, read-only)
+// Both expose: list() -> [index file names], json(name), videoURL(name), ready()
+
+class LocalSource {
+  constructor() { this.kind = 'local'; }
+  async available() {
+    try { return (await fetch('media/_list')).ok; } catch { return false; }
+  }
+  async ready() { return true; }
+  async list() { return (await fetch('media/_list')).json(); }
+  async json(name) {
+    const r = await fetch('media/' + encodeURIComponent(name));
+    if (!r.ok) throw new Error(`${name}: ${r.status}`);
+    return r.json();
+  }
+  async videoURL(name) { return 'media/' + encodeURIComponent(name); }
+}
+
+class DriveSource {
+  constructor(cfg) {
+    this.kind = 'drive';
+    this.clientId = cfg.googleClientId;
+    this.folder = cfg.driveFolderId;
+    this.token = null;
+    this.expires = 0;
+    this.ids = JSON.parse(localStorage.getItem('driveIds') || '{}');   // file name -> {id, size}
+    const saved = JSON.parse(sessionStorage.getItem('driveToken') || 'null');
+    if (saved && saved.expires > Date.now() + 60e3) Object.assign(this, saved);
+  }
+  configured() { return !!this.clientId; }
+  signedIn() { return !!this.token && this.expires > Date.now() + 60e3; }
+
+  _loadGis() {
+    if (window.google?.accounts?.oauth2) return Promise.resolve();
+    return new Promise((ok, fail) => {
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.onload = ok; s.onerror = () => fail(new Error('Không tải được Google Sign-In'));
+      document.head.appendChild(s);
+    });
+  }
+  // Must be called from a click (browsers block the sign-in popup otherwise).
+  async signIn(prompt = '') {
+    await this._loadGis();
+    return new Promise((ok, fail) => {
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: this.clientId,
+        // readonly: read the videos/subtitles you uploaded; appdata: a private hidden file where the
+        // player keeps your notebook, subtitle shifts and progress (synced between PC and phone)
+        scope: 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.appdata',
+        callback: (r) => {
+          if (r.error) return fail(new Error(r.error));
+          this.token = r.access_token;
+          this.expires = Date.now() + (r.expires_in - 30) * 1000;
+          sessionStorage.setItem('driveToken', JSON.stringify({ token: this.token, expires: this.expires }));
+          ok();
+        },
+        error_callback: (e) => fail(new Error(e.message || e.type)),
+      });
+      client.requestAccessToken({ prompt });
+    });
+  }
+  signOut() {
+    if (this.token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(this.token);
+    this.token = null; this.expires = 0; sessionStorage.removeItem('driveToken');
+  }
+  async ready() {
+    if (!this.signedIn()) throw new Error('signin');
+    if ('serviceWorker' in navigator) {
+      await navigator.serviceWorker.register('sw.js');
+      await navigator.serviceWorker.ready;
+    }
+    return true;
+  }
+  async _api(path, params = {}) {
+    const u = new URL('https://www.googleapis.com/drive/v3/' + path);
+    for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+    const r = await fetch(u, { headers: { Authorization: 'Bearer ' + this.token } });
+    if (r.status === 401) { this.token = null; throw new Error('signin'); }
+    if (!r.ok) throw new Error(`Drive ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    return r;
+  }
+  _q(extra) {
+    return `${extra} and trashed = false` + (this.folder ? ` and '${this.folder}' in parents` : '');
+  }
+  // One listing of every JSON file (index, vocab, sub) refreshes the cached ids at each start.
+  // Drive's "name contains" only matches word prefixes, so filter by type and check names here.
+  // Newest first: if a file was uploaded twice ("keep both"), the newer copy wins.
+  async list() {
+    const json = {};
+    let pageToken = '';
+    do {
+      // uploaders label .json differently (Drive web: application/json, some tools: text/plain)
+      const q = "(mimeType = 'application/json' or mimeType = 'text/plain' or mimeType = 'application/octet-stream')";
+      const params = { q: this._q(q), fields: 'nextPageToken,files(id,name,size)',
+        pageSize: 1000, orderBy: 'modifiedTime desc', spaces: 'drive' };
+      if (pageToken) params.pageToken = pageToken;
+      const page = await (await this._api('files', params)).json();
+      for (const f of page.files) {
+        if (f.name.endsWith('.json') && !json[f.name]) json[f.name] = { id: f.id, size: Number(f.size) };
+      }
+      pageToken = page.nextPageToken || '';
+    } while (pageToken);
+    for (const n of Object.keys(this.ids)) if (n.endsWith('.json') && !json[n]) delete this.ids[n];
+    Object.assign(this.ids, json);
+    this._save();
+    return Object.keys(json).filter((n) => n.endsWith('.index.json')).sort();
+  }
+  async find(name) {
+    if (this.ids[name]) return this.ids[name];
+    const safe = name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const r = await this._api('files', { q: this._q(`name = '${safe}'`), fields: 'files(id,name,size)',
+      orderBy: 'modifiedTime desc', pageSize: 5 });
+    const { files } = await r.json();
+    if (!files.length) throw new Error(`Không thấy "${name}" trên Drive`);
+    this.ids[name] = { id: files[0].id, size: Number(files[0].size) };
+    this._save();
+    return this.ids[name];
+  }
+  _save() { localStorage.setItem('driveIds', JSON.stringify(this.ids)); }
+
+  // ---- synced state: one JSON file in the hidden app-data folder of the user's Drive ----
+  async loadState() {
+    const r = await this._api('files', { spaces: 'appDataFolder', q: "name = 'songngu-state.json'", fields: 'files(id)' });
+    const { files } = await r.json();
+    if (!files.length) { this.stateId = null; return null; }
+    this.stateId = files[0].id;
+    return (await this._api('files/' + this.stateId, { alt: 'media' })).json();
+  }
+  async saveState(obj) {
+    const body = JSON.stringify(obj);
+    const auth = { Authorization: 'Bearer ' + this.token };
+    let r;
+    if (this.stateId) {
+      r = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${this.stateId}?uploadType=media`,
+        { method: 'PATCH', headers: { ...auth, 'Content-Type': 'application/json' }, body });
+    } else {
+      const meta = { name: 'songngu-state.json', parents: ['appDataFolder'] };
+      const fd = new FormData();
+      fd.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+      fd.append('file', new Blob([body], { type: 'application/json' }));
+      r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',
+        { method: 'POST', headers: auth, body: fd });
+      if (r.ok) this.stateId = (await r.clone().json()).id;
+    }
+    if (r.status === 401) { this.token = null; throw new Error('signin'); }
+    if (!r.ok) throw new Error(`Drive ${r.status}: ${(await r.text()).slice(0, 160)}`);
+  }
+  async json(name) {
+    const f = await this.find(name);
+    try {
+      return (await this._api('files/' + f.id, { alt: 'media' })).json();
+    } catch (e) {                    // file was re-uploaded -> stale id; look it up again once
+      if (e.message === 'signin') throw e;
+      delete this.ids[name];
+      const g = await this.find(name);
+      return (await this._api('files/' + g.id, { alt: 'media' })).json();
+    }
+  }
+  async videoURL(name) {
+    const f = await this.find(name);
+    if (navigator.serviceWorker?.controller) {
+      return `gdrive/${f.id}?t=${encodeURIComponent(this.token)}&size=${f.size}`;
+    }
+    // no service worker (e.g. private browsing): Drive also accepts the token as a URL parameter
+    return `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media&access_token=${encodeURIComponent(this.token)}`;
+  }
+}

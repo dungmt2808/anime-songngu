@@ -1,0 +1,107 @@
+"""Piecewise-constant offset fitting.
+
+The video is the broadcast with some parts removed (CMs, channel promos) and sometimes with its
+stories in a different order. So the subtitle offset is constant over long stretches and jumps
+at a few places. offset = subtitle_time - video_time.
+"""
+import numpy as np
+
+CAP = 3.0       # an anchor further than this from its segment counts as an outlier
+PENALTY = 6.0   # cost of opening a new segment (in seconds of anchor error)
+
+
+def fit_segments(anchors):
+    """anchors: [(line_index, offset)]. Returns [[first_line, last_line, offset, n_inliers]]
+    via dynamic programming over anchors sorted by line index."""
+    anchors = sorted(anchors)
+    if not anchors:
+        return []
+    idx = np.array([a[0] for a in anchors]); off = np.array([a[1] for a in anchors], dtype=float)
+    grid = np.unique(np.round(off, 1))
+    cost = np.minimum(np.abs(off[:, None] - grid[None, :]), CAP)
+    n, K = cost.shape
+    dp = cost[0].copy(); back = np.zeros((n, K), dtype=int)
+    for t in range(1, n):
+        j = int(np.argmin(dp))
+        switch = dp[j] + PENALTY
+        back[t] = np.where(dp <= switch, np.arange(K), j)
+        dp = np.minimum(dp, switch) + cost[t]
+    k = int(np.argmin(dp)); states = np.zeros(n, dtype=int)
+    for t in range(n - 1, -1, -1):
+        states[t] = k; k = back[t, k]
+    segs = []
+    t = 0
+    while t < n:
+        u = t
+        while u + 1 < n and states[u + 1] == states[t]:
+            u += 1
+        o = off[t:u + 1]; s = grid[states[t]]
+        inl = o[np.abs(o - s) < 1.5]
+        segs.append([int(idx[t]), int(idx[u]), float(np.median(inl)) if len(inl) else float(s), int(len(inl))])
+        t = u + 1
+    return segs
+
+
+def assign(ev, segs, anchors=()):
+    """Offset for every subtitle line.
+
+    A jump of D seconds means D seconds of broadcast were cut, so the boundary should sit at a
+    caption gap of at least ~D. Among possible boundaries pick the one contradicting the fewest
+    anchors, preferring gaps big enough for the cut, then the widest gap."""
+    st = np.array([e.start for e in ev]) / 1000; en = np.array([e.end for e in ev]) / 1000
+    offs = np.zeros(len(ev))
+    if not segs:
+        return offs
+    bounds = [0]
+    for a, b in zip(segs[:-1], segs[1:]):
+        lo, hi = max(a[0] + 1, bounds[-1] + 1), b[1]
+        D = b[2] - a[2]
+        best = None
+        for j in range(lo, hi + 1):
+            gap = st[j] - en[j - 1]
+            cost = 0.0
+            for i, o, *_ in anchors:
+                if a[0] <= i <= b[1]:
+                    cost += min(abs(o - (a[2] if i < j else b[2])), CAP)
+            if gap < D - 1.0:
+                cost += 5.0
+            key = (cost, -gap)
+            if best is None or key < best[0]:
+                best = (key, j)
+        bounds.append(best[1] if best else b[0])
+    bounds.append(len(ev))
+    for k, s in enumerate(segs):
+        offs[bounds[k]:bounds[k + 1]] = s[2]
+    return offs
+
+
+def build(ev, offs, vdur):
+    """Map lines to video time -> [(start_s, end_s, text)].
+
+    Lines are sorted by video time (the video may reorder stories). A line overlapping an
+    already placed line from a different segment is material not in the video and is dropped."""
+    cand = []
+    for e, o in zip(ev, offs):
+        s = e.start / 1000 - o; t = e.end / 1000 - o
+        if t <= 0.2 or s >= vdur - 0.2:
+            continue
+        cand.append((s, t, e.text, o))
+    cand.sort(key=lambda x: x[0])
+    out = []; last_end = -1.0; last_off = None
+    for s, t, text, o in cand:
+        if s < last_end - 0.5 and o != last_off:
+            continue
+        s = max(s, 0.0, last_end); t = min(t, vdur)
+        if t - s < 0.3:
+            continue
+        out.append((s, t, text))
+        last_end = t; last_off = o
+    return out
+
+
+def quality(anchors, offs):
+    """inlier share and median absolute residual of anchors against the final offsets."""
+    if not anchors:
+        return 0.0, None
+    res = np.array([abs(o - offs[i]) for i, o, *_ in anchors])
+    return float(np.mean(res < 1.5)), float(np.median(res))

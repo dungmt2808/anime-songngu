@@ -1,0 +1,7 @@
+faster-whisper>=1.0
+pykakasi>=2.2
+pysubs2>=1.6
+numpy
+# pykakasi on Ubuntu's python3.11 needs newer wrapt/deprecated than the system ones:
+wrapt>=1.14
+deprecated>=1.2

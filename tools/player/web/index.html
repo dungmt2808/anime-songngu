@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0e">
+<meta name="color-scheme" content="dark">
+<title>Song Ngữ</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="mode-watch">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14M19 5l-9 7 9 7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14M5 5l9 7-9 7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></symbol>
+    <symbol id="i-stopline" viewBox="0 0 24 24"><path d="M4 12h9M4 7h12M4 17h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M16 14h2v6h-2zM20 14h2v6h-2z" fill="currentColor"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-ear" viewBox="0 0 24 24"><path d="M3 14v-2a9 9 0 0 1 18 0v2M3 14h4v6H3zM17 14h4v6h-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-star-f" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" fill="currentColor"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-heart-f" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="currentColor"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<div id="app">
+  <header id="topbar">
+    <div class="brand"><img src="icon.svg" alt=""><span>Song Ngữ</span></div>
+    <div id="ep-title" class="ep-title"></div>
+    <div class="modes" role="tablist">
+      <button data-mode="watch" class="on">Xem</button>
+      <button data-mode="dictation">Chép chính tả</button>
+      <button data-mode="shadow">Shadowing</button>
+    </div>
+    <button class="ib" id="btn-settings" title="Cài đặt"><svg><use href="#i-gear"/></svg></button>
+  </header>
+
+  <main id="main">
+    <div id="stage">
+      <div class="video-wrap">
+        <video id="video" controls playsinline preload="metadata"></video>
+        <div id="empty" class="empty">
+          <div>
+            <img src="icon.svg" alt="" class="empty-logo">
+            <p class="big">Chọn một tập để bắt đầu</p>
+            <p id="empty-msg" class="muted"></p>
+            <button id="btn-signin" class="btn primary" hidden>Đăng nhập Google Drive</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- watch mode -->
+      <section id="subs" class="panel-watch" aria-live="polite">
+        <div id="sub-ja" class="ja"></div>
+        <div id="sub-vi" class="vi"></div>
+      </section>
+
+      <!-- dictation mode -->
+      <section id="dict" class="panel-dict">
+        <div class="pr-head">
+          <span id="dict-pos" class="muted small"></span>
+          <span class="grow"></span>
+          <span id="dict-score" class="badge"></span>
+        </div>
+        <div id="dict-hint" class="vi hint"></div>
+        <div class="dict-row">
+          <button class="btn icon-btn" id="dict-listen" title="Nghe câu (Ctrl+Enter)"><svg><use href="#i-volume"/></svg>Nghe</button>
+          <input id="dict-input" lang="ja" autocomplete="off" autocapitalize="off" spellcheck="false"
+                 placeholder="Gõ những gì cậu nghe được (hiragana hoặc kanji)…">
+          <button class="btn primary" id="dict-check">Kiểm tra</button>
+        </div>
+        <div id="dict-result" class="dict-result"></div>
+        <div class="pr-foot">
+          <button class="btn ghost" id="dict-prev"><svg><use href="#i-prev"/></svg>Câu trước</button>
+          <button class="btn ghost" id="dict-reveal">Hiện đáp án</button>
+          <button class="btn ghost" id="dict-next">Câu sau<svg><use href="#i-next"/></svg></button>
+        </div>
+        <p class="muted tiny">Enter: kiểm tra · Enter lần nữa: câu sau · Ctrl+Enter: nghe lại · không cần gõ dấu câu</p>
+      </section>
+
+      <!-- shadowing mode -->
+      <section id="shadow" class="panel-shadow">
+        <div class="pr-head"><span id="sh-pos" class="muted small"></span><span class="grow"></span>
+          <label class="chk"><input type="checkbox" id="sh-auto"> Tự động cả tập</label></div>
+        <div id="sh-ja" class="ja"></div>
+        <div id="sh-vi" class="vi"></div>
+        <div class="sh-row">
+          <button class="btn icon-btn" id="sh-model" title="Nghe mẫu"><svg><use href="#i-ear"/></svg>Nghe mẫu</button>
+          <button class="btn primary icon-btn" id="sh-rec" title="Ghi âm giọng cậu (R)"><svg><use href="#i-mic"/></svg><span>Nói theo</span></button>
+          <button class="btn icon-btn" id="sh-mine" disabled><svg><use href="#i-play"/></svg>Nghe mình</button>
+          <button class="btn icon-btn" id="sh-compare" disabled><svg><use href="#i-swap"/></svg>So sánh</button>
+        </div>
+        <div class="meter"><i id="sh-level"></i></div>
+        <div id="sh-status" class="muted small"></div>
+        <div class="pr-foot">
+          <button class="btn ghost" id="sh-prev"><svg><use href="#i-prev"/></svg>Câu trước</button>
+          <button class="btn ghost" id="sh-next">Câu sau<svg><use href="#i-next"/></svg></button>
+        </div>
+      </section>
+    </div>
+
+    <div id="controls">
+      <button class="ib" id="btn-prev" title="Câu trước (A / ←)"><svg><use href="#i-prev"/></svg></button>
+      <button class="ib big" id="btn-play" title="Phát / dừng (Space)"><svg><use href="#i-play"/></svg></button>
+      <button class="ib" id="btn-next" title="Câu sau (D / →)"><svg><use href="#i-next"/></svg></button>
+      <button class="ib" id="btn-replay" title="Nghe lại câu (S / ↓)"><svg><use href="#i-replay"/></svg></button>
+      <button class="pill toggle" id="btn-autopause" title="Tự dừng sau mỗi câu (P)">Dừng mỗi câu</button>
+      <div class="shift" title="Phụ đề chậm hơn tiếng → bấm − (phím [ ). Nhanh hơn → bấm + (phím ] )">
+        <button id="off-earlier" aria-label="Phụ đề sớm hơn 0.5 giây">−</button>
+        <span id="off-label">Phụ đề ±0s</span>
+        <button id="off-later" aria-label="Phụ đề muộn hơn 0.5 giây">+</button>
+      </div>
+      <span class="grow"></span>
+      <div class="seg" title="Hiện phụ đề">
+        <button class="toggle" id="btn-ja">日本語</button>
+        <button class="toggle" id="btn-furi" title="Furigana (F)">ふりがな</button>
+        <button class="toggle" id="btn-vi" title="Tiếng Việt (V)">Tiếng Việt</button>
+      </div>
+      <select id="sel-rate" title="Tốc độ">
+        <option value="0.6">0.6×</option><option value="0.75">0.75×</option>
+        <option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option>
+      </select>
+      <button class="ib" id="btn-full" title="Toàn màn hình"><svg><use href="#i-full"/></svg></button>
+    </div>
+  </main>
+
+  <aside id="side">
+    <nav class="tabs">
+      <button data-tab="lines" class="active">Hội thoại</button>
+      <button data-tab="analysis">Phân tích</button>
+      <button data-tab="episodes">Tập <span id="ep-count" class="cnt"></span></button>
+      <button data-tab="notebook">Sổ tay <span id="nb-count" class="cnt"></span></button>
+    </nav>
+    <div id="tab-lines" class="tab active"><ol id="lines"></ol></div>
+    <div id="tab-analysis" class="tab"><div id="analysis"></div></div>
+    <div id="tab-episodes" class="tab"><div id="series"></div><ul id="episodes"></ul></div>
+    <div id="tab-notebook" class="tab">
+      <div class="nb-head">
+        <div class="seg small">
+          <button class="toggle on" data-nb="words">Đã lưu <span id="nb-wc"></span></button>
+          <button class="toggle" data-nb="history">Đã tra <span id="nb-hc"></span></button>
+          <button class="toggle" data-nb="lines">Câu <span id="nb-lc"></span></button>
+        </div>
+        <span class="grow"></span>
+        <button class="btn small" id="nb-anki" title="Xuất danh sách đang xem thành file .txt để nhập vào Anki"><svg><use href="#i-down"/></svg>Anki</button>
+        <button class="btn small" id="nb-csv" title="Xuất danh sách đang xem thành .csv (Excel / Google Sheets)"><svg><use href="#i-down"/></svg>CSV</button>
+      </div>
+      <div class="nb-watched">
+        <button class="btn small" id="nb-watched" title="Mọi từ (danh, động, tính, phó từ…) trong những đoạn cậu đã xem, mỗi từ kèm 1 câu ví dụ">
+          <svg><use href="#i-down"/></svg>Xuất cho Anki: toàn bộ từ trong phần đã xem</button>
+        <p id="nb-watched-info" class="muted tiny"></p>
+      </div>
+      <ul id="notebook"></ul>
+    </div>
+  </aside>
+</div>
+
+<div id="popup" class="sheet" hidden>
+  <div class="card">
+    <header>
+      <div class="w-head">
+        <ruby id="w-word" class="w-word"></ruby>
+        <div class="chips"><span id="w-pos" class="chip"></span><span id="w-form" class="chip dim"></span><span id="w-count" class="chip green"></span></div>
+      </div>
+      <div class="actions">
+        <button id="w-star" class="ib" title="Lưu vào sổ tay"><svg><use href="#i-star"/></svg></button>
+        <button id="w-close" class="ib" title="Đóng (Esc)"><svg><use href="#i-close"/></svg></button>
+      </div>
+    </header>
+    <div id="w-meaning" class="w-meaning"></div>
+    <div id="w-surface" class="muted small"></div>
+    <div class="links">Tra nghĩa:
+      <a id="w-mazii" target="_blank" rel="noopener">Mazii (Nhật–Việt)</a>
+      <a id="w-jisho" target="_blank" rel="noopener">Jisho</a>
+    </div>
+    <h4>Trong phim</h4>
+    <ul id="w-ex" class="examples"></ul>
+  </div>
+</div>
+
+<div id="settings" class="sheet" hidden>
+  <div class="card">
+    <header><b class="card-title">Cài đặt</b><button id="s-close" class="ib"><svg><use href="#i-close"/></svg></button></header>
+    <label class="row">Nguồn video
+      <select id="s-source">
+        <option value="local">Máy tính này (serve.py)</option>
+        <option value="drive">Google Drive</option>
+      </select>
+    </label>
+    <p id="s-drive-status" class="muted small"></p>
+    <div class="row"><button id="s-signin" class="btn">Đăng nhập Google</button>
+      <button id="s-signout" class="btn">Đăng xuất</button></div>
+    <label class="row"><input type="checkbox" id="s-pause-popup"> Tạm dừng video khi mở bảng từ</label>
+    <label class="row">Cỡ chữ phụ đề <input type="range" id="s-size" min="18" max="44" step="2"></label>
+    <p class="muted small">Phím tắt: Space phát/dừng · A/← câu trước · D/→ câu sau · S/↓ nghe lại ·
+      J/L lùi/tới 5 giây · P dừng mỗi câu · F furigana · V tiếng Việt · Esc đóng</p>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="config.js"></script>
+<script src="drive.js"></script>
+<script src="app.js"></script>
+<script src="practice.js"></script>
+</body>
+</html>

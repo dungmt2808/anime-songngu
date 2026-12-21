@@ -1,0 +1,203 @@
+"""Build the data files the web player reads, next to the videos.
+
+For every  <Series>-NNNN.ja.srt  in MEDIA_DIR it writes  <Series>-NNNN.sub.json  (lines split into
+words with furigana), plus  <Series>.index.json  (episode list) and  <Series>.vocab.json
+(word -> how often it appears in the whole series, with a few example lines).
+
+  python3.11 build_data.py ../../Doraemon-SongNgu --series Doraemon [--report ../../.subsync-cache/doraemon-2005/report.json]
+
+Upload the whole MEDIA_DIR (videos + .sub.json + .index.json + .vocab.json) to Google Drive.
+Optional  <Series>-NNNN.vi.srt  files are merged in as the Vietnamese line.
+"""
+import argparse
+import glob
+import json
+import os
+import re
+import sys
+from collections import defaultdict
+
+import fugashi
+import pysubs2
+
+import grammar
+
+KANJI = re.compile(r'[㐀-鿿々〆ヵヶ]')
+SPEAKER = re.compile(r'（[^（）]{1,15}）')
+SKIP_POS = {'補助記号', '空白', '記号'}
+
+
+def hira(s):
+    return ''.join(chr(ord(c) - 0x60) if 'ァ' <= c <= 'ヶ' else c for c in s)
+
+
+def ruby_pieces(surface, reading):
+    """[[text, ruby], ...] with ruby only over the kanji part: 仲良く/なかよく -> [[仲良, なかよ], [く, '']]."""
+    if not KANJI.search(surface) or not reading or reading == '*':
+        return [[surface, '']]
+    r = hira(reading)
+    s = hira(surface)
+    a = 0                                   # common kana prefix
+    while a < len(s) and a < len(r) and s[a] == r[a] and not KANJI.match(surface[a]):
+        a += 1
+    b = 0                                   # common kana suffix (okurigana)
+    while (b < len(s) - a and b < len(r) - a and s[-1 - b] == r[-1 - b]
+           and not KANJI.match(surface[-1 - b])):
+        b += 1
+    mid, rmid = surface[a:len(surface) - b], r[a:len(r) - b]
+    if not rmid:
+        return [[surface, '']]
+    out = []
+    if a:
+        out.append([surface[:a], ''])
+    out.append([mid, rmid])
+    if b:
+        out.append([surface[len(surface) - b:], ''])
+    return out
+
+
+class Tokenizer:
+    def __init__(self):
+        self.t = fugashi.Tagger()
+
+    def line(self, text):
+        """-> list of tokens. A token is {"p": pieces, "l": lemma, "c": pos} or {"br": 1}.
+        Speaker names in （ ） get "sp": 1 so the player can colour them and skip them in the vocab."""
+        toks, gram = [], []
+        for k, row in enumerate(text.split('\n')):
+            if k:
+                toks.append({'br': 1})
+            spans = [(m.start(), m.end()) for m in SPEAKER.finditer(row)]
+            pos = 0
+            for w in self.t(row):
+                if w.white_space:                          # half-width spaces are not tokens
+                    toks.append({'p': [[' ', '']], 'c': '空白'})
+                start = row.find(w.surface, pos)
+                start = pos if start < 0 else start
+                pos = start + len(w.surface)
+                f = w.feature
+                tok = {'p': ruby_pieces(w.surface, getattr(f, 'kana', None)), 'c': f.pos1}
+                lemma = getattr(f, 'lemma', None)
+                if lemma and lemma != '*' and f.pos1 not in SKIP_POS:
+                    tok['r'] = hira(getattr(f, 'lForm', '') or '') if getattr(f, 'lForm', '*') != '*' else ''
+                    # word key = lemma|reading: 君 read キミ (you) and 君 read クン (suffix) are different words
+                    tok['l'] = lemma.split('-')[0] + '|' + tok['r']   # 'ドラえもん-固有名' -> 'ドラえもん|どらえもん'
+                    base = getattr(f, 'orthBase', None)          # dictionary form as written: する, not 為る
+                    tok['b'] = base if base and base != '*' else tok['l']
+                form = getattr(f, 'cForm', None)
+                if form and form != '*':
+                    tok['f'] = form                             # conjugation form, e.g. 連用形-促音便
+                if any(a <= start < b for a, b in spans):
+                    tok['sp'] = 1
+                toks.append(tok)
+                gram.append((w.surface, (lemma or '*').split('-')[0], f.pos1, form or '*'))
+        return toks, grammar.find(gram)
+
+
+def load_srt(path):
+    subs = pysubs2.load(path, encoding='utf-8')
+    return [(e.start / 1000, e.end / 1000, e.plaintext.strip()) for e in subs if e.plaintext.strip()]
+
+
+def story_title(video_name):
+    m = re.search(r'\[(Story [^\]]+)\]', video_name or '')
+    return m.group(1).replace('Story', 'Truyện') if m else ''
+
+
+def read_meanings(path):
+    """meanings TSV: 'lemma|reading<TAB>Vietnamese meaning'; '#' lines are comments."""
+    out = {}
+    if path and os.path.exists(path):
+        with open(path, encoding='utf-8') as f:
+            for ln in f:
+                if ln.startswith('#') or '\t' not in ln:
+                    continue
+                k, m = ln.rstrip('\n').split('\t', 1)
+                if k and m.strip():
+                    out[k] = m.strip()
+    return out
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('media_dir')
+    p.add_argument('--series', required=True, help='file prefix, e.g. Doraemon')
+    p.add_argument('--report', help='subsync report.json, used for episode titles')
+    p.add_argument('--examples', type=int, default=4, help='example lines kept per word')
+    p.add_argument('--meanings', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'meanings', 'vi.tsv'),
+                   help='TSV of Vietnamese word meanings merged into the vocab (field m)')
+    a = p.parse_args(argv)
+    meanings = read_meanings(a.meanings)
+
+    report = {}
+    if a.report and os.path.exists(a.report):
+        with open(a.report, encoding='utf-8') as f:
+            report = {r['id']: r for r in json.load(f)}
+
+    tk = Tokenizer()
+    srts = sorted(glob.glob(os.path.join(glob.escape(a.media_dir), f'{a.series}-*.ja.srt')))
+    if not srts:
+        sys.exit(f'no {a.series}-*.ja.srt in {a.media_dir}')
+    episodes = []
+    vocab = defaultdict(lambda: {'n': 0, 'r': '', 'b': '', 'ex': []})
+    gcount = defaultdict(int)
+    for path in srts:
+        name = os.path.basename(path)[:-len('.ja.srt')]          # Doraemon-0002
+        ep_id = name[len(a.series) + 1:]
+        ja = load_srt(path)
+        vi_path = path[:-len('.ja.srt')] + '.vi.srt'
+        vi = load_srt(vi_path) if os.path.exists(vi_path) else []
+        lines = []
+        for idx, (s, e, text) in enumerate(ja):
+            toks, gids = tk.line(text)
+            line = {'s': round(s, 2), 'e': round(e, 2), 't': toks}
+            if gids:
+                line['g'] = gids
+                for g in gids:
+                    gcount[g] += 1
+            # Vietnamese line: the vi.srt cue that overlaps this line the most
+            best, best_ov = None, 0.2
+            for vs, ve, vt in vi:
+                ov = min(e, ve) - max(s, vs)
+                if ov > best_ov:
+                    best, best_ov = vt, ov
+            if best:
+                line['vi'] = best
+            lines.append(line)
+            seen = set()
+            for t in line['t']:
+                lem = t.get('l')
+                if not lem or t.get('sp') or lem in seen:
+                    continue
+                seen.add(lem)
+                v = vocab[lem]
+                v['n'] += 1
+                v['r'] = v['r'] or t.get('r', '')
+                v['b'] = v['b'] or t.get('b', '')
+                if len(v['ex']) < a.examples and all(x[0] != ep_id for x in v['ex']):   # spread over episodes
+                    v['ex'].append([ep_id, idx])
+        video = next((os.path.basename(v) for v in glob.glob(os.path.join(glob.escape(a.media_dir), name + '.*'))
+                      if os.path.splitext(v)[1].lower() in ('.mp4', '.mkv', '.webm', '.m4v')), None)
+        rec = report.get(ep_id, {})
+        out = {'series': a.series, 'id': ep_id, 'video': video, 'lines': lines}
+        with open(os.path.join(a.media_dir, name + '.sub.json'), 'w', encoding='utf-8') as f:
+            json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
+        episodes.append({'id': ep_id, 'video': video, 'sub': name + '.sub.json',
+                         'title': story_title(rec.get('video')), 'lines': len(lines), 'vi': bool(vi)})
+        print(name, len(lines), 'lines', '+vi' if vi else '', flush=True)
+
+    with open(os.path.join(a.media_dir, f'{a.series}.index.json'), 'w', encoding='utf-8') as f:
+        defs = grammar.definitions()
+        for g, d in defs.items():
+            d['n'] = gcount.get(g, 0)
+        json.dump({'series': a.series, 'episodes': episodes, 'grammar': defs}, f, ensure_ascii=False, indent=0)
+    for k, v in vocab.items():
+        if k in meanings:
+            v['m'] = meanings[k]
+    with open(os.path.join(a.media_dir, f'{a.series}.vocab.json'), 'w', encoding='utf-8') as f:
+        json.dump(vocab, f, ensure_ascii=False, separators=(',', ':'))
+    print(f'{len(episodes)} episodes, {len(vocab)} words, {sum(1 for v in vocab.values() if "m" in v)} with meaning')
+
+
+if __name__ == '__main__':
+    main()

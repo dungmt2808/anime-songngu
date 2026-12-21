@@ -1,0 +1,62 @@
+# translate: dịch phụ đề Nhật sang tiếng Việt (có nhìn khung hình để xưng hô đúng)
+
+Tạo `<Series>-NNNN.vi.srt` nằm cạnh `.ja.srt` và giữ **nguyên thời gian** của bản tiếng Nhật.
+Sau đó chạy `tools/player/build_data.py` để trình phát hiện dòng tiếng Việt.
+
+Đã dịch Doraemon 0001–0010 (tháng 12/2026). Claude dịch trực tiếp trong phiên làm việc, không gọi API.
+
+```
+tools/translate/
+  prep.py              chuẩn bị 1 tập: danh sách câu đánh số + ảnh ghép khung hình
+  apply.py             kiểm tra bản dịch rồi ghi .vi.srt
+  glossary/doraemon.md bảng tên nhân vật, xưng hô, thuật ngữ (bảo bối, bánh rán…)
+  tests/               python3.11 -m unittest discover -s tests -v
+.translate-work/<tập>/ (trong anime/, không nằm trong git)
+  lines.tsv            idx <tab> giây <tab> câu Nhật  (" / " = xuống dòng)
+  sheet-01.jpg …       ảnh ghép 8×5 khung hình, chụp giữa mỗi câu, có ghi #idx
+  vi.tsv               bản dịch: idx <tab> câu Việt
+```
+
+## Quy trình cho mỗi tập
+
+```bash
+cd anime/tools/translate
+python3.11 prep.py ../../Doraemon-SongNgu/Doraemon-0011.ja.srt      # khoảng 40 giây
+```
+
+1. Đọc `lines.tsv` và xem các ảnh `sheet-XX.jpg`.
+   - Tên trong ngoặc （のび太） ở đầu câu là người nói.
+   - Khung hình cho biết đang nói với ai và đang ở cảnh nào (nhà Shizuka, lớp học…).
+   - Không cần xem hết mọi ảnh: xem ở chỗ đổi cảnh, hoặc khi không rõ ai đang nói.
+2. Viết `vi.tsv` theo `glossary/doraemon.md`:
+   - **mỗi số idx đúng một dòng**;
+   - giữ dấu " / " ở chỗ đổi người nói;
+   - giữ tên người nói trong ngoặc như bản Nhật: `(Mẹ) …`.
+3. Kiểm tra rồi ghi file:
+   ```bash
+   python3.11 apply.py ../../Doraemon-SongNgu/Doraemon-0011.ja.srt
+   ```
+   `apply.py` không ghi gì cả nếu có một trong các lỗi sau:
+   - thiếu dòng hoặc thừa dòng;
+   - còn sót chữ kana;
+   - **số thứ tự bị lệch**: phát hiện khi nhiều dòng liền nhau có tên người nói `（…）` hoặc ký hiệu ♬ ở bản này mà bản kia không có.
+4. Nạp vào trình phát:
+   ```bash
+   cd ../player && python3.11 build_data.py ../../Doraemon-SongNgu --series Doraemon --report ../../.subsync-cache/doraemon-2005/report.json
+   ```
+   Sau đó upload lại các file `.sub.json` và `Doraemon.index.json` lên Drive, chọn **Thay thế** khi Drive hỏi.
+
+## Bài học
+
+- **Lỗi hay gặp nhất là lệch số thứ tự.** Một câu Nhật có 2 dòng mà dịch thành 2 dòng idx riêng, thế là từ đó trở đi mọi câu đều lệch một số (tập 2 đã bị như vậy).
+  Vì thế `apply.py` có thêm bước kiểm tra lệch dòng. Khi sửa, gộp 2 dòng thừa thành `câu 1 / câu 2`.
+- Dòng chỉ là tiếng động như `（ドアの閉まる音）` thì dịch thành `(Tiếng đóng cửa)`. Dòng `♬～` thì giữ nguyên.
+- Dấu ⚟ ⚞ (người nói ở ngoài khung hình) và ≪ ≫ thì bỏ đi. Lời độc thoại trong 《 》 thì giữ nguyên dấu.
+- Câu nói dở, kết thúc bằng →, thì dịch cũng để dở và giữ dấu →. Như vậy câu tiếp theo đọc liền mạch.
+- Tên nhân vật để theo âm Nhật (Shizuka, Jaian, Suneo) để khớp với tiếng trong phim.
+  Muốn dùng tên kiểu Việt (Xuka, Chaien, Xêkô) thì sửa trong glossary rồi dịch lại.
+
+## Còn để sau
+
+- Nghĩa tiếng Việt cho từ vựng (`*.vocab.json`, trường `m`), để bảng từ trong trình phát hiện nghĩa.
+- Giải thích ngữ pháp riêng cho từng câu. Hiện tại trình phát chỉ hiện giải thích chung của mẫu ngữ pháp, lấy từ `tools/player/grammar.py`.
