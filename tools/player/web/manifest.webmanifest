@@ -3,7 +3,7 @@
   "short_name": "Song Ngữ",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0e0e10",
-  "theme_color": "#121214",
+  "background_color": "#0d1a2b",
+  "theme_color": "#0d1a2b",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }

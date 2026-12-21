@@ -23,7 +23,7 @@ const store = {
   set(k, v) { localStorage.setItem(k, JSON.stringify(v)); },
 };
 const settings = Object.assign({ ja: true, furi: true, vi: true, autopause: false, rate: 1, source: null,
-  pausePopup: true, mode: 'watch', jaSize: 30, nb: 'words' }, store.get('settings', {}));
+  pausePopup: true, mode: 'watch', subScale: 100, nb: 'words' }, store.get('settings', {}));
 const saveSettings = () => store.set('settings', settings);
 
 // Every entry carries ts (last change). Deleting keeps {del: 1, ts} so the deletion syncs too.
@@ -64,7 +64,7 @@ async function pullState() {
 }
 function syncError(e) {
   console.warn('sync', e);
-  if (/403/.test(e.message)) toast('Chưa đồng bộ được sổ tay lên Drive: đăng xuất rồi đăng nhập lại để cấp quyền.', 7000);
+  if (/403/.test(e.message)) toast('Chưa đồng bộ được. Thử đăng xuất rồi đăng nhập lại.', 7000);
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { saveProgress(true); pushState(); } else pullState();
@@ -132,8 +132,8 @@ function applyView() {
   $('#btn-autopause').classList.toggle('on', settings.autopause);
   $('#sel-rate').value = String(settings.rate);
   video.playbackRate = settings.rate;
-  document.documentElement.style.setProperty('--ja-size', settings.jaSize + 'px');
-  document.documentElement.style.setProperty('--vi-size', Math.round(settings.jaSize * 0.63) + 'px');
+  // size is a % of the screen's own base size (CSS --ja-base/--vi-base: smaller on phones)
+  document.documentElement.style.setProperty('--sub-scale', settings.subScale / 100);
   buildTrack();
 }
 
@@ -167,7 +167,7 @@ video.addEventListener('dblclick', (e) => { e.preventDefault(); $('#btn-full').c
 function applyShiftLabel() {
   const v = shift();
   const l = $('#off-label');
-  l.textContent = v ? `Phụ đề ${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}s` : 'Phụ đề ±0s';
+  l.innerHTML = `<span class="lg">Phụ đề </span>${v ? `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}s` : '±0s'}`;
   l.classList.toggle('set', !!v);
   buildTrack();
 }
@@ -267,7 +267,6 @@ function nudgeShift(d) {
   const v = Math.round((shift() + d) * 10) / 10;
   if (v) put('shifts', epKey(), { v }); else del('shifts', epKey());
   applyShiftLabel(); shown = -2;
-  toast(v ? `Phụ đề tập ${ep.id} ${v < 0 ? 'sớm' : 'muộn'} hơn ${Math.abs(v).toFixed(1)} giây — đã lưu` : 'Phụ đề về lại như cũ', 2000);
 }
 
 // ---------- loading ----------
@@ -292,7 +291,7 @@ function renderSeries() {
     return `<li data-ep="${e.id}" data-s="${esc(s.series)}" class="${isCur ? 'cur' : ''}">
       <span class="num">${e.id}</span>
       <div class="info"><div>${esc(e.title || s.series + ' ' + e.id)}</div>
-        <div class="muted small">${e.lines} câu${e.vi ? ' · có tiếng Việt' : ''}</div>
+        <div class="muted small">${e.lines} câu${e.vi ? ' <span class="tag">Vi</span>' : ''}</div>
         <div class="bar"><i style="width:${pct}%"></i></div></div></li>`;
   }).join('');
 }
@@ -328,7 +327,7 @@ async function openEpisode(seriesName, id, t = null, play = false) {
       }, { once: true });
     } else if (t != null) { video.currentTime = t; if (play) video.play(); }
     const title = series.episodes.find((e) => e.id === id)?.title;
-    $('#ep-title').innerHTML = `<b>${esc(ep.series)} ${esc(ep.id)}</b>${title ? ' · ' + esc(title) : ''}`;
+    $('#ep-title').innerHTML = `<b>${esc(ep.series)} ${esc(ep.id)}</b>${title ? `<span>${esc(title)}</span>` : ''}`;
     document.title = `${ep.series} ${ep.id} · Song Ngữ`;
     history.replaceState(null, '', `#${ep.series}/${ep.id}`);
     store.set('last', [ep.series, ep.id]);
@@ -358,7 +357,7 @@ setInterval(pushState, 60000);
 
 video.addEventListener('error', () => {
   if (!ep || !video.src) return;
-  if (src.kind === 'drive' && !src.signedIn()) { showSignIn('Phiên Google hết hạn, đăng nhập lại để xem tiếp.'); return; }
+  if (src.kind === 'drive' && !src.signedIn()) { showSignIn('Hết phiên Google, đăng nhập lại nhé.'); return; }
   toast('Không phát được video. ' + (video.error?.message || ''), 6000);
 });
 const syncPlayIcon = () => $('#btn-play use').setAttribute('href', video.paused ? '#i-play' : '#i-pause');
@@ -370,16 +369,16 @@ function renderAnalysis() {
   const box = $('#analysis');
   const i = cur >= 0 ? cur : 0;
   const line = ep?.lines[i];
-  if (!line) { box.innerHTML = '<p class="muted">Chọn một câu để xem phân tích.</p>'; return; }
+  if (!line) { box.innerHTML = '<p class="muted">Chọn một câu.</p>'; return; }
   if (settings.mode === 'dictation' && !solved.has(i)) {
-    box.innerHTML = '<p class="muted">Đang chép chính tả: phân tích sẽ hiện khi cậu làm xong câu này.</p>'; return;
+    box.innerHTML = '<p class="muted">Làm xong câu này rồi xem phân tích.</p>'; return;
   }
   const v = vocab[ep.series] || {};
   const words = line.t.map((t, ti) => ({ t, ti })).filter(({ t }) => t.l && !t.sp);
   const g = (line.g || []).map((id) => ({ id, ...grammarDefs()[id] })).filter((x) => x.name);
   box.innerHTML = `
     <div class="an-line">
-      <div class="an-meta">Câu ${i + 1}/${ep.lines.length} · ${fmt(vStart(i))}
+      <div class="an-meta"><span>Câu ${i + 1}/${ep.lines.length}</span><span>${fmt(vStart(i))}</span>
         <span class="grow"></span><button class="btn small ghost" id="an-replay"><svg><use href="#i-replay"/></svg>Nghe</button></div>
       <div class="ja">${lineHTML(line, i)}</div>${line.vi ? `<div class="vi">${esc(line.vi)}</div>` : ''}
     </div>
@@ -509,21 +508,21 @@ function renderNotebook() {
   const ul = $('#notebook');
   if (!items.length) {
     ul.innerHTML = `<li class="nb-empty">${{
-      words: 'Chưa lưu từ nào. Bấm vào một từ trong phụ đề rồi bấm ☆ để lưu.',
-      history: 'Những từ cậu bấm vào để tra sẽ tự hiện ở đây.',
-      lines: 'Chưa lưu câu nào. Bấm ♡ cạnh một câu trong tab Hội thoại.' }[settings.nb]}</li>`;
+      words: 'Chưa có từ nào. Bấm một từ rồi bấm ☆.',
+      history: 'Từ đã tra sẽ hiện ở đây.',
+      lines: 'Chưa có câu nào. Bấm ♡ cạnh một câu.' }[settings.nb]}</li>`;
     return;
   }
   ul.innerHTML = items.map(([k, w]) => settings.nb === 'lines'
     ? `<li data-k="${esc(k)}"><div class="nw" style="font-size:15px">${esc(w.text)}</div>
          <button class="del" data-del="${esc(k)}" title="Xoá"><svg><use href="#i-close"/></svg></button>
-         <div class="ns">${w.vi ? esc(w.vi) + ' · ' : ''}${esc(w.s)} ${esc(w.ep)} · ${fmt(w.at || 0)}</div></li>`
+         <div class="ns">${w.vi ? `<div>${esc(w.vi)}</div>` : ''}<span class="src">${esc(w.s)} ${esc(w.ep)}, ${fmt(w.at || 0)}</span></div></li>`
     : `<li data-k="${esc(k)}"><div><span class="nw">${esc(w.b)}</span><span class="nr">${esc(w.r !== w.b ? w.r : '')}</span>
-         ${w.m ? `<span class="nr">· ${esc(w.m)}</span>` : ''}</div>
+         ${w.m ? `<span class="nr">${esc(w.m)}</span>` : ''}</div>
          <button class="del" data-del="${esc(k)}" title="Xoá"><svg><use href="#i-close"/></svg></button>
-         <div class="ns">${(w.ja || '').replace(/<\/?b>/g, '')} · ${esc(w.s)} ${esc(w.ep)}</div></li>`).join('');
+         <div class="ns">${(w.ja || '').replace(/<\/?b>/g, '')} <span class="src">${esc(w.s)} ${esc(w.ep)}</span></div></li>`).join('');
   const watched = live('progress').filter(([, p]) => p.max > 0).length;
-  $('#nb-watched-info').textContent = watched ? `Cậu đã xem ${watched} tập. Nhập lại vào Anki nhiều lần không bị trùng (Anki cập nhật theo cột Từ).` : '';
+  $('#nb-watched-info').textContent = watched ? `Đã xem ${watched} tập.` : '';
 }
 $('#notebook').addEventListener('click', (e) => {
   const d = e.target.closest('[data-del]');
@@ -654,6 +653,7 @@ $('#btn-ja').onclick = () => toggle('ja');
 $('#btn-furi').onclick = () => toggle('furi');
 $('#btn-vi').onclick = () => toggle('vi');
 $('#sel-rate').onchange = (e) => { settings.rate = +e.target.value; saveSettings(); applyView(); };
+$('#btn-full-ph').onclick = () => $('#btn-full').click();
 $('#btn-full').onclick = () => {
   const st = $('#stage');
   if (document.fullscreenElement) document.exitFullscreen();
@@ -688,7 +688,7 @@ $('#btn-settings').onclick = () => { renderSettings(); $('#settings').hidden = f
 $('#s-close').onclick = () => ($('#settings').hidden = true);
 $('#settings').addEventListener('click', (e) => { if (e.target.id === 'settings') $('#settings').hidden = true; });
 $('#s-pause-popup').onchange = (e) => { settings.pausePopup = e.target.checked; saveSettings(); };
-$('#s-size').oninput = (e) => { settings.jaSize = +e.target.value; saveSettings(); applyView(); };
+$('#s-size').oninput = (e) => { settings.subScale = +e.target.value; saveSettings(); applyView(); };
 $('#s-source').onchange = (e) => { settings.source = e.target.value; saveSettings(); location.reload(); };
 $('#s-signin').onclick = () => signIn();
 $('#btn-signin').onclick = () => signIn();
@@ -700,10 +700,10 @@ const local = new LocalSource();
 function renderSettings() {
   $('#s-source').value = src?.kind || settings.source || 'local';
   $('#s-pause-popup').checked = settings.pausePopup;
-  $('#s-size').value = settings.jaSize;
+  $('#s-size').value = settings.subScale;
   const st = $('#s-drive-status');
-  if (!drive.configured()) st.textContent = 'Chưa có Google Client ID trong config.js (xem README, phần "Kết nối Google Drive").';
-  else st.textContent = drive.signedIn() ? 'Đã đăng nhập Google Drive. Sổ tay, độ lệch phụ đề và chỗ đang xem được đồng bộ giữa các máy.' : 'Chưa đăng nhập Google Drive.';
+  if (!drive.configured()) st.textContent = 'Thiếu Google Client ID (config.js).';
+  else st.textContent = drive.signedIn() ? 'Đã đăng nhập. Sổ tay được đồng bộ.' : 'Chưa đăng nhập Google Drive.';
   $('#s-signin').hidden = !drive.configured() || drive.signedIn();
   $('#s-signout').hidden = !drive.signedIn();
 }
@@ -711,8 +711,8 @@ function renderSettings() {
 function showSignIn(msg) {
   $('#empty').hidden = false;
   $('#empty-msg').textContent = !drive.configured()
-    ? 'Chưa có Google Client ID trong config.js (xem README, phần "Kết nối Google Drive").'
-    : msg || 'Đăng nhập Google để xem phim trong Drive của cậu (chỉ đọc).';
+    ? 'Thiếu Google Client ID (config.js).'
+    : msg || 'Đăng nhập để xem phim trong Drive.';
   $('#btn-signin').hidden = !drive.configured();
 }
 
@@ -732,8 +732,8 @@ async function start() {
   src = settings.source === 'drive' || (!localOk && drive.configured()) ? drive : local;
   if (!localOk && src === local) {
     $('#empty-msg').textContent = drive.configured()
-      ? 'Mở Cài đặt và chọn nguồn Google Drive.'
-      : 'Không thấy máy chủ serve.py, và chưa cấu hình Google Drive (config.js).';
+      ? 'Vào ⚙ chọn Google Drive.'
+      : 'Không thấy serve.py, chưa có Google Drive.';
     return;
   }
   try {
@@ -742,7 +742,7 @@ async function start() {
   } catch (e) { handleError(e); return; }
   $('#btn-signin').hidden = true;
   if (src.kind === 'drive') pullState();
-  if (!seriesList.length) { $('#empty-msg').textContent = 'Chưa có phim nào (thiếu file *.index.json).'; return; }
+  if (!seriesList.length) { $('#empty-msg').textContent = 'Chưa có phim nào.'; return; }
   const [hs, hid] = decodeURIComponent(location.hash.slice(1)).split('/');
   const last = store.get('last', null);
   const pick = hs && hid ? [hs, hid] : last;
@@ -750,7 +750,7 @@ async function start() {
   renderSeries();
   getVocab(series.series);
   if (pick && series.episodes.some((e) => e.id === pick[1])) openEpisode(series.series, pick[1]);
-  else { $('#empty-msg').textContent = 'Bấm vào một tập trong danh sách bên cạnh.'; switchTab('episodes'); }
+  else { $('#empty-msg').textContent = 'Chọn một tập trong danh sách.'; switchTab('episodes'); }
 }
 
 // a pasted/edited link like #Doraemon/0050 opens that episode without reloading the page

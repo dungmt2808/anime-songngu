@@ -63,7 +63,7 @@ function align(target, input) {
 
 function renderDictation() {
   const line = ep.lines[pi];
-  $('#dict-pos').textContent = `Câu ${pi + 1}/${ep.lines.length} · ${fmt(vStart(pi))} · đã làm ${solved.size} câu`;
+  $('#dict-pos').textContent = `Câu ${pi + 1}/${ep.lines.length}`;
   $('#dict-hint').textContent = settings.vi && line.vi ? `Gợi ý: ${line.vi}` : '';
   $('#dict-input').value = '';
   $('#dict-result').innerHTML = '';
@@ -83,7 +83,7 @@ function checkDictation(reveal = false) {
   const marked = [...best.text].map((c, k) => `<span class="${best.ok[k] ? 'ok' : 'miss'}">${esc(c)}</span>`).join('');
   $('#dict-result').innerHTML = (reveal && !input ? '' : `<div>${marked}</div>`) + `<div class="answer ja">${lineHTML(line, pi)}</div>`;
   if (!(reveal && !input)) {
-    $('#dict-score').textContent = pct >= 95 ? `${pct}% · Chuẩn!` : `${pct}%`;
+    $('#dict-score').textContent = pct >= 95 ? `${pct}% Chuẩn!` : `${pct}%`;
     $('#dict-score').className = 'badge ' + (pct >= 80 ? 'good' : 'bad');
   }
   dictChecked = true;
@@ -110,17 +110,17 @@ let mic = null, recorder = null, recTimer = null, levelRaf = null, analyser = nu
 
 function renderShadow() {
   const line = ep.lines[pi];
-  $('#sh-pos').textContent = `Câu ${pi + 1}/${ep.lines.length} · ${fmt(vStart(pi))}`;
+  $('#sh-pos').textContent = `Câu ${pi + 1}/${ep.lines.length}`;
   $('#sh-ja').innerHTML = lineHTML(line, pi);
   $('#sh-vi').textContent = line.vi || '';
   const has = recs.has(pi);
   $('#sh-mine').disabled = !has; $('#sh-compare').disabled = !has;
-  $('#sh-status').textContent = has ? 'Đã có bản ghi của cậu cho câu này.' : 'Nghe mẫu, rồi bấm "Nói theo" (phím R) và nhại lại.';
+  $('#sh-status').textContent = has ? 'Đã có bản ghi của cậu cho câu này.' : 'Nghe mẫu rồi bấm "Nói theo".';
 }
 
 async function getMic() {
   if (mic) return mic;
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Trình duyệt không cho ghi âm (cần https hoặc localhost).');
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Trình duyệt không cho ghi âm.');
   mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   analyser = ctx.createAnalyser(); analyser.fftSize = 512;

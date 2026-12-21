@@ -3,13 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0b0e">
+<meta name="theme-color" content="#0d1a2b">
 <meta name="color-scheme" content="dark">
 <title>Song Ngữ</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=M+PLUS+Rounded+1c:wght@500;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="mode-watch">
@@ -42,8 +45,8 @@
     <div id="ep-title" class="ep-title"></div>
     <div class="modes" role="tablist">
       <button data-mode="watch" class="on">Xem</button>
-      <button data-mode="dictation">Chép chính tả</button>
-      <button data-mode="shadow">Shadowing</button>
+      <button data-mode="dictation"><span class="lg">Chép chính tả</span><span class="sh">Chính tả</span></button>
+      <button data-mode="shadow"><span class="lg">Shadowing</span><span class="sh">Nói theo</span></button>
     </div>
     <button class="ib" id="btn-settings" title="Cài đặt"><svg><use href="#i-gear"/></svg></button>
   </header>
@@ -79,7 +82,7 @@
         <div class="dict-row">
           <button class="btn icon-btn" id="dict-listen" title="Nghe câu (Ctrl+Enter)"><svg><use href="#i-volume"/></svg>Nghe</button>
           <input id="dict-input" lang="ja" autocomplete="off" autocapitalize="off" spellcheck="false"
-                 placeholder="Gõ những gì cậu nghe được (hiragana hoặc kanji)…">
+                 placeholder="Gõ câu vừa nghe…">
           <button class="btn primary" id="dict-check">Kiểm tra</button>
         </div>
         <div id="dict-result" class="dict-result"></div>
@@ -88,13 +91,12 @@
           <button class="btn ghost" id="dict-reveal">Hiện đáp án</button>
           <button class="btn ghost" id="dict-next">Câu sau<svg><use href="#i-next"/></svg></button>
         </div>
-        <p class="muted tiny">Enter: kiểm tra · Enter lần nữa: câu sau · Ctrl+Enter: nghe lại · không cần gõ dấu câu</p>
       </section>
 
       <!-- shadowing mode -->
       <section id="shadow" class="panel-shadow">
         <div class="pr-head"><span id="sh-pos" class="muted small"></span><span class="grow"></span>
-          <label class="chk"><input type="checkbox" id="sh-auto"> Tự động cả tập</label></div>
+          <label class="chk"><input type="checkbox" id="sh-auto"> Tự động</label></div>
         <div id="sh-ja" class="ja"></div>
         <div id="sh-vi" class="vi"></div>
         <div class="sh-row">
@@ -117,17 +119,20 @@
       <button class="ib big" id="btn-play" title="Phát / dừng (Space)"><svg><use href="#i-play"/></svg></button>
       <button class="ib" id="btn-next" title="Câu sau (D / →)"><svg><use href="#i-next"/></svg></button>
       <button class="ib" id="btn-replay" title="Nghe lại câu (S / ↓)"><svg><use href="#i-replay"/></svg></button>
-      <button class="pill toggle" id="btn-autopause" title="Tự dừng sau mỗi câu (P)">Dừng mỗi câu</button>
-      <div class="shift" title="Phụ đề chậm hơn tiếng → bấm − (phím [ ). Nhanh hơn → bấm + (phím ] )">
+      <button class="pill toggle" id="btn-autopause" title="Dừng sau mỗi câu (P)"><svg><use href="#i-stopline"/></svg><span class="lg">Dừng mỗi câu</span></button>
+      <span class="grow ph"></span>
+      <button class="ib ph" id="btn-full-ph" title="Toàn màn hình"><svg><use href="#i-full"/></svg></button>
+      <span class="break"></span>
+      <div class="shift" title="Lệch phụ đề: [ sớm hơn, ] muộn hơn">
         <button id="off-earlier" aria-label="Phụ đề sớm hơn 0.5 giây">−</button>
         <span id="off-label">Phụ đề ±0s</span>
         <button id="off-later" aria-label="Phụ đề muộn hơn 0.5 giây">+</button>
       </div>
       <span class="grow"></span>
       <div class="seg" title="Hiện phụ đề">
-        <button class="toggle" id="btn-ja">日本語</button>
-        <button class="toggle" id="btn-furi" title="Furigana (F)">ふりがな</button>
-        <button class="toggle" id="btn-vi" title="Tiếng Việt (V)">Tiếng Việt</button>
+        <button class="toggle" id="btn-ja"><span class="lg">日本語</span><span class="sh">日</span></button>
+        <button class="toggle" id="btn-furi" title="Furigana (F)"><span class="lg">ふりがな</span><span class="sh">ふ</span></button>
+        <button class="toggle" id="btn-vi" title="Tiếng Việt (V)"><span class="lg">Tiếng Việt</span><span class="sh">Vi</span></button>
       </div>
       <select id="sel-rate" title="Tốc độ">
         <option value="0.6">0.6×</option><option value="0.75">0.75×</option>
@@ -139,7 +144,7 @@
 
   <aside id="side">
     <nav class="tabs">
-      <button data-tab="lines" class="active">Hội thoại</button>
+      <button data-tab="lines" class="active"><span class="lg">Hội thoại</span><span class="sh">Câu</span></button>
       <button data-tab="analysis">Phân tích</button>
       <button data-tab="episodes">Tập <span id="ep-count" class="cnt"></span></button>
       <button data-tab="notebook">Sổ tay <span id="nb-count" class="cnt"></span></button>
@@ -155,12 +160,12 @@
           <button class="toggle" data-nb="lines">Câu <span id="nb-lc"></span></button>
         </div>
         <span class="grow"></span>
-        <button class="btn small" id="nb-anki" title="Xuất danh sách đang xem thành file .txt để nhập vào Anki"><svg><use href="#i-down"/></svg>Anki</button>
-        <button class="btn small" id="nb-csv" title="Xuất danh sách đang xem thành .csv (Excel / Google Sheets)"><svg><use href="#i-down"/></svg>CSV</button>
+        <button class="btn small" id="nb-anki" title="Xuất cho Anki"><svg><use href="#i-down"/></svg>Anki</button>
+        <button class="btn small" id="nb-csv" title="Xuất CSV"><svg><use href="#i-down"/></svg>CSV</button>
       </div>
       <div class="nb-watched">
-        <button class="btn small" id="nb-watched" title="Mọi từ (danh, động, tính, phó từ…) trong những đoạn cậu đã xem, mỗi từ kèm 1 câu ví dụ">
-          <svg><use href="#i-down"/></svg>Xuất cho Anki: toàn bộ từ trong phần đã xem</button>
+        <button class="btn small" id="nb-watched" title="Mọi từ trong phần đã xem, kèm câu ví dụ">
+          <svg><use href="#i-down"/></svg>Anki: mọi từ đã xem</button>
         <p id="nb-watched-info" class="muted tiny"></p>
       </div>
       <ul id="notebook"></ul>
@@ -182,8 +187,8 @@
     </header>
     <div id="w-meaning" class="w-meaning"></div>
     <div id="w-surface" class="muted small"></div>
-    <div class="links">Tra nghĩa:
-      <a id="w-mazii" target="_blank" rel="noopener">Mazii (Nhật–Việt)</a>
+    <div class="links">Tra:
+      <a id="w-mazii" target="_blank" rel="noopener">Mazii</a>
       <a id="w-jisho" target="_blank" rel="noopener">Jisho</a>
     </div>
     <h4>Trong phim</h4>
@@ -196,17 +201,16 @@
     <header><b class="card-title">Cài đặt</b><button id="s-close" class="ib"><svg><use href="#i-close"/></svg></button></header>
     <label class="row">Nguồn video
       <select id="s-source">
-        <option value="local">Máy tính này (serve.py)</option>
+        <option value="local">Máy này (serve.py)</option>
         <option value="drive">Google Drive</option>
       </select>
     </label>
     <p id="s-drive-status" class="muted small"></p>
     <div class="row"><button id="s-signin" class="btn">Đăng nhập Google</button>
       <button id="s-signout" class="btn">Đăng xuất</button></div>
-    <label class="row"><input type="checkbox" id="s-pause-popup"> Tạm dừng video khi mở bảng từ</label>
-    <label class="row">Cỡ chữ phụ đề <input type="range" id="s-size" min="18" max="44" step="2"></label>
-    <p class="muted small">Phím tắt: Space phát/dừng · A/← câu trước · D/→ câu sau · S/↓ nghe lại ·
-      J/L lùi/tới 5 giây · P dừng mỗi câu · F furigana · V tiếng Việt · Esc đóng</p>
+    <label class="row"><input type="checkbox" id="s-pause-popup"> Dừng video khi tra từ</label>
+    <label class="row">Cỡ chữ <input type="range" id="s-size" min="70" max="150" step="10"></label>
+    <p class="muted small">Phím: Space · A/D câu trước/sau · S nghe lại · F furigana · V tiếng Việt</p>
   </div>
 </div>
 
