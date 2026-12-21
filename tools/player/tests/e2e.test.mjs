@@ -199,6 +199,47 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.send('Emulation.clearDeviceMetricsOverride');
   });
 
+  await t.test('subtitle settings: size, colour, box and outline apply and are kept', async () => {
+    const ja = "getComputedStyle(document.querySelector('#sub-ja'))";
+    const size0 = await cdp.eval(`parseFloat(${ja}.fontSize)`);
+    await cdp.eval(`document.querySelector('#btn-settings').click();
+      const r = document.querySelector('#s-size'); r.value = 150; r.dispatchEvent(new Event('input'));
+      document.querySelector('#s-ja-color [data-c="#f5c84b"]').click();
+      document.querySelector('#s-box [data-v=solid]').click();
+      document.querySelector('#s-outline [data-v="1"]').click(); true`);
+    assert.ok(Math.abs(await cdp.eval(`parseFloat(${ja}.fontSize)`) - size0 * 1.5) < 1);
+    assert.equal(await cdp.eval(`${ja}.color`), 'rgb(245, 200, 75)');
+    assert.equal(await cdp.eval(`${ja}.backgroundColor`), 'rgba(4, 10, 20, 0.9)');
+    assert.notEqual(await cdp.eval(`${ja}.textShadow`), 'none');
+    // the preview in the settings card follows too
+    assert.equal(await cdp.eval("getComputedStyle(document.querySelector('#s-preview .ja')).color"), 'rgb(245, 200, 75)');
+    const saved = await cdp.eval("JSON.parse(localStorage.getItem('settings'))");
+    assert.deepEqual([saved.subScale, saved.jaColor, saved.subBox, saved.subOutline], [150, '#f5c84b', 'solid', true]);
+    await cdp.eval("document.querySelector('#s-sub-reset').click(); document.querySelector('#s-close').click(); true");
+    assert.equal(await cdp.eval(`${ja}.color`), 'rgb(238, 243, 250)');
+    assert.equal(await cdp.eval(`${ja}.backgroundColor`), 'rgba(0, 0, 0, 0)');
+  });
+
+  await t.test('fullscreen on an upright phone: subtitles below the picture, not over it', async () => {
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await cdp.eval('video.currentTime = 3.0; true');
+    await sleep(300);
+    // a real click on the phone ⛶ button (fullscreen needs a user gesture)
+    const b = await cdp.eval("(() => { const r = document.querySelector('#btn-full-ph').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()");
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await cdp.send('Input.dispatchMouseEvent', { type, x: b.x, y: b.y, button: 'left', clickCount: 1 });
+    }
+    await cdp.waitFor("document.fullscreenElement?.id === 'stage'", 'fullscreen');
+    await sleep(300);
+    const r = await cdp.eval(`(() => { const v = document.querySelector('.video-wrap').getBoundingClientRect(), s = document.querySelector('#subs').getBoundingClientRect();
+      return { vBottom: v.bottom, sTop: s.top, sBottom: s.bottom, h: innerHeight, pos: getComputedStyle(document.querySelector('#subs')).position }; })()`);
+    assert.equal(r.pos, 'static');
+    assert.ok(r.sTop >= r.vBottom - 1, JSON.stringify(r));
+    assert.ok(r.sBottom <= r.h, JSON.stringify(r));
+    await cdp.eval('document.exitFullscreen()');
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+  });
+
   await t.test('no errors in the console', () => {
     assert.deepEqual(errors, []);
   });

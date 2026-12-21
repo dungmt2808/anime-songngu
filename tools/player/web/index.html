@@ -199,6 +199,18 @@
 <div id="settings" class="sheet" hidden>
   <div class="card">
     <header><b class="card-title">Cài đặt</b><button id="s-close" class="ib"><svg><use href="#i-close"/></svg></button></header>
+    <h4>Phụ đề</h4>
+    <div id="s-preview" class="sub-preview"><div class="ja"><ruby>全然<rt>ぜんぜん</rt></ruby>　ちっとも</div><div class="vi">Chẳng được con nào…</div></div>
+    <div class="set-grid">
+      <span>Cỡ chữ Nhật</span><input type="range" id="s-size" min="60" max="160" step="10">
+      <span>Cỡ chữ Việt</span><input type="range" id="s-vi-size" min="60" max="160" step="10">
+      <span>Màu chữ Nhật</span><div class="swatches" id="s-ja-color"></div>
+      <span>Màu chữ Việt</span><div class="swatches" id="s-vi-color"></div>
+      <span>Khung</span><div class="seg" id="s-box"><button data-v="none">Không</button><button data-v="soft">Mờ</button><button data-v="solid">Đậm</button></div>
+      <span>Viền chữ</span><div class="seg" id="s-outline"><button data-v="0">Không</button><button data-v="1">Có</button></div>
+    </div>
+    <button id="s-sub-reset" class="btn ghost small">Về mặc định</button>
+    <h4>Chung</h4>
     <label class="row">Nguồn video
       <select id="s-source">
         <option value="local">Máy này (serve.py)</option>
@@ -209,7 +221,6 @@
     <div class="row"><button id="s-signin" class="btn">Đăng nhập Google</button>
       <button id="s-signout" class="btn">Đăng xuất</button></div>
     <label class="row"><input type="checkbox" id="s-pause-popup"> Dừng video khi tra từ</label>
-    <label class="row">Cỡ chữ <input type="range" id="s-size" min="70" max="150" step="10"></label>
     <p class="muted small">Phím: Space · A/D câu trước/sau · S nghe lại · F furigana · V tiếng Việt</p>
   </div>
 </div>

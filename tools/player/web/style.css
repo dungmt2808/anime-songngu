@@ -6,8 +6,9 @@
   --accent: #2fa8f0; --accent-soft: rgba(47, 168, 240, .16);
   --gold: #f5c84b; --gold-soft: rgba(245, 200, 75, .14); --red: #e5484d;
   --green: #7fd18b; --green-soft: rgba(127, 209, 139, .13); --amber: #f5c84b; --blue: #8cc8f5;
-  --ja-base: 30px; --vi-base: 19px; --sub-scale: 1;
-  --ja-size: calc(var(--ja-base) * var(--sub-scale)); --vi-size: calc(var(--vi-base) * var(--sub-scale));
+  --ja-base: 30px; --vi-base: 19px; --sub-scale: 1; --vi-scale: 1; --fs-scale: 1.25;
+  --ja-size: calc(var(--ja-base) * var(--sub-scale)); --vi-size: calc(var(--vi-base) * var(--vi-scale));
+  --sub-ja-color: #eef3fa; --sub-vi-color: #c9d6e8;
   --font-ja: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif;
   --font-ui: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
   --r-lg: 18px; --r-md: 12px; --r-sm: 8px; --radius: var(--r-lg);
@@ -57,6 +58,14 @@ section { padding: 14px 20px 16px; }
 .ja { font-size: var(--ja-size); line-height: 1.85; font-weight: 700; font-family: var(--font-ja); letter-spacing: .02em; }
 .vi { font-size: var(--vi-size); color: #c9d6e8; line-height: 1.45; }
 #subs.dim .ja, #subs.dim .vi { opacity: .35; transition: opacity .3s; }
+/* subtitle look from ⚙ → Phụ đề: colour, box behind the text, outline */
+#subs .ja, #sh-ja, .sub-preview .ja { color: var(--sub-ja-color); }
+#subs .vi, #sh-vi, .sub-preview .vi { color: var(--sub-vi-color); }
+#subs .ja rt, .sub-preview rt { color: inherit; opacity: .75; }
+body.box-soft :is(#subs, .sub-preview) > div:not(:empty),
+body.box-solid :is(#subs, .sub-preview) > div:not(:empty) { width: fit-content; max-width: 100%; margin: 0 auto; padding: 0 .5em; border-radius: 10px; background: rgba(4, 10, 20, .55); }
+body.box-solid :is(#subs, .sub-preview) > div:not(:empty) { background: rgba(4, 10, 20, .9); }
+body.sub-outline :is(#subs, .sub-preview) > div { text-shadow: 0 0 3px #000, 0 0 2px #000, 0 1px 4px #000; }
 rt { font-size: .45em; color: var(--muted); font-weight: 500; letter-spacing: 0; }
 body.nofuri rt { visibility: hidden; }
 body.noja #sub-ja, body.novi #sub-vi, body.novi #sh-vi, body.novi #lines .vi { display: none; }
@@ -97,8 +106,15 @@ body.mode-dictation .panel-dict, body.mode-shadow .panel-shadow { display: block
 #stage:fullscreen .video-wrap { flex: 1; }
 #stage:fullscreen #subs { position: absolute; left: 0; right: 0; bottom: 56px; background: transparent; height: auto; pointer-events: none; }
 #stage:fullscreen #subs > div { pointer-events: auto; text-shadow: 0 0 4px #000, 0 0 2px #000, 0 2px 8px #000; }
-#stage:fullscreen .ja { font-size: calc(var(--ja-size) * 1.4); }
-#stage:fullscreen .vi { font-size: calc(var(--vi-size) * 1.4); }
+#stage:fullscreen .ja { font-size: calc(var(--ja-size) * var(--fs-scale)); }
+#stage:fullscreen .vi { font-size: calc(var(--vi-size) * var(--fs-scale)); }
+#stage:fullscreen #subs { max-width: 92%; margin: 0 auto; }
+/* phone held upright in fullscreen: the picture sits in the middle, subtitles go in the black space below it */
+@media (orientation: portrait) {
+  #stage:fullscreen { justify-content: center; background: #000; }
+  #stage:fullscreen .video-wrap { flex: none; aspect-ratio: 16 / 9; }
+  #stage:fullscreen #subs { position: static; height: auto; background: transparent; padding: 18px 12px; }
+}
 
 /* ---------- controls ---------- */
 #controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; background: var(--s1); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; }
@@ -213,12 +229,25 @@ body.mode-dictation #lines li.solved .ja { filter: none; }
 .links { margin: 12px 0; font-size: 14px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
 .links a { color: var(--blue); text-decoration: none; } .links a:hover { text-decoration: underline; }
 .card h4 { margin: 18px 0 6px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.sub-preview { border-radius: var(--r-md); padding: 14px 10px; margin: 8px 0 14px; text-align: center;
+  background: linear-gradient(160deg, #8fbfe6 0%, #d9c08a 55%, #6d8f4f 100%); }   /* a bright scene, to judge contrast */
+.sub-preview .ja { font-size: var(--ja-size); line-height: 1.7; }
+.sub-preview .vi { font-size: var(--vi-size); }
+.set-grid { display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; align-items: center; font-size: 14px; }
+.set-grid > span { color: var(--muted); }
+.set-grid input[type=range] { width: 100%; accent-color: var(--accent); }
+.set-grid .seg { justify-self: start; }
+.set-grid .seg button { padding: 6px 12px; }
+.swatches { display: flex; gap: 10px; }
+.swatches button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--s1); background: var(--c); cursor: pointer; box-shadow: 0 0 0 1px var(--line); }
+.swatches button.on { box-shadow: 0 0 0 2px var(--accent); }
+#s-sub-reset { margin-top: 10px; }
 .examples { list-style: none; padding: 0; margin: 0; }
 .examples li { padding: 8px 10px; border-radius: var(--r-md); cursor: pointer; line-height: 1.8; font-family: var(--font-ja); }
 .examples li:hover { background: var(--s2); }
 .examples mark { background: var(--gold); color: #1a1405; border-radius: 3px; padding: 0 1px; }
 .examples .src { font-size: 11px; color: var(--faint); font-family: var(--font-ui); }
-.row { display: flex; align-items: center; gap: 10px; margin: 14px 0; }
+.row { display: flex; align-items: center; gap: 10px; margin: 14px 0; font-size: 14px; }
 .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--s3); border: 1px solid var(--line); padding: 10px 16px; border-radius: 12px; z-index: 20; max-width: 90vw; box-shadow: 0 10px 30px rgba(0, 0, 0, .4); }
 
 /* tablet landscape / small laptop: icon-only and short labels so the controls stay on one row */
@@ -241,7 +270,7 @@ body.mode-dictation #lines li.solved .ja { filter: none; }
    [− ±0s +        日 ふ Vi ]
    [ Câu | Phân tích | Tập | Sổ tay ]  list scrolls */
 @media (max-width: 900px) {
-  :root { --ja-base: 21px; --vi-base: 15px; }
+  :root { --ja-base: 21px; --vi-base: 15px; --fs-scale: 1; }
   .lg { display: none; } .sh { display: inline; }
   #app { display: flex; flex-direction: column; padding: 0; gap: 0; height: 100dvh; }
   #topbar { padding: 8px 10px; gap: 10px; flex-wrap: nowrap; padding-top: max(8px, env(safe-area-inset-top)); }

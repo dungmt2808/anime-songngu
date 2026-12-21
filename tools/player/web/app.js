@@ -22,8 +22,12 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { localStorage.setItem(k, JSON.stringify(v)); },
 };
+// subtitle look (⚙ → Phụ đề). Sizes are % of the screen's own base size (smaller on phones).
+const SUB_DEFAULTS = { subScale: 100, viScale: 100, jaColor: '#eef3fa', viColor: '#c9d6e8', subBox: 'none', subOutline: false };
+const JA_COLORS = ['#eef3fa', '#f5c84b', '#8cc8f5', '#ffb4c2', '#a8e6a1'];
+const VI_COLORS = ['#c9d6e8', '#eef3fa', '#f5c84b', '#8cc8f5', '#a8e6a1'];
 const settings = Object.assign({ ja: true, furi: true, vi: true, autopause: false, rate: 1, source: null,
-  pausePopup: true, mode: 'watch', subScale: 100, nb: 'words' }, store.get('settings', {}));
+  pausePopup: true, mode: 'watch', nb: 'words', ...SUB_DEFAULTS }, store.get('settings', {}));
 const saveSettings = () => store.set('settings', settings);
 
 // Every entry carries ts (last change). Deleting keeps {del: 1, ts} so the deletion syncs too.
@@ -132,8 +136,14 @@ function applyView() {
   $('#btn-autopause').classList.toggle('on', settings.autopause);
   $('#sel-rate').value = String(settings.rate);
   video.playbackRate = settings.rate;
-  // size is a % of the screen's own base size (CSS --ja-base/--vi-base: smaller on phones)
-  document.documentElement.style.setProperty('--sub-scale', settings.subScale / 100);
+  const root = document.documentElement.style;
+  root.setProperty('--sub-scale', settings.subScale / 100);
+  root.setProperty('--vi-scale', settings.viScale / 100);
+  root.setProperty('--sub-ja-color', settings.jaColor);
+  root.setProperty('--sub-vi-color', settings.viColor);
+  b.classList.toggle('box-soft', settings.subBox === 'soft');
+  b.classList.toggle('box-solid', settings.subBox === 'solid');
+  b.classList.toggle('sub-outline', !!settings.subOutline);
   buildTrack();
 }
 
@@ -688,7 +698,23 @@ $('#btn-settings').onclick = () => { renderSettings(); $('#settings').hidden = f
 $('#s-close').onclick = () => ($('#settings').hidden = true);
 $('#settings').addEventListener('click', (e) => { if (e.target.id === 'settings') $('#settings').hidden = true; });
 $('#s-pause-popup').onchange = (e) => { settings.pausePopup = e.target.checked; saveSettings(); };
-$('#s-size').oninput = (e) => { settings.subScale = +e.target.value; saveSettings(); applyView(); };
+const setSub = (k, v) => { settings[k] = v; saveSettings(); applyView(); renderSubSettings(); };
+$('#s-size').oninput = (e) => setSub('subScale', +e.target.value);
+$('#s-vi-size').oninput = (e) => setSub('viScale', +e.target.value);
+$('#s-ja-color').onclick = (e) => { const c = e.target.closest('[data-c]'); if (c) setSub('jaColor', c.dataset.c); };
+$('#s-vi-color').onclick = (e) => { const c = e.target.closest('[data-c]'); if (c) setSub('viColor', c.dataset.c); };
+$('#s-box').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) setSub('subBox', b.dataset.v); };
+$('#s-outline').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) setSub('subOutline', b.dataset.v === '1'); };
+$('#s-sub-reset').onclick = () => { Object.assign(settings, SUB_DEFAULTS); saveSettings(); applyView(); renderSubSettings(); };
+function renderSubSettings() {
+  $('#s-size').value = settings.subScale;
+  $('#s-vi-size').value = settings.viScale;
+  const sw = (list, cur) => list.map((c) => `<button data-c="${c}" class="${c === cur ? 'on' : ''}" style="--c:${c}" aria-label="${c}"></button>`).join('');
+  $('#s-ja-color').innerHTML = sw(JA_COLORS, settings.jaColor);
+  $('#s-vi-color').innerHTML = sw(VI_COLORS, settings.viColor);
+  $$('#s-box [data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === settings.subBox));
+  $$('#s-outline [data-v]').forEach((b) => b.classList.toggle('on', (b.dataset.v === '1') === !!settings.subOutline));
+}
 $('#s-source').onchange = (e) => { settings.source = e.target.value; saveSettings(); location.reload(); };
 $('#s-signin').onclick = () => signIn();
 $('#btn-signin').onclick = () => signIn();
@@ -700,7 +726,7 @@ const local = new LocalSource();
 function renderSettings() {
   $('#s-source').value = src?.kind || settings.source || 'local';
   $('#s-pause-popup').checked = settings.pausePopup;
-  $('#s-size').value = settings.subScale;
+  renderSubSettings();
   const st = $('#s-drive-status');
   if (!drive.configured()) st.textContent = 'Thiếu Google Client ID (config.js).';
   else st.textContent = drive.signedIn() ? 'Đã đăng nhập. Sổ tay được đồng bộ.' : 'Chưa đăng nhập Google Drive.';
