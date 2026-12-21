@@ -89,7 +89,7 @@ Không cần chia sẻ công khai: web đọc bằng quyền của chính cậu 
    Client ID không phải mật khẩu, nên để trong code là bình thường.
 
 Lần đầu đăng nhập, Google sẽ báo *"Google hasn't verified this app"*. App này là của cậu, nên chọn **Continue**.
-Mỗi lần đăng nhập có hiệu lực khoảng 1 giờ. Khi hết hạn, web sẽ hiện nút đăng nhập lại.
+Cảnh báo này chỉ hiện ở lần cấp quyền đầu tiên. Mỗi lần đăng nhập Google cho dùng 1 giờ; đóng rồi mở lại app trong giờ đó thì không phải đăng nhập. Hết giờ thì bấm **Tiếp tục với Google** (không phải chọn lại quyền). Khi đang xem mà sắp hết giờ, góc trên video hiện nút **Gia hạn Google**: bấm vào thì video chạy tiếp, không bị dừng.
 
 ### 3c. Đưa web lên mạng để dùng trên điện thoại
 

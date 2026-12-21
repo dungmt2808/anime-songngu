@@ -110,6 +110,9 @@ body.mode-dictation .panel-dict, body.mode-shadow .panel-shadow { display: block
 #stage:fullscreen .ja { font-size: calc(var(--ja-size) * var(--fs-scale)); }
 #stage:fullscreen .vi { font-size: calc(var(--vi-size) * var(--fs-scale)); }
 #stage:fullscreen #subs { max-width: 92%; margin: 0 auto; }
+.renew { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); z-index: 4;
+  border: 0; border-radius: 999px; padding: 8px 14px; background: var(--gold); color: #1a1405; font-weight: 600; font-size: 13px; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
 /* mini bar over the picture */
 #stage { position: relative; }
 .ovl-bar { display: none; position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); z-index: 3; gap: 2px; align-items: center;

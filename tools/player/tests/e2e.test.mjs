@@ -108,6 +108,16 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
   cdp.on('Log.entryAdded', (p) => { if (p.entry.level === 'error') errors.push(`${p.entry.text} ${p.entry.url || ''}`); });
   await cdp.send('Runtime.enable'); await cdp.send('Log.enable'); await cdp.send('Page.enable');
 
+  // fullscreen needs a real user click (not script); retry once if the layout was still settling
+  async function clickFullscreen(sel) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await sleep(200);
+      const b = await cdp.eval(`(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+      for (const type of ['mousePressed', 'mouseReleased']) await cdp.send('Input.dispatchMouseEvent', { type, x: b.x, y: b.y, button: 'left', clickCount: 1 });
+      try { return await cdp.waitFor("document.fullscreenElement?.id === 'stage'", 'fullscreen', 2500); } catch (e) { if (attempt) throw e; }
+    }
+  }
+
   await cdp.send('Page.navigate', { url: base + '#Demo/0001' });
   await cdp.waitFor("document.title.startsWith('Demo 0001')", 'episode 0001 to open');
   await cdp.waitFor('video.readyState >= 1', 'video metadata');   // the page seeks to the saved position on load
@@ -224,12 +234,7 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await cdp.eval('video.currentTime = 3.0; true');
     await sleep(300);
-    // a real click on the phone ⛶ button (fullscreen needs a user gesture)
-    const b = await cdp.eval("(() => { const r = document.querySelector('#btn-full-ph').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()");
-    for (const type of ['mousePressed', 'mouseReleased']) {
-      await cdp.send('Input.dispatchMouseEvent', { type, x: b.x, y: b.y, button: 'left', clickCount: 1 });
-    }
-    await cdp.waitFor("document.fullscreenElement?.id === 'stage'", 'fullscreen');
+    await clickFullscreen('#btn-full-ph');
     await sleep(300);
     const r = await cdp.eval(`(() => { const v = document.querySelector('.video-wrap').getBoundingClientRect(), s = document.querySelector('#subs').getBoundingClientRect();
       return { vBottom: v.bottom, sTop: s.top, sBottom: s.bottom, h: innerHeight, pos: getComputedStyle(document.querySelector('#subs')).position }; })()`);
@@ -263,9 +268,7 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
   await t.test('in fullscreen the word card opens inside the fullscreen picture', async () => {
     await cdp.eval('video.pause(); video.currentTime = 3.0; true');
     await sleep(300);
-    const b = await cdp.eval("(() => { const r = document.querySelector('#btn-full').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()");
-    for (const type of ['mousePressed', 'mouseReleased']) await cdp.send('Input.dispatchMouseEvent', { type, x: b.x, y: b.y, button: 'left', clickCount: 1 });
-    await cdp.waitFor("document.fullscreenElement?.id === 'stage'", 'fullscreen');
+    await clickFullscreen('#btn-full');
     await cdp.waitFor("document.querySelector('#subs .w')", 'a word on screen');
     await cdp.eval("document.querySelector('#subs .w').click(); true");
     await cdp.waitFor("!document.querySelector('#popup').hidden", 'word card');

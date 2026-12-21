@@ -5,6 +5,11 @@
 // The URL never leaves the browser: the worker answers it.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+// The page sends each new token (sign-in, renewal). Using the newest one lets a video that is already
+// playing keep streaming after the token in its URL expires. The URL token is the fallback when the
+// worker was restarted and lost this variable.
+let latestToken = null;
+self.addEventListener('message', (e) => { if (e.data?.token) latestToken = e.data.token; });
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
@@ -15,7 +20,7 @@ self.addEventListener('fetch', (event) => {
 
 async function streamDrive(id, token, size, request) {
   const range = request.headers.get('range');
-  const headers = { Authorization: 'Bearer ' + token };
+  const headers = { Authorization: 'Bearer ' + (latestToken || token) };
   let start = 0;
   if (range) {
     const r = range.match(/bytes=(\d*)-(\d*)/);

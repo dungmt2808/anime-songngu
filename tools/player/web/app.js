@@ -370,7 +370,7 @@ setInterval(pushState, 60000);
 
 video.addEventListener('error', () => {
   if (!ep || !video.src) return;
-  if (src.kind === 'drive' && !src.signedIn()) { showSignIn('Hết phiên Google, đăng nhập lại nhé.'); return; }
+  if (src.kind === 'drive' && !src.signedIn()) { showSignIn(); return; }
   toast('Không phát được video. ' + (video.error?.message || ''), 6000);
 });
 const syncPlayIcon = () => $('#btn-play use').setAttribute('href', video.paused ? '#i-play' : '#i-pause');
@@ -756,6 +756,16 @@ function renderSubSettings() {
 $('#s-source').onchange = (e) => { settings.source = e.target.value; saveSettings(); location.reload(); };
 $('#s-signin').onclick = () => signIn();
 $('#btn-signin').onclick = () => signIn();
+$('#renew').onclick = () => signIn();
+// Google tokens last 1 hour. A few minutes before the end, offer a one-tap renewal so the video
+// does not stop (the popup needs a tap: browsers block it otherwise).
+function updateRenew() {
+  const b = $('#renew');
+  const left = src?.kind === 'drive' && drive.token ? drive.minutesLeft() : Infinity;
+  b.hidden = left > 5;
+  if (!b.hidden) b.textContent = left > 1 ? `Gia hạn Google (còn ${Math.floor(left)} phút)` : 'Gia hạn Google';
+}
+setInterval(updateRenew, 30000);
 $('#s-signout').onclick = () => { pushState().finally(() => { drive.signOut(); location.reload(); }); };
 
 const drive = new DriveSource(window.PLAYER_CONFIG || {});
@@ -773,17 +783,32 @@ function renderSettings() {
 }
 
 function showSignIn(msg) {
+  const again = drive.usedBefore();
   $('#empty').hidden = false;
   $('#empty-msg').textContent = !drive.configured()
     ? 'Thiếu Google Client ID (config.js).'
-    : msg || 'Đăng nhập để xem phim trong Drive.';
+    : msg || (again ? 'Phiên Google 1 giờ đã hết.' : 'Đăng nhập để xem phim trong Drive.');
+  $('#btn-signin').textContent = again ? 'Tiếp tục với Google' : 'Đăng nhập Google Drive';
   $('#btn-signin').hidden = !drive.configured();
 }
 
 async function signIn() {
   try {
-    await drive.signIn(drive.signedIn() ? '' : 'consent');
+    // already watching from Drive: only the token is renewed, the page and the video keep going
+    const watching = src?.kind === 'drive' && ep && seriesList.length;
+    await drive.signIn('');
     settings.source = 'drive'; saveSettings();
+    updateRenew();
+    if (watching) {
+      $('#empty').hidden = true;
+      if (video.error) {                 // playback already stopped on the old token: reload at the same spot
+        const t = video.currentTime;
+        video.src = await src.videoURL(ep.video);
+        video.addEventListener('loadedmetadata', () => { video.currentTime = t; video.play(); }, { once: true });
+      }
+      pullState();
+      return;
+    }
     const resume = ep ? [ep.series, ep.id, video.currentTime] : null;
     await start();
     if (resume) openEpisode(resume[0], resume[1], resume[2]);
@@ -805,7 +830,7 @@ async function start() {
     await loadSeriesList();
   } catch (e) { handleError(e); return; }
   $('#btn-signin').hidden = true;
-  if (src.kind === 'drive') pullState();
+  if (src.kind === 'drive') { pullState(); updateRenew(); }
   if (!seriesList.length) { $('#empty-msg').textContent = 'Chưa có phim nào.'; return; }
   const [hs, hid] = decodeURIComponent(location.hash.slice(1)).split('/');
   const last = store.get('last', null);

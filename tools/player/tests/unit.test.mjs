@@ -242,3 +242,48 @@ test('service worker only answers its own gdrive/ URLs', () => {
   send('https://other.site/gdrive/ABC');
   assert.deepEqual(answered, ['https://example.github.io/anime-songngu/gdrive/ABC_d-1?t=x&size=5']);
 });
+
+// ---------- staying signed in ----------
+test('the Google token survives closing and reopening the app (until it expires)', () => {
+  const page = loadPage(PAGE);
+  page.ctx.localStorage.setItem('driveToken', JSON.stringify({ token: 'tok', expires: Date.now() + 40 * 60e3 }));
+  page.ev("__d = new DriveSource({ googleClientId: 'cid' })");
+  assert.equal(page.ev('__d.signedIn()'), true);
+  assert.ok(page.ev('__d.minutesLeft()') > 39);
+  const old = loadPage(PAGE);
+  old.ctx.localStorage.setItem('driveToken', JSON.stringify({ token: 'tok', expires: Date.now() + 30e3 }));
+  old.ev("__d = new DriveSource({ googleClientId: 'cid' })");
+  assert.equal(old.ev('__d.signedIn()'), false);                // nearly expired: treated as signed out
+});
+
+test('sign-in asks Google without forcing the consent screen, then remembers and shares the token', async () => {
+  const posted = [];
+  const { ctx, ev } = loadPage(PAGE, { navigator: { serviceWorker: { controller: { postMessage: (m) => posted.push(m) } } } });
+  let asked = null;
+  ctx.google = { accounts: { oauth2: { initTokenClient: (o) => ({ requestAccessToken: (r) => { asked = r; o.callback({ access_token: 'NEW', expires_in: 3599 }); } }), revoke() {} } } };
+  ev("__d = new DriveSource({ googleClientId: 'cid' })");
+  assert.equal(ev('__d.usedBefore()'), false);
+  await ev('__d.signIn()');
+  assert.deepEqual({ ...asked }, { prompt: '' });               // no 'consent': no "unverified app" page every time
+  assert.equal(JSON.parse(ctx.localStorage.getItem('driveToken')).token, 'NEW');
+  assert.equal(ev('__d.usedBefore()'), true);
+  assert.deepEqual(posted.map((m) => m.token), ['NEW']);
+  ev('__d.signOut()');
+  assert.equal(ctx.localStorage.getItem('driveToken'), null);
+  assert.equal(ev('__d.usedBefore()'), false);
+});
+
+test('a rejected token is forgotten, so the next start asks to continue', async () => {
+  const { ctx, ev } = loadPage(PAGE, { fetch: mockFetch(() => ({ status: 401 })) });
+  ctx.localStorage.setItem('driveToken', JSON.stringify({ token: 'tok', expires: Date.now() + 30 * 60e3 }));
+  ev("__d = new DriveSource({ googleClientId: 'cid' })");
+  await assert.rejects(ev('__d.list()'), { message: 'signin' });
+  assert.equal(ctx.localStorage.getItem('driveToken'), null);
+});
+
+test('service worker streams with the newest token the page sent, not the stale one in the URL', async () => {
+  const { ev, fetch, listeners } = swWith(() => videoBody(10));
+  listeners.message({ data: { token: 'FRESH' } });
+  await ev('streamDrive')('F', 'STALE', 100, new Request('https://e/gdrive/F', { headers: { range: 'bytes=0-9' } }));
+  assert.equal(fetch.calls[0].init.headers.Authorization, 'Bearer FRESH');
+});

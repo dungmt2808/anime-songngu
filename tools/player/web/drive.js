@@ -31,11 +31,19 @@ class DriveSource {
     this.token = null;
     this.expires = 0;
     this.ids = JSON.parse(localStorage.getItem('driveIds') || '{}');   // file name -> {id, size}
-    const saved = JSON.parse(sessionStorage.getItem('driveToken') || 'null');
+    // Google gives a 1-hour access token. Keep it in localStorage (not sessionStorage) so closing and
+    // reopening the app within that hour does not ask to sign in again.
+    const saved = JSON.parse(localStorage.getItem('driveToken') || 'null');
     if (saved && saved.expires > Date.now() + 60e3) Object.assign(this, saved);
   }
   configured() { return !!this.clientId; }
   signedIn() { return !!this.token && this.expires > Date.now() + 60e3; }
+  // signed in on this device before: a new token needs one tap, no consent screen
+  usedBefore() { return localStorage.getItem('driveUsed') === '1'; }
+  minutesLeft() { return this.token ? (this.expires - Date.now()) / 60e3 : 0; }
+  _shareToken() {   // the service worker streams the video with the newest token
+    navigator.serviceWorker?.controller?.postMessage({ token: this.token });
+  }
 
   _loadGis() {
     if (window.google?.accounts?.oauth2) return Promise.resolve();
@@ -47,6 +55,8 @@ class DriveSource {
     });
   }
   // Must be called from a click (browsers block the sign-in popup otherwise).
+  // prompt '' = only show Google's screens when needed: after the first consent the popup closes by
+  // itself (and the "unverified app" warning, which belongs to the consent screen, is not shown).
   async signIn(prompt = '') {
     await this._loadGis();
     return new Promise((ok, fail) => {
@@ -59,7 +69,9 @@ class DriveSource {
           if (r.error) return fail(new Error(r.error));
           this.token = r.access_token;
           this.expires = Date.now() + (r.expires_in - 30) * 1000;
-          sessionStorage.setItem('driveToken', JSON.stringify({ token: this.token, expires: this.expires }));
+          localStorage.setItem('driveToken', JSON.stringify({ token: this.token, expires: this.expires }));
+          localStorage.setItem('driveUsed', '1');
+          this._shareToken();
           ok();
         },
         error_callback: (e) => fail(new Error(e.message || e.type)),
@@ -69,13 +81,15 @@ class DriveSource {
   }
   signOut() {
     if (this.token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(this.token);
-    this.token = null; this.expires = 0; sessionStorage.removeItem('driveToken');
+    this.token = null; this.expires = 0;
+    localStorage.removeItem('driveToken'); localStorage.removeItem('driveUsed');
   }
   async ready() {
     if (!this.signedIn()) throw new Error('signin');
     if ('serviceWorker' in navigator) {
       await navigator.serviceWorker.register('sw.js');
       await navigator.serviceWorker.ready;
+      this._shareToken();
     }
     return true;
   }
@@ -83,7 +97,7 @@ class DriveSource {
     const u = new URL('https://www.googleapis.com/drive/v3/' + path);
     for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
     const r = await fetch(u, { headers: { Authorization: 'Bearer ' + this.token } });
-    if (r.status === 401) { this.token = null; throw new Error('signin'); }
+    if (r.status === 401) { this._expired(); throw new Error('signin'); }
     if (!r.ok) throw new Error(`Drive ${r.status}: ${(await r.text()).slice(0, 200)}`);
     return r;
   }
@@ -125,6 +139,7 @@ class DriveSource {
     return this.ids[name];
   }
   _save() { localStorage.setItem('driveIds', JSON.stringify(this.ids)); }
+  _expired() { this.token = null; this.expires = 0; localStorage.removeItem('driveToken'); }
 
   // ---- synced state: one JSON file in the hidden app-data folder of the user's Drive ----
   async loadState() {
@@ -150,7 +165,7 @@ class DriveSource {
         { method: 'POST', headers: auth, body: fd });
       if (r.ok) this.stateId = (await r.clone().json()).id;
     }
-    if (r.status === 401) { this.token = null; throw new Error('signin'); }
+    if (r.status === 401) { this._expired(); throw new Error('signin'); }
     if (!r.ok) throw new Error(`Drive ${r.status}: ${(await r.text()).slice(0, 160)}`);
   }
   async json(name) {
