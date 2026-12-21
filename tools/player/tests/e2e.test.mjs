@@ -240,6 +240,40 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.send('Emulation.clearDeviceMetricsOverride');
   });
 
+  await t.test('phone held sideways: subtitles over the picture, mini bar toggles and moves them', async () => {
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
+    await cdp.eval('video.pause(); video.currentTime = 3.0; true');
+    await sleep(400);
+    const box = "(() => { const s = document.querySelector('#subs').getBoundingClientRect(); return { pos: getComputedStyle(document.querySelector('#subs')).position, h: s.height, bottom: s.bottom }; })()";
+    const before = await cdp.eval(box);
+    assert.equal(before.pos, 'absolute');
+    assert.ok(before.h < 390 * 0.35, `subtitles take ${before.h}px of 390`);
+    assert.equal(await cdp.eval("getComputedStyle(document.querySelector('#ovl-bar')).display"), 'flex');
+    assert.equal(await cdp.eval("getComputedStyle(document.querySelector('#controls')).display"), 'none');
+    await cdp.eval("{ const b = document.querySelector('#ovl-bar'); b.querySelector('[data-o=vi]').click(); b.querySelector('[data-o=up]').click(); } true");
+    await sleep(200);
+    const after = await cdp.eval(box);
+    assert.equal(await cdp.eval("getComputedStyle(document.querySelector('#sub-vi')).display"), 'none');
+    assert.ok(after.h < before.h, 'only Japanese -> smaller');
+    assert.ok(after.bottom < before.bottom - 10, 'moved up');
+    await cdp.eval("{ const b = document.querySelector('#ovl-bar'); b.querySelector('[data-o=vi]').click(); b.querySelector('[data-o=down]').click(); } true");
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+  });
+
+  await t.test('in fullscreen the word card opens inside the fullscreen picture', async () => {
+    await cdp.eval('video.pause(); video.currentTime = 3.0; true');
+    await sleep(300);
+    const b = await cdp.eval("(() => { const r = document.querySelector('#btn-full').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()");
+    for (const type of ['mousePressed', 'mouseReleased']) await cdp.send('Input.dispatchMouseEvent', { type, x: b.x, y: b.y, button: 'left', clickCount: 1 });
+    await cdp.waitFor("document.fullscreenElement?.id === 'stage'", 'fullscreen');
+    await cdp.waitFor("document.querySelector('#subs .w')", 'a word on screen');
+    await cdp.eval("document.querySelector('#subs .w').click(); true");
+    await cdp.waitFor("!document.querySelector('#popup').hidden", 'word card');
+    assert.equal(await cdp.eval("document.fullscreenElement.contains(document.querySelector('#popup'))"), true);
+    await cdp.eval("document.querySelector('#w-close').click(); document.exitFullscreen()");
+    await cdp.waitFor("!document.fullscreenElement && document.querySelector('#popup').parentElement === document.body", 'card back in the page');
+  });
+
   await t.test('no errors in the console', () => {
     assert.deepEqual(errors, []);
   });

@@ -23,7 +23,8 @@ const store = {
   set(k, v) { localStorage.setItem(k, JSON.stringify(v)); },
 };
 // subtitle look (⚙ → Phụ đề). Sizes are % of the screen's own base size (smaller on phones).
-const SUB_DEFAULTS = { subScale: 100, viScale: 100, jaColor: '#eef3fa', viColor: '#c9d6e8', subBox: 'none', subOutline: false };
+// subPos: height above the bottom of the picture, in %, when subtitles sit over the video (sideways / fullscreen)
+const SUB_DEFAULTS = { subScale: 100, viScale: 100, jaColor: '#eef3fa', viColor: '#c9d6e8', subBox: 'none', subOutline: false, subPos: 10 };
 const JA_COLORS = ['#eef3fa', '#f5c84b', '#8cc8f5', '#ffb4c2', '#a8e6a1'];
 const VI_COLORS = ['#c9d6e8', '#eef3fa', '#f5c84b', '#8cc8f5', '#a8e6a1'];
 const settings = Object.assign({ ja: true, furi: true, vi: true, autopause: false, rate: 1, source: null,
@@ -141,6 +142,8 @@ function applyView() {
   root.setProperty('--vi-scale', settings.viScale / 100);
   root.setProperty('--sub-ja-color', settings.jaColor);
   root.setProperty('--sub-vi-color', settings.viColor);
+  root.setProperty('--sub-pos', settings.subPos);
+  for (const k of ['ja', 'furi', 'vi']) $(`#ovl-bar [data-o=${k}]`).classList.toggle('on', settings[k]);
   b.classList.toggle('box-soft', settings.subBox === 'soft');
   b.classList.toggle('box-solid', settings.subBox === 'solid');
   b.classList.toggle('sub-outline', !!settings.subOutline);
@@ -701,6 +704,40 @@ $('#s-pause-popup').onchange = (e) => { settings.pausePopup = e.target.checked; 
 const setSub = (k, v) => { settings[k] = v; saveSettings(); applyView(); renderSubSettings(); };
 $('#s-size').oninput = (e) => setSub('subScale', +e.target.value);
 $('#s-vi-size').oninput = (e) => setSub('viScale', +e.target.value);
+$('#s-pos').oninput = (e) => setSub('subPos', +e.target.value);
+
+// mini bar over the picture (sideways / fullscreen)
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+$('#ovl-bar').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-o]'); if (!b) return;
+  e.stopPropagation();
+  const o = b.dataset.o;
+  if (o === 'ja' || o === 'furi' || o === 'vi') toggle(o);
+  else if (o === 'up' || o === 'down') setSub('subPos', clamp(settings.subPos + (o === 'up' ? 4 : -4), 0, 60));
+  else {
+    const d = o === 'bigger' ? 10 : -10;
+    settings.viScale = clamp(settings.viScale + d, 60, 160);
+    setSub('subScale', clamp(settings.subScale + d, 60, 160));
+  }
+  showUi();
+});
+// the bar appears on touch / mouse move and while paused, and fades 3 s after that
+let uiTimer = null;
+function showUi() {
+  const st = $('#stage');
+  st.classList.add('ui');
+  clearTimeout(uiTimer);
+  uiTimer = setTimeout(() => { if (!video.paused) st.classList.remove('ui'); }, 3000);
+}
+$('#stage').addEventListener('pointerdown', showUi);
+$('#stage').addEventListener('mousemove', showUi);
+video.addEventListener('pause', () => $('#stage').classList.add('ui'));
+video.addEventListener('play', showUi);
+// in fullscreen only the stage is visible: carry the word card, settings and toasts into it
+document.addEventListener('fullscreenchange', () => {
+  const host = document.fullscreenElement || document.body;
+  for (const id of ['popup', 'settings', 'toast']) host.appendChild(document.getElementById(id));
+});
 $('#s-ja-color').onclick = (e) => { const c = e.target.closest('[data-c]'); if (c) setSub('jaColor', c.dataset.c); };
 $('#s-vi-color').onclick = (e) => { const c = e.target.closest('[data-c]'); if (c) setSub('viColor', c.dataset.c); };
 $('#s-box').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) setSub('subBox', b.dataset.v); };
@@ -709,6 +746,7 @@ $('#s-sub-reset').onclick = () => { Object.assign(settings, SUB_DEFAULTS); saveS
 function renderSubSettings() {
   $('#s-size').value = settings.subScale;
   $('#s-vi-size').value = settings.viScale;
+  $('#s-pos').value = settings.subPos;
   const sw = (list, cur) => list.map((c) => `<button data-c="${c}" class="${c === cur ? 'on' : ''}" style="--c:${c}" aria-label="${c}"></button>`).join('');
   $('#s-ja-color').innerHTML = sw(JA_COLORS, settings.jaColor);
   $('#s-vi-color').innerHTML = sw(VI_COLORS, settings.viColor);

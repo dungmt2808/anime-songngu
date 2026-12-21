@@ -66,6 +66,12 @@
       </div>
 
       <!-- watch mode -->
+      <!-- shown over the picture when watching sideways or fullscreen (the normal controls are hidden then) -->
+      <div id="ovl-bar" class="ovl-bar">
+        <button data-o="ja" title="Tiếng Nhật">日</button><button data-o="furi" title="Furigana">ふ</button><button data-o="vi" title="Tiếng Việt">Vi</button>
+        <i></i><button data-o="up" title="Phụ đề lên">▲</button><button data-o="down" title="Phụ đề xuống">▼</button>
+        <i></i><button data-o="smaller" title="Chữ nhỏ hơn">A−</button><button data-o="bigger" title="Chữ to hơn">A+</button>
+      </div>
       <section id="subs" class="panel-watch" aria-live="polite">
         <div id="sub-ja" class="ja"></div>
         <div id="sub-vi" class="vi"></div>
@@ -206,6 +212,7 @@
       <span>Cỡ chữ Việt</span><input type="range" id="s-vi-size" min="60" max="160" step="10">
       <span>Màu chữ Nhật</span><div class="swatches" id="s-ja-color"></div>
       <span>Màu chữ Việt</span><div class="swatches" id="s-vi-color"></div>
+      <span>Vị trí (xem ngang)</span><input type="range" id="s-pos" min="0" max="60" step="2">
       <span>Khung</span><div class="seg" id="s-box"><button data-v="none">Không</button><button data-v="soft">Mờ</button><button data-v="solid">Đậm</button></div>
       <span>Viền chữ</span><div class="seg" id="s-outline"><button data-v="0">Không</button><button data-v="1">Có</button></div>
     </div>
