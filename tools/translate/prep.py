@@ -8,6 +8,7 @@ Writes into <work>/<name>/:
                    so the translator can see who is speaking to whom and pick Vietnamese pronouns.
 """
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -37,6 +38,21 @@ def grab(video, t, out):
     subprocess.run(['ffmpeg', '-v', 'error', '-ss', f'{t:.2f}', '-i', video, '-frames:v', '1',
                     '-vf', f'scale={TW}:{TH}', '-q:v', '5', '-y', out],
                    check=False, stderr=subprocess.DEVNULL)
+
+
+def forget_moved(frames_dir, jobs):
+    """Delete saved frames cut at another time (the .ja.srt was re-timed since), so grab() cuts them again."""
+    memo = os.path.join(frames_dir, 'times.json')
+    old = {}
+    if os.path.exists(memo):
+        with open(memo, encoding='utf-8') as f:
+            old = json.load(f)
+    now = {os.path.basename(path): round(t, 2) for _i, t, path in jobs}
+    for fn in os.listdir(frames_dir):
+        if fn.endswith('.jpg') and (fn not in now or abs(old.get(fn, -9) - now[fn]) > 0.3):
+            os.remove(os.path.join(frames_dir, fn))
+    with open(memo, 'w', encoding='utf-8') as f:
+        json.dump(now, f)
 
 
 def font(size):
@@ -87,6 +103,7 @@ def main(argv=None):
     if not os.path.exists(video):
         sys.exit(f'video not found: {video} (use --no-frames to skip)')
     jobs = [(i, (s + e) / 2, os.path.join(out, 'frames', f'{i:04d}.jpg')) for i, (s, e, _t) in enumerate(lines)]
+    forget_moved(os.path.join(out, 'frames'), jobs)
     with ThreadPoolExecutor(8) as ex:
         list(ex.map(lambda j: grab(video, j[1], j[2]), jobs))
     paths = sheets([(i, path) for i, _t, path in jobs], out)

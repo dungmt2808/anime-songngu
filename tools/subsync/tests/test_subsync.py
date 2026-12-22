@@ -101,6 +101,31 @@ class Fit(unittest.TestCase):
         offs = assign(self.ev, fit_segments(more), more)
         self.assertLess(max(abs(o - t) for o, t in zip(offs, true)), 1.0)
 
+    def test_a_few_late_cries_are_not_a_step_back(self):
+        # Whisper hears short cries late: 5 anchors 4.7 s lower in the middle of a steady stretch
+        A = [(i, 133.3) for i in range(0, 40, 2)] + [(i, 128.6) for i in range(41, 51, 2)] + [(i, 133.4) for i in range(52, 90, 2)]
+        self.assertEqual([round(s[2]) for s in fit_segments(A)], [133])
+
+    def test_a_long_step_back_is_kept(self):
+        A = [(i, 140.0) for i in range(0, 40, 2)] + [(i, 131.0) for i in range(40, 80, 2)]
+        self.assertEqual([round(s[2]) for s in fit_segments(A)], [140, 131])
+        # one wrong anchor in between must not become a stretch of its own
+        A.insert(20, (39, -83.0))
+        A.insert(21, (39, -90.0))
+        self.assertTrue(all(s[3] for s in fit_segments(A)))
+
+    def test_line_after_a_short_cut_is_kept(self):
+        lines = [ev(10, 3, 'A'), ev(14, 3, 'B'), ev(30, 3, 'C')]
+        out = build(lines, [5.0, 8.0, 8.0], vdur=60)             # A 5-8 s, B 6-9 s
+        self.assertEqual([(s, e, t) for s, e, t in out], [(5.0, 6.0, 'A'), (6.0, 9.0, 'B'), (22.0, 25.0, 'C')])
+
+    def test_line_that_starts_before_the_video(self):
+        self.assertEqual([t for *_, t in build([ev(10, 3, 'A'), ev(14, 3, 'B')], [12.0, 12.0], vdur=60)], ['B'])
+
+    def test_line_from_material_cut_out_is_still_dropped(self):
+        lines = [ev(10, 5, 'A'), ev(112, 3, 'B'), ev(130, 3, 'C')]
+        self.assertEqual([t for *_, t in build(lines, [5.0, 105.0, 105.0], vdur=60)], ['A', 'C'])
+
     def test_reordered_stories_keep_every_line(self):
         # the video shows part B first, then part A
         true = [130.0 - 150.0] * 50 + [280.0 + 150.0] * 50

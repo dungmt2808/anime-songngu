@@ -8,6 +8,10 @@ import numpy as np
 
 CAP = 3.0       # an anchor further than this from its segment counts as an outlier
 PENALTY = 6.0   # cost of opening a new segment (in seconds of anchor error)
+BACK = 20.0     # extra cost of a small step back: cuts only ever make the offset grow, and short cries
+                # ("うわー！") that Whisper hears late look like one. Big steps back = stories reordered.
+BACK_RANGE = (1.5, 60.0)
+SMALL = 10.0    # a jump up to this many seconds is a short cut inside a scene
 
 
 def fit_segments(anchors):
@@ -20,12 +24,14 @@ def fit_segments(anchors):
     grid = np.unique(np.round(off, 1))
     cost = np.minimum(np.abs(off[:, None] - grid[None, :]), CAP)
     n, K = cost.shape
+    drop = grid[:, None] - grid[None, :]                      # from row j to column k
+    step = np.where((drop > BACK_RANGE[0]) & (drop < BACK_RANGE[1]), PENALTY + BACK, PENALTY)
+    np.fill_diagonal(step, 0.0)
     dp = cost[0].copy(); back = np.zeros((n, K), dtype=int)
     for t in range(1, n):
-        j = int(np.argmin(dp))
-        switch = dp[j] + PENALTY
-        back[t] = np.where(dp <= switch, np.arange(K), j)
-        dp = np.minimum(dp, switch) + cost[t]
+        total = dp[:, None] + step
+        back[t] = np.argmin(total, axis=0)
+        dp = total[back[t], np.arange(K)] + cost[t]
     k = int(np.argmin(dp)); states = np.zeros(n, dtype=int)
     for t in range(n - 1, -1, -1):
         states[t] = k; k = back[t, k]
@@ -39,7 +45,7 @@ def fit_segments(anchors):
         inl = o[np.abs(o - s) < 1.5]
         segs.append([int(idx[t]), int(idx[u]), float(np.median(inl)) if len(inl) else float(s), int(len(inl))])
         t = u + 1
-    return segs
+    return [s for s in segs if s[3]] or segs      # a stretch nobody confirms is only a detour around BACK
 
 
 def assign(ev, segs, anchors=()):
@@ -79,7 +85,8 @@ def build(ev, offs, vdur):
     """Map lines to video time -> [(start_s, end_s, text)].
 
     Lines are sorted by video time (the video may reorder stories). A line overlapping an
-    already placed line from a different segment is material not in the video and is dropped."""
+    already placed line from a different segment is material not in the video and is dropped;
+    around a short cut the earlier line is shortened instead."""
     cand = []
     for e, o in zip(ev, offs):
         s = e.start / 1000 - o; t = e.end / 1000 - o
@@ -90,7 +97,10 @@ def build(ev, offs, vdur):
     out = []; last_end = -1.0; last_off = None
     for s, t, text, o in cand:
         if s < last_end - 0.5 and o != last_off:
-            continue
+            # after a short cut the caption before it only stays up too long: shorten that one
+            if not out or abs(o - last_off) > SMALL or s - out[-1][0] < 0.5:
+                continue
+            out[-1] = (out[-1][0], s, out[-1][2]); last_end = s
         s = max(s, 0.0, last_end); t = min(t, vdur)
         if t - s < 0.3:
             continue

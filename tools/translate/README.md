@@ -45,9 +45,17 @@ python3.11 prep.py ../../Doraemon-SongNgu/Doraemon-0011.ja.srt      # khoảng 4
    Sau đó soát xưng hô: `python3.11 review_sheets.py Doraemon-0011`, mở **hết** các ảnh `review-NN.jpg`, sửa `vi.tsv` rồi chạy lại `apply.py`.
 4. Nạp vào trình phát:
    ```bash
-   cd ../player && python3.11 build_data.py ../../Doraemon-SongNgu --series Doraemon --report ../../.subsync-cache/doraemon-2005/report.json
+   cd ../player && python3.11 build_data.py ../../Doraemon-SongNgu --series Doraemon --report ../../.subsync-cache/doraemon-2005/report.json --only-vi
    ```
    Sau đó upload lại các file `.sub.json` và `Doraemon.index.json` lên Drive, chọn **Thay thế** khi Drive hỏi.
+
+### Khi file `.ja.srt` được khớp giờ lại
+
+```bash
+python3.11 remap.py ../../Doraemon-SongNgu/Doraemon-0120.ja.srt
+```
+
+Lệnh này đánh số lại `vi.tsv` theo danh sách câu mới và in ra các câu mới cần dịch. Dịch xong thì chạy `apply.py`. `prep.py` tự chụp lại ảnh cho câu đã đổi giờ.
 
 ## Bài học
 

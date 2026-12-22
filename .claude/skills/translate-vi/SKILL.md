@@ -26,6 +26,7 @@ The user asked to translate **in this session** (no API key, no paid API). Do no
    - A few isolated "speaker tag on one side only" warnings are fine. Usually the Japanese line uses a tag like ⚟（…）.
    Then run `python3.11 review_sheets.py <Name>` and open EVERY `review-NN.jpg` (frame + Vietnamese text, only the lines that name a person). Fix `vi.tsv`, run `apply.py` again, and log the sheets opened in `.translate-work/PROGRESS-frames.md`. Never log an episode as checked unless all its sheets were opened.
    - What this step usually catches: Shizuka saying tớ (→ mình), Dekisugi saying mình (→ tớ), a boy alone thinking aloud (→ mình), a child talking to an adult or to a small kid with tớ/cậu, a speaker guessed wrong.
+   When a `.ja.srt` was re-timed later (`subsync refine` / `align`), run `python3.11 remap.py <ja.srt>` first: it renumbers `vi.tsv` and lists new lines to translate. Then `apply.py`. `prep.py` cuts frames again for lines that moved.
 6. After the batch, rebuild the player data from `tools/player`:
    ```
    python3.11 build_data.py ../../<Series>-SongNgu --series <Series> --report <subsync report.json> --only-vi

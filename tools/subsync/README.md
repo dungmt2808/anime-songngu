@@ -110,6 +110,10 @@ python3.11 -m subsync configs/doraemon-2005.json refine --only 0108 0114
 - Thư mục tên `[JAPAN]` có ngoặc vuông, mà `glob` hiểu ngoặc vuông là ký tự đại diện, nên phải dùng `glob.escape`.
 - Python hệ thống: `pykakasi` cần `wrapt`/`deprecated` mới hơn bản của Ubuntu (đã ghi trong requirements). Pytest của hệ thống lỗi với 3.11, nên test dùng `unittest`.
 
+- **Video chỉ bị cắt bớt, nên độ lệch chỉ tăng.** Whisper hay nghe trễ các tiếng kêu ngắn ("うわー！"), trông như độ lệch giảm vài giây. `fit_segments` phạt nặng bước lùi từ 1,5 đến 60 giây (`BACK`). Bước lùi lớn hơn là đổi thứ tự truyện, vẫn cho phép.
+- **Sau một chỗ cắt ngắn (≤ 10 giây), câu trước có thể còn hiện khi câu sau đã bắt đầu.** `build` rút ngắn câu trước, không bỏ câu sau.
+- Khớp lại một tập đã dịch có thể thêm hoặc bớt câu: chạy `tools/translate/remap.py` rồi `apply.py`.
+
 ## 5. Test
 
 ```bash

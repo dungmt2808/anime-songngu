@@ -72,6 +72,19 @@ class Translate(unittest.TestCase):
         shifted = {0: 'Ừ', 1: '♬～', 2: '(Mẹ) Này', 3: 'Vâng', 4: 'Vâng'}
         self.assertEqual(apply.drift(ja, shifted), [0, 1, 2, 3])
 
+    def test_frames_of_moved_lines_are_cut_again(self):
+        with tempfile.TemporaryDirectory() as d:
+            jobs = lambda *ts: [(i, t, os.path.join(d, f'{i:04d}.jpg')) for i, t in enumerate(ts)]
+            def cut(js):
+                for *_, path in js:
+                    open(path, 'w').close()
+            cut(jobs(1, 2, 3))
+            prep.forget_moved(d, jobs(1, 2, 3))                      # frames of unknown age: all again
+            self.assertEqual([f for f in os.listdir(d) if f.endswith('.jpg')], [])
+            cut(jobs(1, 2, 3))
+            prep.forget_moved(d, jobs(1, 5))
+            self.assertEqual([f for f in os.listdir(d) if f.endswith('.jpg')], ['0000.jpg'])
+
     def test_sheets_group_frames(self):
         from PIL import Image
         frames = []
