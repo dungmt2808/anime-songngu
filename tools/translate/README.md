@@ -8,7 +8,9 @@ Sau đó chạy `tools/player/build_data.py` để trình phát hiện dòng ti�
 ```
 tools/translate/
   prep.py              chuẩn bị 1 tập: danh sách câu đánh số + ảnh ghép khung hình
+  review_sheets.py     ảnh ghép khung hình + câu Việt, để soát lại xưng hô sau khi dịch
   apply.py             kiểm tra bản dịch rồi ghi .vi.srt
+  import_edits.py      ghi các câu sửa trên web (Sổ tay → Đã sửa → Tải danh sách) vào vi.tsv
   glossary/doraemon.md bảng tên nhân vật, xưng hô, thuật ngữ (bảo bối, bánh rán…)
   tests/               python3.11 -m unittest discover -s tests -v
 .translate-work/<tập>/ (trong anime/, không nằm trong git)
@@ -40,6 +42,7 @@ python3.11 prep.py ../../Doraemon-SongNgu/Doraemon-0011.ja.srt      # khoảng 4
    - thiếu dòng hoặc thừa dòng;
    - còn sót chữ kana;
    - **số thứ tự bị lệch**: phát hiện khi nhiều dòng liền nhau có tên người nói `（…）` hoặc ký hiệu ♬ ở bản này mà bản kia không có.
+   Sau đó soát xưng hô: `python3.11 review_sheets.py Doraemon-0011`, mở **hết** các ảnh `review-NN.jpg`, sửa `vi.tsv` rồi chạy lại `apply.py`.
 4. Nạp vào trình phát:
    ```bash
    cd ../player && python3.11 build_data.py ../../Doraemon-SongNgu --series Doraemon --report ../../.subsync-cache/doraemon-2005/report.json

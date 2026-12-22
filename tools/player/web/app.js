@@ -32,29 +32,39 @@ const settings = Object.assign({ ja: true, furi: true, vi: true, autopause: fals
 const saveSettings = () => store.set('settings', settings);
 
 // Every entry carries ts (last change). Deleting keeps {del: 1, ts} so the deletion syncs too.
-const COLLECTIONS = ['words', 'history', 'lines', 'shifts', 'progress'];
+const COLLECTIONS = ['words', 'history', 'lines', 'shifts', 'progress', 'edits'];     // edits: see edits.js
 let state = Object.assign(Object.fromEntries(COLLECTIONS.map((c) => [c, {}])), store.get('state', {}));
 const live = (coll) => Object.entries(state[coll]).filter(([, v]) => !v.del);
 function put(coll, k, v) { state[coll][k] = { ...v, ts: Date.now() }; changed(); }
 function del(coll, k) { state[coll][k] = { del: 1, ts: Date.now() }; changed(); }
 function merge(a, b) {
   const out = {};
-  for (const c of COLLECTIONS) {
+  // every key found, not only the known ones: an older open page must not drop what a newer one added
+  for (const c of new Set([...COLLECTIONS, ...Object.keys(a || {}), ...Object.keys(b || {})])) {
     out[c] = { ...(a?.[c] || {}) };
     for (const [k, v] of Object.entries(b?.[c] || {})) if (!out[c][k] || (v.ts || 0) > (out[c][k].ts || 0)) out[c][k] = v;
   }
   return out;
 }
-let syncTimer = null, dirty = false;
+let syncTimer = null, dirty = false, pushing = false;
 function changed() {
   store.set('state', state);
   dirty = true;
   clearTimeout(syncTimer);
   syncTimer = setTimeout(pushState, 4000);
 }
+function adopt(merged) { state = merged; store.set('state', state); refreshEdits(); }
+// read, merge, then write: a tablet left open must not overwrite what the phone saved meanwhile
 async function pushState() {
-  if (!dirty || src?.kind !== 'drive' || !drive.signedIn()) return;
-  try { await drive.saveState(state); dirty = false; } catch (e) { syncError(e); }
+  if (!dirty || pushing || src?.kind !== 'drive' || !drive.signedIn()) return;
+  pushing = true;
+  try {
+    const remote = await drive.loadState();
+    adopt(merge(state, remote));
+    dirty = false;
+    await drive.saveState(state);
+    if (dirty) { clearTimeout(syncTimer); syncTimer = setTimeout(pushState, 4000); }      // changed while saving
+  } catch (e) { dirty = true; syncError(e); } finally { pushing = false; }
 }
 async function pullState() {
   if (!drive.signedIn()) return;
@@ -62,7 +72,7 @@ async function pullState() {
     const remote = await drive.loadState();
     const merged = merge(state, remote);
     const differs = JSON.stringify(merged) !== JSON.stringify(remote);
-    state = merged; store.set('state', state);
+    adopt(merged);
     if (differs) { dirty = true; pushState(); }
     renderNotebook(); applyShiftLabel();
     if (seriesList.length) { renderSeries(); if (view === 'home') renderHome(); }
@@ -198,10 +208,11 @@ function applyShiftLabel() {
 
 function renderLines() {
   const saved = new Set(live('lines').filter(([k]) => k.startsWith(epKey() + '/')).map(([k]) => +k.split('/').pop()));
-  $('#lines').innerHTML = ep.lines.map((l, i) => `<li data-i="${i}">
+  $('#lines').innerHTML = ep.lines.map((l, i) => `<li data-i="${i}" class="${l.ek ? 'edited' : ''}">
       <span class="t">${fmt(l.s)}</span>
-      <div><div class="ja">${lineHTML(l, i)}</div>${l.vi ? `<div class="vi">${esc(l.vi)}</div>` : ''}</div>
-      <button class="fav ${saved.has(i) ? 'on' : ''}" data-fav="${i}" title="Lưu câu vào sổ tay"><svg><use href="#i-heart${saved.has(i) ? '-f' : ''}"/></svg></button>
+      <div><div class="ja">${lineHTML(l, i)}</div><div class="vi">${esc(l.vi)}</div></div>
+      <div class="acts"><button class="fav ${saved.has(i) ? 'on' : ''}" data-fav="${i}" title="Lưu câu vào sổ tay"><svg><use href="#i-heart${saved.has(i) ? '-f' : ''}"/></svg></button>
+        <button class="pen" data-edit="${i}" title="Sửa tiếng Việt"><svg><use href="#i-pen"/></svg></button></div>
     </li>`).join('');
 }
 
@@ -327,7 +338,7 @@ async function getEpisode(seriesName, id) {
   const s = seriesList.find((x) => x.series === seriesName);
   const e = s?.episodes.find((x) => x.id === id);
   if (!e) throw new Error(`Không có tập ${k}`);
-  const data = await src.json(e.sub);
+  const data = applyEdits(await src.json(e.sub));
   data.hasVi = data.lines.some((l) => l.vi);
   epCache.set(k, data);
   return data;
@@ -585,6 +596,8 @@ function renderNotebook() {
   $('#nb-wc').textContent = live('words').length || '';
   $('#nb-hc').textContent = live('history').length || '';
   $('#nb-lc').textContent = live('lines').length || '';
+  $('#nb-ec').textContent = live('edits').length || '';
+  document.body.classList.toggle('nb-edits', settings.nb === 'edits');
   $('#nb-count').textContent = live('words').length + live('lines').length || '';
   $$('[data-nb]').forEach((b) => b.classList.toggle('on', b.dataset.nb === settings.nb));
   const items = nbItems();
@@ -593,10 +606,11 @@ function renderNotebook() {
     ul.innerHTML = `<li class="nb-empty">${{
       words: 'Chưa có từ nào. Bấm một từ rồi bấm ☆.',
       history: 'Từ đã tra sẽ hiện ở đây.',
-      lines: 'Chưa có câu nào. Bấm ♡ cạnh một câu.' }[settings.nb]}</li>`;
+      lines: 'Chưa có câu nào. Bấm ♡ cạnh một câu.',
+      edits: 'Chưa sửa câu nào. Đang xem mà thấy sai, bấm bút chì cạnh phụ đề.' }[settings.nb]}</li>`;
     return;
   }
-  ul.innerHTML = items.map(([k, w]) => settings.nb === 'lines'
+  ul.innerHTML = settings.nb === 'edits' ? items.map(editRow).join('') : items.map(([k, w]) => settings.nb === 'lines'
     ? `<li data-k="${esc(k)}"><div class="nw" style="font-size:15px">${esc(w.text)}</div>
          <button class="del" data-del="${esc(k)}" title="Xoá"><svg><use href="#i-close"/></svg></button>
          <div class="ns">${w.vi ? `<div>${esc(w.vi)}</div>` : ''}<span class="src">${esc(w.s)} ${esc(w.ep)}, ${fmt(w.at || 0)}</span></div></li>`
@@ -609,10 +623,10 @@ function renderNotebook() {
 }
 $('#notebook').addEventListener('click', (e) => {
   const d = e.target.closest('[data-del]');
-  if (d) { del(settings.nb, d.dataset.del); renderNotebook(); if (settings.nb === 'lines' && ep) renderLines(); return; }
+  if (d) { del(settings.nb, d.dataset.del); refreshEdits(); renderNotebook(); if (settings.nb === 'lines' && ep) renderLines(); return; }
   const li = e.target.closest('li[data-k]'); if (!li) return;
   const w = state[settings.nb][li.dataset.k];
-  if (settings.nb === 'lines') openEpisode(w.s, w.ep, w.at, true);
+  if (settings.nb === 'lines' || settings.nb === 'edits') openEpisode(w.s, w.ep, w.at, true);
   else openWord(li.dataset.k, w);
 });
 $$('[data-nb]').forEach((b) => (b.onclick = () => { settings.nb = b.dataset.nb; saveSettings(); renderNotebook(); }));
@@ -758,14 +772,15 @@ video.addEventListener('seeked', () => { pausedAt = -1; });
 
 document.addEventListener('keydown', (e) => {
   if (e.target.matches('input, select, textarea')) return;
-  if (!$('#popup').hidden || !$('#settings').hidden || !$('#detail').hidden) {
-    if (e.key === 'Escape') { closePopup(); $('#settings').hidden = true; $('#detail').hidden = true; }
+  if (!$('#popup').hidden || !$('#settings').hidden || !$('#detail').hidden || !$('#edit').hidden) {
+    if (e.key === 'Escape') { closePopup(); closeEdit(); $('#settings').hidden = true; $('#detail').hidden = true; }
     return;
   }
   const k = e.key.toLowerCase(), watch = settings.mode === 'watch';
   const act = {
     ' ': () => (video.paused ? video.play() : video.pause()),
     a: () => $('#btn-prev').click(), arrowleft: () => $('#btn-prev').click(),
+    e: () => watch && openEdit(Math.max(0, cur)),
     d: () => $('#btn-next').click(), arrowright: () => $('#btn-next').click(),
     s: () => $('#btn-replay').click(), arrowdown: () => $('#btn-replay').click(),
     j: () => (video.currentTime -= 5), l: () => (video.currentTime += 5),
@@ -793,6 +808,7 @@ $('#ovl-bar').addEventListener('click', (e) => {
   e.stopPropagation();
   const o = b.dataset.o;
   if (o === 'ja' || o === 'furi' || o === 'vi') toggle(o);
+  else if (o === 'edit') openEdit(Math.max(0, cur));
   else if (o === 'hide' || o === 'open') { settings.barCollapsed = o === 'hide'; saveSettings(); applyView(); }
   else if (o === 'up' || o === 'down') setSub('subPos', clamp(settings.subPos + (o === 'up' ? 4 : -4), 0, 60));
   else {
@@ -820,7 +836,7 @@ video.addEventListener('loadedmetadata', syncPaused);   // a video that never pl
 // in fullscreen only the stage is visible: carry the word card, settings and toasts into it
 document.addEventListener('fullscreenchange', () => {
   const host = document.fullscreenElement || document.body;
-  for (const id of ['popup', 'settings', 'toast']) host.appendChild(document.getElementById(id));
+  for (const id of ['popup', 'settings', 'edit', 'toast']) host.appendChild(document.getElementById(id));
 });
 $('#s-ja-color').onclick = (e) => { const c = e.target.closest('[data-c]'); if (c) setSub('jaColor', c.dataset.c); };
 $('#s-vi-color').onclick = (e) => { const c = e.target.closest('[data-c]'); if (c) setSub('viColor', c.dataset.c); };
@@ -861,7 +877,7 @@ function renderSettings() {
   renderSubSettings();
   const st = $('#s-drive-status');
   if (!drive.configured()) st.textContent = 'Thiếu Google Client ID (config.js).';
-  else st.textContent = drive.signedIn() ? 'Đã đăng nhập. Sổ tay được đồng bộ.' : 'Chưa đăng nhập Google Drive.';
+  else st.textContent = drive.signedIn() ? 'Đã đăng nhập. Sổ tay và câu đã sửa được đồng bộ.' : 'Chưa đăng nhập Google Drive.';
   $('#s-signin').hidden = !drive.configured() || drive.signedIn();
   $('#s-signout').hidden = !drive.signedIn();
 }

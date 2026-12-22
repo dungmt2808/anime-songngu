@@ -397,6 +397,52 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.waitFor("document.querySelector('#empty').hidden && ep.id === '0002' && video.readyState >= 1 && video.src.includes('0002')", 'episode after sign-in');
   });
 
+  await t.test('fixing a Vietnamese line: shown everywhere, synced at once, kept after a reload, undone from the notebook', async () => {
+    await cdp.eval(`window.__sent = []; drive.saveState = async (s) => { __sent.push(JSON.parse(JSON.stringify(s))); };
+      openEpisode('Demo', '0001'); true`);
+    await cdp.waitFor("ep.id === '0001' && loaded === 'Demo/0001' && video.readyState >= 1", 'episode 1');
+    for (const [w, h] of [[375, 667], [844, 390], [820, 1180], [1280, 900]]) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 1200 });
+      await cdp.eval('video.pause(); video.currentTime = 3.0; true');
+      await cdp.waitFor("cur === 1 && document.querySelector('#sub-vi').textContent.startsWith('Giúp')", 'line 2');
+      const btn = w === 844 ? '#ovl-bar [data-o=edit]' : '#sub-edit';
+      assert.ok(await vis(btn), `${w}x${h}: no pencil`);
+      await cdp.eval(`document.querySelector('${btn}').click(); true`);
+      const r = await cdp.eval(`(() => { const c = document.querySelector('.card.edit'), b = c.getBoundingClientRect(), s = document.querySelector('#e-save').getBoundingClientRect();
+        return { text: document.querySelector('#e-text').value, in: b.left >= -1 && b.right <= innerWidth + 1 && b.top >= -1 && b.bottom <= innerHeight + 1, save: s.bottom <= innerHeight, wide: c.scrollWidth - c.clientWidth, font: parseFloat(getComputedStyle(document.querySelector('#e-text')).fontSize) }; })()`);
+      assert.deepEqual([r.text, r.in, r.save, r.wide], ['Giúp tớ làm bài tập đi.', true, true, 0], `${w}x${h}: ${JSON.stringify(r)}`);
+      assert.ok(r.font >= 16, 'iPhone zooms into smaller fields');
+      await cdp.eval("document.querySelector('#e-close').click(); true");
+    }
+    // typing in two lines, saved together; a tap beside the card must not throw it away
+    const type = (v) => `{ const t = document.querySelector('#e-text'); t.value = ${JSON.stringify(v)}; t.dispatchEvent(new Event('input')); }`;
+    await cdp.eval(`document.querySelector('#sub-edit').click(); ${type('Làm bài tập giúp tớ với!')} document.querySelector('#e-next').click(); ${type('Chịu cậu luôn.')} document.querySelector('#edit').click(); true`);
+    assert.equal(await cdp.eval("document.querySelector('#edit').hidden"), false);
+    assert.equal(await cdp.eval("document.querySelector('#e-save').textContent"), 'Lưu 2 câu');
+    await cdp.eval("document.querySelector('#e-save').click(); true");
+    await cdp.waitFor("document.querySelector('#sub-vi').textContent === 'Làm bài tập giúp tớ với!'", 'new text under the video');
+    assert.equal(await cdp.eval("document.querySelectorAll('#lines li')[2].querySelector('.vi').textContent"), 'Chịu cậu luôn.');
+    assert.match(await cdp.eval('video.textTracks[0].cues[1].text'), /Làm bài tập giúp tớ với!/);
+    await cdp.waitFor("__sent.at(-1)?.edits['Demo/0001/1']?.v === 'Làm bài tập giúp tớ với!'", 'sent to Drive', 3000);
+    // undo inside the sheet
+    await cdp.eval("document.querySelector('#lines li:nth-child(3) .pen').click(); document.querySelector('#e-reset').click(); document.querySelector('#e-save').click(); true");
+    assert.equal(await cdp.eval("document.querySelectorAll('#lines li')[2].querySelector('.vi').textContent"), 'Hết cách thật.');
+    // a fix made on another device arrives with the next sync
+    await cdp.eval(`drive.loadState = async () => ({ edits: { 'Demo/0001/3': { v: 'Cảm ơn cậu!', o: 'Cảm ơn!', ja: plain(ep.lines[3]), s: 'Demo', ep: '0001', i: 3, at: 6.2, ts: Date.now() } } }); pullState()`);
+    assert.equal(await cdp.eval("document.querySelectorAll('#lines li')[3].querySelector('.vi').textContent"), 'Cảm ơn cậu!');
+    // kept after a reload (now from the local server)
+    await cdp.eval("settings.source = 'local'; saveSettings(); true");
+    await cdp.send('Page.navigate', { url: 'about:blank' });
+    await cdp.send('Page.navigate', { url: base + '#Demo/0001' });
+    await cdp.waitFor("typeof ep !== 'undefined' && ep?.lines[1].vi === 'Làm bài tập giúp tớ với!'", 'fix after reload');
+    await cdp.eval("document.querySelector('.tabs button[data-tab=notebook]').click(); document.querySelector('[data-nb=edits]').click(); true");
+    assert.equal(await cdp.eval("document.querySelectorAll('#notebook li').length"), 2);
+    assert.deepEqual([await vis('#nb-edits'), await vis('#nb-anki')], [true, false]);
+    await cdp.eval("document.querySelector('#notebook [data-del=\"Demo/0001/1\"]').click(); true");
+    assert.equal(await cdp.eval('ep.lines[1].vi'), 'Giúp tớ làm bài tập đi.');
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+  });
+
   await t.test('no errors in the console', () => {
     assert.deepEqual(errors, []);
   });

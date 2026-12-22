@@ -14,7 +14,10 @@ Tính năng:
   Mỗi danh sách xuất được ra **Anki** (`.txt`, có câu ví dụ, furigana kiểu Anki và từ được in đậm) hoặc **CSV**. Có thêm nút xuất **toàn bộ từ trong phần đã xem** để nhập vào Anki một lần.
 - **Chép chính tả:** nghe một câu, gõ lại (hiragana hoặc kanji), rồi web chấm điểm và tô đỏ chữ sai. Câu trong danh sách bị làm mờ để không lộ đáp án.
 - **Shadowing:** nghe mẫu, ghi âm giọng mình, rồi nghe lại hoặc so sánh với bản gốc. Có chế độ tự chạy cả tập.
-- **Đồng bộ qua Google Drive:** sổ tay, độ lệch phụ đề và chỗ đang xem nằm trong một file ẩn trong Drive của cậu (thư mục app-data), nên máy tính và điện thoại dùng chung.
+- **Sửa phụ đề Việt:** bấm bút chì cạnh phụ đề (phím `E`), sửa rồi bấm **Lưu**. File trên Drive giữ nguyên, câu sửa được lưu riêng và đồng bộ giữa các máy.
+  - Xem lại và quay về bản gốc: **Sổ tay → Đã sửa**.
+  - Muốn ghi hẳn vào file phụ đề: bấm **Tải danh sách**, rồi chạy `tools/translate/import_edits.py <file>`, `apply.py`, `build_data.py`. Khi file mới lên Drive, web tự bỏ các câu sửa đã trùng.
+- **Đồng bộ qua Google Drive:** sổ tay, câu đã sửa, độ lệch phụ đề và chỗ đang xem nằm trong một file ẩn trong Drive của cậu (thư mục app-data), nên máy tính và điện thoại dùng chung.
 
 ```
 tools/player/

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPage, loadServiceWorker, mockFetch, readFixture, MemoryCaches } from './harness.mjs';
 
-const PAGE = ['config.js', 'drive.js', 'app.js', 'practice.js', 'home.js'];
+const PAGE = ['config.js', 'drive.js', 'app.js', 'practice.js', 'edits.js', 'home.js'];
 const ep1 = readFixture('Demo-0001.sub.json');
 
 // ---------- app.js ----------
@@ -18,9 +18,49 @@ test('merge: newest entry wins in each direction, deletions sync as tombstones',
   assert.equal(m.words.z.b, 'z');
   assert.equal(m.shifts['D/1'].v, 1);
   assert.equal(m.progress['D/1'].t, 5);
-  assert.deepEqual(Object.keys(m).sort(), ['history', 'lines', 'progress', 'shifts', 'words']);
+  assert.deepEqual(Object.keys(m).sort(), ['edits', 'history', 'lines', 'progress', 'shifts', 'words']);
+  assert.equal(merge({ later: { a: { v: 1, ts: 1 } } }, b).later.a.v, 1);          // a collection this version does not know
   assert.equal(merge(null, b).words.z.b, 'z');
   assert.equal(merge({ words: { y: { b: 'mine', ts: 1 } } }, b).words.y.del, 1);   // newer deletion wins
+});
+
+test('fixes to Vietnamese lines: laid over the file, follow a renumbered line, vanish once the file says the same', () => {
+  const { ctx, ev } = loadPage(PAGE);
+  const load = () => { ctx.__d = JSON.parse(JSON.stringify(ep1)); return ev('applyEdits(__d)'); };
+  const fix = { v: 'Làm giúp tớ bài tập với.', o: ep1.lines[1].vi, s: 'Demo', ep: '0001', i: 1, at: 2.2, ts: 1 };
+  ctx.__fix = fix;
+  ctx.__line = ep1.lines[1]; fix.ja = ev('plain(__line)');
+  ev("state.edits['Demo/0001/1'] = __fix");
+  let d = load();
+  assert.deepEqual([d.lines[1].vi, d.lines[1].vi0, d.lines[1].ek], [fix.v, ep1.lines[1].vi, 'Demo/0001/1']);
+  assert.equal(d.lines[0].vi, ep1.lines[0].vi);
+  fix.i = 3;                                                // the line has another number in a rebuilt file
+  assert.equal(load().lines[1].vi, fix.v);
+  fix.ja = 'もうない'; assert.equal(load().lines[1].vi, ep1.lines[1].vi);      // the line is gone: never put on another one
+  fix.ja = ev('plain(__line)'); fix.v = ep1.lines[1].vi;    // the fix has been written into the file
+  assert.equal(load().lines[1].ek, undefined);
+  assert.equal(ev("state.edits['Demo/0001/1'].del"), 1);
+});
+
+test('list of fixes: one row each, line breaks written as " / "', () => {
+  const { ev } = loadPage(PAGE);
+  assert.equal(ev("editsTSV([{ s: 'Demo', ep: '0001', i: 1, ja: 'あ\\tい', o: 'a\\nb', v: 'c\\nd' }])"),
+    'ep\tline\tja\told\tnew\nDemo-0001\t1\tあ い\ta / b\tc / d\n');
+});
+
+test('saving to Drive first takes in what another device saved', async () => {
+  const { ctx, ev } = loadPage(PAGE);
+  ctx.__remote = { edits: { 'Demo/0001/0': { v: 'từ điện thoại', ts: 50, i: 0, ja: 'x' } }, progress: { 'Demo/0001': { t: 1, ts: 1 } } };
+  ev(`src = drive; drive.token = 't'; drive.expires = Date.now() + 3600e3;
+    drive.loadState = async () => __remote; drive.saveState = async (s) => { __saved = JSON.parse(JSON.stringify(s)); };
+    var __saved; state.progress['Demo/0001'] = { t: 9, ts: 9 }; dirty = true`);
+  await ev('pushState()');
+  assert.equal(ev("__saved.edits['Demo/0001/0'].v"), 'từ điện thoại');
+  assert.equal(ev("__saved.progress['Demo/0001'].t"), 9);
+  assert.equal(ev('dirty'), false);
+  ev("drive.saveState = async () => { throw new Error('offline'); }; dirty = true; console = { ...console, warn() {} }");
+  await ev('pushState()');
+  assert.equal(ev('dirty'), true);                          // tried again later
 });
 
 test('lineAt finds the line on screen, honouring the per-episode subtitle shift', () => {

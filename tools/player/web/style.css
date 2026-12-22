@@ -18,7 +18,7 @@
 .sh, #controls .ph, #controls .break { display: none; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
-button, select, input { font: inherit; color: inherit; }
+button, select, input, textarea { font: inherit; color: inherit; }
 select, input[type=text], input:not([type]) { background: var(--s2); border: 1px solid var(--line); border-radius: 10px; color: var(--text); }
 select { padding: 6px 10px; cursor: pointer; }
 option { background: var(--s2); color: var(--text); }
@@ -322,7 +322,7 @@ body.mode-dictation #lines li.solved .ja { filter: none; }
   .tabs { padding: 0; }
   .tabs button { padding: 12px 4px 10px; font-size: 14px; }
   #lines { padding: 6px 8px 20px; }
-  #lines li { grid-template-columns: 36px 1fr 28px; padding: 8px 6px; }
+  #lines li { grid-template-columns: 36px 1fr 30px; padding: 8px 6px; }
   #lines .ja { font-size: 15.5px; }
   .sheet { place-items: end center; }
   .card { width: 100vw; border-radius: 22px 22px 0 0; max-height: 78vh; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
@@ -501,3 +501,32 @@ body:not(.view-watch) .ep-title { visibility: hidden; }
   .card.detail .d-pic { aspect-ratio: 16 / 6; }
 }
 @media (prefers-reduced-motion: reduce) { .load-pic > i { animation-duration: 3s; } .arrow, .pic-box .pic, .view-home #topbar { transition: none; } }
+
+/* ---------- fixing a subtitle ---------- */
+#subs { position: relative; }
+.sub-edit { position: absolute; right: 8px; bottom: 6px; color: var(--faint); }
+.sub-edit:hover { color: var(--text); }
+#stage:fullscreen .sub-edit { display: none; }           /* the mini bar has its own */
+.acts { display: flex; flex-direction: column; align-items: center; gap: 4px; } .acts > .fav { width: 30px; align-self: auto; }
+/* a pencil on every row would be noise: only the current line, fixed lines, and the one under the mouse */
+.pen { display: none; place-items: center; width: 30px; height: 30px; padding: 0; background: none; border: 0; border-radius: 8px; color: var(--muted); cursor: pointer; }
+.pen svg { width: 17px; height: 17px; } .pen:hover { color: var(--text); background: var(--s3); }
+#lines li:is(.cur, .edited) .pen { display: grid; } #lines li.edited .pen { color: var(--blue); }
+@media (hover: hover) { #lines li:hover .pen { display: grid; } }
+body.mode-dictation .pen { display: none !important; }    /* the sheet shows the answer */
+.ovl-bar [data-o=edit] svg { width: 17px; height: 17px; vertical-align: -4px; }
+.edit header { align-items: center; } .edit .ib:disabled { opacity: .3; cursor: default; }
+#e-ja { font-size: 20px; line-height: 1.8; margin: 8px 0 10px; }
+#e-text { display: block; width: 100%; resize: vertical; min-height: 84px; padding: 11px 13px; font-size: 17px; line-height: 1.5; background: var(--s2); border: 1px solid var(--s3); border-radius: var(--r-md); outline: none; }
+#e-text:focus { border-color: var(--text); }
+#e-orig { margin: 8px 2px 0; line-height: 1.5; }
+.edit .row0 { margin-top: 14px; } #e-save { min-width: 96px; justify-content: center; font-weight: 600; } #e-reset { margin-left: auto; }
+#edit { padding-bottom: var(--kb, 0px); }
+#edit .card { max-height: min(82vh, calc(100dvh - var(--kb, 0px))); }
+body.nb-edits :is(#nb-anki, #nb-csv, .nb-watched), body:not(.nb-edits) #nb-edits { display: none; }
+#notebook .ed { font-size: 15px; line-height: 1.5; white-space: pre-line; } #notebook .ed > * { display: block; }
+#notebook .ed del { color: var(--faint); font-size: 13.5px; } #notebook .ed b { font-weight: 600; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .view-watch #subs { position: absolute; } .view-watch .sub-edit { display: none; }
+  #edit .card { padding: 10px 16px; } #e-ja { font-size: 16px; margin: 2px 0 6px; } #e-text { min-height: 58px; padding: 8px 12px; font-size: 16px; } .edit .row0 { margin-top: 8px; }
+}

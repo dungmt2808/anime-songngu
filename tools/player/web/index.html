@@ -87,11 +87,13 @@
         <button data-o="ja" title="Tiếng Nhật">日</button><button data-o="furi" title="Furigana">ふ</button><button data-o="vi" title="Tiếng Việt">Vi</button>
         <i></i><button data-o="up" title="Phụ đề lên">▲</button><button data-o="down" title="Phụ đề xuống">▼</button>
         <i></i><button data-o="smaller" title="Chữ nhỏ hơn">A−</button><button data-o="bigger" title="Chữ to hơn">A+</button>
+        <i></i><button data-o="edit" title="Sửa tiếng Việt câu này"><svg><use href="#i-pen"/></svg></button>
         <i></i><button data-o="hide" title="Thu gọn">✕</button>
       </div>
       <section id="subs" class="panel-watch" aria-live="polite">
         <div id="sub-ja" class="ja"></div>
         <div id="sub-vi" class="vi"></div>
+        <button id="sub-edit" class="ib sub-edit" title="Sửa tiếng Việt câu này (E)"><svg><use href="#i-pen"/></svg></button>
       </section>
 
       <!-- dictation mode -->
@@ -181,10 +183,12 @@
           <button class="toggle on" data-nb="words">Đã lưu <span id="nb-wc"></span></button>
           <button class="toggle" data-nb="history">Đã tra <span id="nb-hc"></span></button>
           <button class="toggle" data-nb="lines">Câu <span id="nb-lc"></span></button>
+          <button class="toggle" data-nb="edits">Đã sửa <span id="nb-ec"></span></button>
         </div>
         <span class="grow"></span>
         <button class="btn small" id="nb-anki" title="Xuất cho Anki"><svg><use href="#i-down"/></svg>Anki</button>
         <button class="btn small" id="nb-csv" title="Xuất CSV"><svg><use href="#i-down"/></svg>CSV</button>
+        <button class="btn small" id="nb-edits" title="Tải các câu đã sửa thành một file"><svg><use href="#i-down"/></svg>Tải danh sách</button>
       </div>
       <div class="nb-watched">
         <button class="btn small" id="nb-watched" title="Mọi từ trong phần đã xem, kèm câu ví dụ">
@@ -245,6 +249,21 @@
   </div>
 </div>
 
+<div id="edit" class="sheet" hidden>
+  <div class="card edit" role="dialog" aria-labelledby="e-title">
+    <header><b id="e-title" class="card-title">Sửa câu <span id="e-no"></span></b>
+      <div class="actions"><button id="e-prev" class="ib" title="Câu trước"><svg><use href="#i-back"/></svg></button>
+        <button id="e-next" class="ib" title="Câu sau"><svg><use href="#i-fwd"/></svg></button>
+        <button id="e-close" class="ib" title="Đóng, không lưu (Esc)"><svg><use href="#i-close"/></svg></button></div></header>
+    <div id="e-ja" class="ja"></div>
+    <textarea id="e-text" rows="3" lang="vi" aria-label="Phụ đề tiếng Việt"></textarea>
+    <p id="e-orig" class="muted small" hidden></p>
+    <div class="row0"><button id="e-save" class="btn primary" title="Ctrl+Enter">Lưu</button>
+      <button id="e-listen" class="btn"><svg><use href="#i-volume"/></svg>Nghe</button>
+      <button id="e-reset" class="btn ghost" hidden>Về bản gốc</button></div>
+  </div>
+</div>
+
 <div id="settings" class="sheet" hidden>
   <div class="card">
     <header><b class="card-title">Cài đặt</b><button id="s-close" class="ib"><svg><use href="#i-close"/></svg></button></header>
@@ -271,7 +290,7 @@
     <div class="row"><button id="s-signin" class="btn">Đăng nhập Google</button>
       <button id="s-signout" class="btn">Đăng xuất</button></div>
     <label class="row"><input type="checkbox" id="s-pause-popup"> Dừng video khi tra từ</label>
-    <p class="muted small">Phím: Space · A/D câu trước/sau · S nghe lại · F furigana · V tiếng Việt</p>
+    <p class="muted small">Phím: Space · A/D câu trước/sau · S nghe lại · F furigana · V tiếng Việt · E sửa câu</p>
   </div>
 </div>
 
@@ -281,6 +300,7 @@
 <script src="drive.js"></script>
 <script src="app.js"></script>
 <script src="practice.js"></script>
+<script src="edits.js"></script>
 <script src="home.js"></script>
 </body>
 </html>

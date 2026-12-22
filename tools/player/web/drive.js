@@ -196,10 +196,11 @@ class DriveSource {
   async _cachePut(f, data) {
     const k = this._cacheKey(f);
     if (!k || typeof caches === 'undefined') return;
+    const body = JSON.stringify(data);          // now: the page adds its own fields to the object right after
     try {
       const c = await caches.open('songngu-data');
       for (const req of await c.keys()) if (req.url.startsWith(`https://songngu.cache/${f.id}?`)) await c.delete(req);
-      await c.put(k, new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } }));
+      await c.put(k, new Response(body, { headers: { 'Content-Type': 'application/json' } }));
     } catch { /* storage full or unavailable: just don't cache */ }
   }
   async videoURL(name) {
