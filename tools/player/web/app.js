@@ -27,9 +27,10 @@ const store = {
 const SUB_DEFAULTS = { subScale: 100, viScale: 100, jaColor: '#eef3fa', viColor: '#c9d6e8', subBox: 'none', subOutline: false, subPos: 10, barCollapsed: false };
 const JA_COLORS = ['#eef3fa', '#f5c84b', '#8cc8f5', '#ffb4c2', '#a8e6a1'];
 const VI_COLORS = ['#c9d6e8', '#eef3fa', '#f5c84b', '#8cc8f5', '#a8e6a1'];
-const settings = Object.assign({ ja: true, furi: true, vi: true, gloss: false, level: 'N4', gramStyle: 'bubble', cardSound: 'both', autopause: false, rate: 1, source: null,
+const settings = Object.assign({ ja: true, furi: true, vi: true, gloss: false, level: 'N4', gramStyle: 'bubble', cardSound: 'word', autopause: false, rate: 1, source: null,
   pausePopup: true, mode: 'watch', nb: 'words', ...SUB_DEFAULTS }, store.get('settings', {}));
 delete settings.gram;            // the first version of gramStyle: saved as 'label' on every start, so it says nothing about the person's choice
+if (settings.cardSound === 'both') settings.cardSound = 'word';       // was: the word, then the sentence
 const saveSettings = () => store.set('settings', settings);
 
 // Every entry carries ts (last change). Deleting keeps {del: 1, ts} so the deletion syncs too.
@@ -615,8 +616,9 @@ function say(text) {
 }
 $('#w-say').onclick = async () => {
   const { info, lemma } = popupCtx, v = vocab[info.s || ep?.series]?.[lemma] || {};
-  if (!await say(sayable(info.b || v.b || lemma.split('|')[0], info.r || v.r)) && !tts?.getVoices().some(isJa)) toast('Máy này chưa có giọng đọc tiếng Nhật.');
+  if (!await say(sayable(info.b || v.b || lemma.split('|')[0], info.r || v.r))) noVoice();
 };
+function noVoice() { if (!tts?.getVoices().some(isJa)) toast('Máy này chưa có giọng đọc tiếng Nhật.'); }
 async function openWord(lemma, info, ctx = null) {
   popupCtx = { lemma, info, ctx };
   const s = info.s || ep?.series;

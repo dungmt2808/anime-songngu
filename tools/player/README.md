@@ -13,7 +13,7 @@ Tính năng:
 - **Học (trang Học, hoặc nút *Học từ* trong thẻ của tập):** học từ và ngữ pháp của một tập trước khi xem.
   - *Lướt*: mỗi trang 12 ô, chạm những gì chưa biết. Ô không chạm được tính là đã biết. Từ đã từng tra được đánh dấu sẵn. Mỗi từ chỉ lướt một lần cho cả bộ phim.
   - *Học thẻ*: mỗi lượt 10 từ và 2 mẫu ngữ pháp chưa biết, thứ lặp lại nhiều trong tập và gặp ở nhiều tập đứng trước. Thẻ có câu trong phim và nút *Xem cảnh này*. Phím: `Space` lật, `1` quên, `2` nhớ, `3` đã thuộc.
-  - Lật thẻ thì nghe từ (giọng đọc tiếng Nhật của máy), rồi nghe câu đó trong phim. *Nghe lại*: phím R. Đổi ở ⚙ → *Tiếng khi lật thẻ*. Máy không có giọng tiếng Nhật thì chỉ phát câu trong phim. Bảng từ cũng có nút loa.
+  - Lật thẻ thì máy đọc từ (giọng tiếng Nhật của máy, tắt được ở ⚙ → *Đọc từ khi lật thẻ*), cảnh phim của ví dụ hiện sẵn. *Nghe từ*: phím R. *Nghe ví dụ*: phím V hoặc bấm vào cảnh phim. Bảng từ cũng có nút loa.
   - Bấm nhầm thì *Hoàn tác* (phím Z). Lướt đủ 10 từ chưa biết thì web nhắc học luôn, không cần lướt hết. Trên máy tính lướt trang bằng ← →.
   - *Ôn*: thẻ quay lại sau 1, 3, 7, 16, 35, 90 ngày. Quên thì học lại từ đầu. Số thẻ đến hạn hiện cạnh chữ *Học*. Ngày mới bắt đầu lúc 4 giờ sáng.
   - Khi xem phim ở chế độ Nghĩa: từ đã biết không hiện nghĩa, từ đang học có màu vàng. Đổi bằng nút *Đã thuộc* trong bảng từ, thẻ ngữ pháp hoặc bong bóng.

@@ -595,14 +595,17 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.waitFor("page?.kind === 'cards' && page.sent && location.hash.endsWith('/the')", 'cards');
     assert.equal(await cdp.eval('page.total'), 3);
     assert.equal(await cdp.eval(`${q('.fc-m')}.textContent`), '');                          // the answer is not given away
-    // turning the card: the word by the device's voice, then the sentence from the film, heard and not seen
+    // turning the card: only the word is said. The scene of the example is there, still, and plays when asked
     await cdp.eval("window.__said = []; window.__say = say; say = (t) => { __said.push(t); return Promise.resolve(true); }; true");
     await click('.st-foot [data-do=flip]');
-    await cdp.waitFor('clip.currentTime > page.sent.line.s && !clip.isConnected', 'the sentence is heard');
     assert.deepEqual(await cdp.eval('__said'), await cdp.eval('isGrammar(page.queue[0].k) ? [] : [sayable(page.queue[0].b, page.queue[0].r)]'));
     assert.notEqual(await cdp.eval(`${q('.fc-m')}.textContent`), '');
-    await click('[data-do=clip]');
-    await cdp.waitFor('clip.isConnected && clip.currentTime > 0', 'the scene plays');
+    await cdp.waitFor("clip.closest('.fc-clip') && clip.readyState >= 2 && Math.abs(clip.currentTime - page.sent.line.s) < 0.3", 'the scene is shown');
+    assert.equal(await cdp.eval('clip.paused'), true);
+    await click('.row0 [data-do=clip]');
+    await cdp.waitFor('!clip.paused && clip.currentTime > page.sent.line.s', 'the example plays');
+    await cdp.eval('sayWord(true); true');
+    assert.equal(await cdp.eval('clip.paused || isGrammar(page.queue[0].k)'), true);         // never both at once
     const forgot = await cdp.eval('page.queue[0].k');
     await click('[data-do=no]');
     assert.deepEqual(await cdp.eval("[page.queue.at(-1).k, page.queue.length, page.done]"), [forgot, 3, 0]);
