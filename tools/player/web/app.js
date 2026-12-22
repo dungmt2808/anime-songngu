@@ -27,7 +27,7 @@ const store = {
 const SUB_DEFAULTS = { subScale: 100, viScale: 100, jaColor: '#eef3fa', viColor: '#c9d6e8', subBox: 'none', subOutline: false, subPos: 10, barCollapsed: false };
 const JA_COLORS = ['#eef3fa', '#f5c84b', '#8cc8f5', '#ffb4c2', '#a8e6a1'];
 const VI_COLORS = ['#c9d6e8', '#eef3fa', '#f5c84b', '#8cc8f5', '#a8e6a1'];
-const settings = Object.assign({ ja: true, furi: true, vi: true, gloss: false, level: 'N4', gramStyle: 'bubble', autopause: false, rate: 1, source: null,
+const settings = Object.assign({ ja: true, furi: true, vi: true, gloss: false, level: 'N4', gramStyle: 'bubble', cardSound: 'both', autopause: false, rate: 1, source: null,
   pausePopup: true, mode: 'watch', nb: 'words', ...SUB_DEFAULTS }, store.get('settings', {}));
 delete settings.gram;            // the first version of gramStyle: saved as 'label' on every start, so it says nothing about the person's choice
 const saveSettings = () => store.set('settings', settings);
@@ -589,6 +589,34 @@ function openWordAt(lineIdx, ti, el) {
   renderNotebook();
   openWord(t.l, { ...wordEntry(lineIdx, ti), f: t.f }, { lineIdx, ti });
 }
+// ---------- a word said aloud, by the Japanese voice of the device ----------
+const tts = window.speechSynthesis;
+tts?.getVoices();                // Chrome fills the list only after it is asked for
+// the reading, so that 明日 is said as in the film. One kana alone could be taken for a particle (歯 は = "wa"): then the kanji
+const sayable = (b, r) => (hasKanji(b) && [...(r || '')].length > 1 ? r : b);
+let saying = null;               // kept: Chrome forgets the end of an utterance nobody holds
+function hush() { if (tts && (tts.speaking || tts.pending)) tts.cancel(); }
+const hasVoice = () => { const all = tts?.getVoices(); return !!all && (!all.length || all.some(isJa)); };       // an empty list only means: not known yet
+const isJa = (v) => /^ja\b/i.test(v.lang.replace('_', '-'));
+// resolves when it was said; false: no Japanese voice here, or it was cut short
+function say(text) {
+  if (!text || !hasVoice()) return Promise.resolve(false);
+  hush();
+  const ja = tts.getVoices().filter(isJa);
+  return new Promise((done) => {
+    const t0 = Date.now(), u = saying = new SpeechSynthesisUtterance(text);
+    u.lang = 'ja-JP'; u.rate = 0.9;
+    const voice = ja.find((v) => /google|natural|kyoko|o-ren/i.test(v.name)) || ja[0]; if (voice) u.voice = voice;
+    const stuck = setTimeout(() => { hush(); done(false); }, 5000);
+    u.onend = () => { clearTimeout(stuck); done(!!ja.length || Date.now() - t0 > 80); };       // no voice at all: Chrome "ends" at once, silent
+    u.onerror = () => { clearTimeout(stuck); done(false); };
+    tts.speak(u);
+  });
+}
+$('#w-say').onclick = async () => {
+  const { info, lemma } = popupCtx, v = vocab[info.s || ep?.series]?.[lemma] || {};
+  if (!await say(sayable(info.b || v.b || lemma.split('|')[0], info.r || v.r)) && !tts?.getVoices().some(isJa)) toast('Máy này chưa có giọng đọc tiếng Nhật.');
+};
 async function openWord(lemma, info, ctx = null) {
   popupCtx = { lemma, info, ctx };
   const s = info.s || ep?.series;
@@ -646,7 +674,7 @@ async function getVocab(s) {
 }
 function closePopup() {
   if ($('#popup').hidden) return;
-  $('#popup').hidden = true;
+  $('#popup').hidden = true; hush();
   $$('.w.sel').forEach((x) => x.classList.remove('sel'));
   if (settings.pausePopup && popupWasPlaying) playSafe();
 }
@@ -953,7 +981,7 @@ const local = new LocalSource();
 function renderSettings() {
   $('#s-source').value = src?.kind || settings.source || 'local';
   $('#s-pause-popup').checked = settings.pausePopup;
-  renderLevel();
+  renderLevel(); renderCardSound();
   renderSubSettings();
   const st = $('#s-drive-status');
   if (!drive.configured()) st.textContent = 'Thiếu Google Client ID (config.js).';

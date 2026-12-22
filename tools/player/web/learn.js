@@ -269,10 +269,12 @@ async function drawCard() {
       <div class="fc-m"></div><div class="fc-s ja" lang="ja"></div><div class="fc-v vi"></div><div class="fc-clip"></div></article>
     <footer class="st-foot"><button class="btn play wide" data-do="flip">Lật thẻ</button></footer></div>`);
   let sent = null;
-  try { sent = await sentenceOf(it); } catch (e) { handleError(e); }
+  p.load = sentenceOf(it).catch((e) => { handleError(e); return null; });
+  sent = await p.load;
   if (page !== p || p.queue[0] !== it || me !== studyRun) return;
   p.sent = sent;
   fillCard();
+  if (sent && !p.open && settings.cardSound === 'both') loadClip(true).catch(() => {});      // ready to be heard when the card is turned
 }
 function fillCard() {
   const p = page, it = p.queue[0], q = (c) => study.querySelector(c);
@@ -283,15 +285,25 @@ function fillCard() {
   q('.fc-m').innerHTML = `${esc(it.m)}${it.vi && it.vi !== it.m ? `<small>${esc(it.vi)}</small>` : ''}`;
   if (!p.sent) return;
   q('.fc-v').textContent = p.sent.line.vi || '';
-  if (!q('.fc-clip button')) q('.fc-clip').innerHTML = '<button class="btn small" data-do="clip"><svg><use href="#i-play"/></svg>Xem cảnh này</button>';
+  if (!q('.fc-clip button')) q('.fc-clip').innerHTML = '<div class="row0"><button class="btn small" data-do="sound" title="Phím R"><svg><use href="#i-volume"/></svg>Nghe lại</button><button class="btn small" data-do="clip"><svg><use href="#i-play"/></svg>Xem cảnh này</button></div>';
 }
 function flip() {
   if (page?.kind !== 'cards' || page.open) return;
-  page.open = true; fillCard();
+  page.open = true; fillCard(); if (settings.cardSound !== 'off') cardSound(settings.cardSound);
   const it = page.queue[0], step = (learnEntry(it.k)?.p || 0) + 1, days = STEPS[step - 1];
   study.querySelector('.st-foot').innerHTML = `<button class="btn soft" data-do="no" title="Phím 1">Quên<small>hỏi lại ngay</small></button>
     <button class="btn play" data-do="yes" title="Phím 2">Nhớ<small>${days ? (days === 1 ? 'mai hỏi lại' : `${days} ngày nữa`) : 'đã thuộc'}</small></button>
     <button class="btn ghost" data-do="known" title="Phím 3">Đã thuộc<small>không hỏi nữa</small></button>`;
+}
+// first the word, then the sentence as the film says it (without the picture). No voice on this device: the sentence alone
+async function cardSound(what = 'both') {
+  const p = page, it = p.queue[0];
+  clipStop();
+  const me = soundRun, same = () => me === soundRun && page === p && p.queue[0] === it && p.open;
+  const said = !isGrammar(it.k) && await say(sayable(it.b, it.r));
+  if (!same() || (what === 'word' && (said || isGrammar(it.k)))) return;
+  await p.load;
+  if (same() && p.sent) playClip(true);
 }
 function grade(how) {
   const p = page; if (p?.kind !== 'cards' || !p.open) return;
@@ -313,29 +325,41 @@ function cardsEnd() {
 // ---------- the scene of a sentence: one small video, kept while the cards stay in the same episode ----------
 const clip = document.createElement('video');
 clip.playsInline = true; clip.preload = 'auto';
-let clipEnd = 0, clipOf = '';
+// clipQuiet: played on its own, nobody asked, so no message when it fails. soundRun: goes up when what is heard must stop
+let clipEnd = 0, clipOf = '', clipQuiet = false, soundRun = 0;
 clip.addEventListener('timeupdate', () => { if (clip.currentTime >= clipEnd) clip.pause(); });
-clip.addEventListener('error', () => { if (!clipOf) return; clipOf = ''; clip.remove(); toast('Không mở được cảnh này.'); });
+clip.addEventListener('error', () => { if (!clipOf) return; clipOf = ''; clip.remove(); if (!clipQuiet) toast('Không mở được cảnh này.'); });
 function clipStop(unload) {
-  clip.pause();
+  soundRun++; clip.pause(); hush();
   if (unload && clipOf) { clipOf = ''; clip.removeAttribute('src'); clip.load(); }
 }
-async function playClip() {
-  const p = page, it = p.queue[0], { d, line } = p.sent, box = study.querySelector('.fc-clip'), of = key(it.s, it.ep), sh = state.shifts[of]?.v || 0;
-  try {
-    if (clip.parentElement !== box) box.prepend(clip);
-    if (clipOf !== of) {
-      const url = await src.videoURL(d.video);
-      if (page !== p || p.queue[0] !== it) return;
-      clipOf = of; clip.src = url;
-    }
-    clipEnd = line.e + sh + 0.25;
-    clip.currentTime = Math.max(0, line.s + sh - 0.15);
-    clip.play()?.catch?.(() => {});
-    study.scrollTo({ top: study.scrollHeight, behavior: 'smooth' });
-    box.querySelector('button').lastChild.textContent = 'Xem lại';
-  } catch (e) { handleError(e); }
+// the video of this card, at its sentence. false: another card has come meanwhile
+async function loadClip(quiet) {
+  const p = page, it = p.queue[0], { d, line } = p.sent, of = key(it.s, it.ep), sh = state.shifts[of]?.v || 0;
+  clipQuiet = quiet;
+  if (clipOf !== of) {
+    const url = await src.videoURL(d.video);
+    if (page !== p || p.queue[0] !== it) return false;
+    if (clipOf !== of) { clipOf = of; clip.src = url; }
+  }
+  clipEnd = line.e + sh + 0.25;
+  clip.currentTime = Math.max(0, line.s + sh - 0.15);
+  return true;
 }
+async function playClip(soundOnly = false) {
+  const box = study.querySelector('.fc-clip');
+  if (!soundOnly) { clipStop(); if (clip.parentElement !== box) box.prepend(clip); }
+  const me = soundRun;
+  try {
+    if (!await loadClip(soundOnly) || me !== soundRun) return;
+    clip.play()?.catch?.(() => {});
+    if (soundOnly) return;
+    study.scrollTo({ top: study.scrollHeight, behavior: 'smooth' });
+    box.querySelector('[data-do=clip]').lastChild.textContent = 'Xem lại';
+  } catch (e) { if (!soundOnly || e.message === 'signin') handleError(e); }
+}
+function renderCardSound() { $$('#s-sound [data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === settings.cardSound)); }
+$('#s-sound').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) { settings.cardSound = b.dataset.v; saveSettings(); renderCardSound(); } };
 
 // ---------- Anki ----------
 async function poolToAnki(pool, btn) {
@@ -384,6 +408,7 @@ study.addEventListener('click', (ev) => {
   else if (act === 'flip') flip();
   else if (act === 'no' || act === 'yes' || act === 'known') grade(act);
   else if (act === 'clip') playClip();
+  else if (act === 'sound') cardSound();
   else if (act === 'watch') watch(page.s, page.id);
   else if (act === 'anki') poolToAnki(page, b);
   else if (act === 'undo') undo();
@@ -401,7 +426,7 @@ study.addEventListener('click', (ev) => {
 });
 document.addEventListener('keydown', (e) => {
   if (view !== 'study' || e.target.matches('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.sheet:not([hidden])')) return;
-  const act = page?.kind === 'cards' ? { ' ': flip, enter: flip, 1: () => grade('no'), 2: () => grade('yes'), 3: () => grade('known'), z: undo }[e.key.toLowerCase()]
+  const act = page?.kind === 'cards' ? { ' ': flip, enter: flip, 1: () => grade('no'), 2: () => grade('yes'), 3: () => grade('known'), z: undo, r: () => { if (page.open) cardSound(); } }[e.key.toLowerCase()]
     : page?.kind === 'skim' ? { arrowright: () => study.querySelector('[data-do=skim-next]').click(), arrowleft: () => study.querySelector('[data-do=skim-prev]').click() }[e.key.toLowerCase()]
       : page?.kind === 'end' && e.key.toLowerCase() === 'z' ? undo : null;
   if (act && !([' ', 'Enter'].includes(e.key) && e.target.closest('button'))) { e.preventDefault(); act(); }

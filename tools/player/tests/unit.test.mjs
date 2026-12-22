@@ -118,6 +118,13 @@ test('learning: what an episode offers, the most useful first', () => {
   ev("setLearn([['g:nn_da', { k: 1 }]])"); assert.equal(ev('glossGroups(__l).length'), 0);
 });
 
+test('a word is said by its reading, by a Japanese voice only', async () => {
+  const { ev } = loadPage(PAGE);
+  const s = ev('sayable');
+  assert.deepEqual([s('明日', 'あした'), s('歯', 'は'), s('すごい', 'すごい'), s('うわぁ', 'うわ'), s('人形', '')], ['あした', '歯', 'すごい', 'うわぁ', '人形']);
+  assert.equal(await ev("say('あした')"), false);               // no speech on this device
+});
+
 test('learning: a sentence is found again when its line moved', async () => {
   const { ctx, ev } = loadPage(LEARN);
   ctx.__d = JSON.parse(JSON.stringify(ep1)); ctx.__d.id = '0001';

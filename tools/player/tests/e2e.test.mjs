@@ -595,7 +595,11 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.waitFor("page?.kind === 'cards' && page.sent && location.hash.endsWith('/the')", 'cards');
     assert.equal(await cdp.eval('page.total'), 3);
     assert.equal(await cdp.eval(`${q('.fc-m')}.textContent`), '');                          // the answer is not given away
+    // turning the card: the word by the device's voice, then the sentence from the film, heard and not seen
+    await cdp.eval("window.__said = []; window.__say = say; say = (t) => { __said.push(t); return Promise.resolve(true); }; true");
     await click('.st-foot [data-do=flip]');
+    await cdp.waitFor('clip.currentTime > page.sent.line.s && !clip.isConnected', 'the sentence is heard');
+    assert.deepEqual(await cdp.eval('__said'), await cdp.eval('isGrammar(page.queue[0].k) ? [] : [sayable(page.queue[0].b, page.queue[0].r)]'));
     assert.notEqual(await cdp.eval(`${q('.fc-m')}.textContent`), '');
     await click('[data-do=clip]');
     await cdp.waitFor('clip.isConnected && clip.currentTime > 0', 'the scene plays');
@@ -618,7 +622,7 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     assert.match(await cdp.eval("document.querySelector('.st-head p').textContent"), /11 từ chưa biết/);
     await click('.st-head [data-do=learn]');
     assert.deepEqual(await cdp.eval("['w0', 'w11', 'w12', 'w13'].map(statusOf)"), ['new', 'known', 'new', 'unseen']);
-    await cdp.eval("state.learn = JSON.parse(window.__keep); changed(); true");
+    await cdp.eval("state.learn = JSON.parse(window.__keep); changed(); say = window.__say; true");
     await cdp.eval("for (const [k, e] of live('learn')) if (e.p) state.learn[k].d = dayNo(); changed(); true");
     assert.equal(await cdp.eval(`${q('#due')}.textContent`), '3');
     await cdp.eval("goStudy('/on'); true");
