@@ -274,6 +274,7 @@ def main(argv=None):
     p.add_argument('media_dir')
     p.add_argument('--series', required=True, help='file prefix, e.g. Doraemon')
     p.add_argument('--report', help='subsync report.json, used for episode titles')
+    p.add_argument('--only-vi', action='store_true', help='leave out episodes that have no .vi.srt yet')
     p.add_argument('--examples', type=int, default=4, help='example lines kept per word')
     p.add_argument('--meanings', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'meanings', 'vi.tsv'),
                    help='TSV of Vietnamese word meanings merged into the vocab (field m)')
@@ -291,6 +292,8 @@ def main(argv=None):
 
     tk = Tokenizer(jlpt)
     srts = sorted(glob.glob(os.path.join(glob.escape(a.media_dir), f'{a.series}-*.ja.srt')))
+    if a.only_vi:
+        srts = [x for x in srts if os.path.exists(x[:-len('.ja.srt')] + '.vi.srt')]
     if not srts:
         sys.exit(f'no {a.series}-*.ja.srt in {a.media_dir}')
     episodes = []

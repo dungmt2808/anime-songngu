@@ -72,8 +72,19 @@ Có thể gộp hai bước: `... all`.
 | status | Ý nghĩa | Việc cần làm |
 |---|---|---|
 | `ok` | Khớp tốt | Không cần làm gì |
-| `CHECK` | Có phụ đề nhưng mốc hơi lệch (inlier < 0.6) hoặc mất > 15% số dòng | Xem thử tập đó. Thường vẫn dùng được, lệch khoảng ±1.5 giây |
+| `CHECK` | Có phụ đề nhưng mốc hơi lệch (inlier < 0.6), mất > 5% số dòng, hoặc có đoạn dài hơn 40% video không có mốc nào xác nhận | Chạy `refine` cho tập đó, rồi xem lại báo cáo |
 | `no subtitle found` | Kho không có phụ đề cho tập này | Tải thêm phụ đề vào `sub_dir` rồi chạy lại `align` |
+
+### Bước 4: nghe lại chỗ nghi ngờ (`refine`)
+
+```bash
+python3.11 -m subsync configs/doraemon-2005.json refine --only 0108 0114
+```
+
+- Bước 1 chỉ nghe 20 giây trong mỗi 90 giây, nên dễ bỏ sót chỗ video bị cắt 3–5 giây (thường nằm ở vài phút đầu mỗi truyện). Lúc đó lời chạy sớm hoặc trễ 3–5 giây.
+- `refine` nghe thêm 160 giây đầu của mỗi đoạn và mọi đoạn dài hơn 100 giây chưa có mốc xác nhận, rồi khớp lại. Mỗi tập mất khoảng 1–2 phút.
+- Cần có `report.json` từ bước `align`. Tập đã `refine` rồi sẽ được bỏ qua.
+- Tập đã dịch: chạy lại `apply.py` để bản tiếng Việt lấy giờ mới. Nếu số dòng tiếng Nhật thay đổi thì phải chạy `prep.py` và sửa `vi.tsv`.
 
 Ý nghĩa các cột: `inlier` là tỉ lệ mốc khớp trong ±1.5 giây, `median err` là sai số trung vị (giây), `segments` là độ lệch của từng đoạn (giây).
 

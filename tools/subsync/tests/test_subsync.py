@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 from subsync.textnorm import kana, bigrams                       # noqa: E402
-from subsync.fit import fit_segments, assign, build, quality      # noqa: E402
+from subsync.fit import fit_segments, assign, build, quality, longest_gap, doubtful_windows  # noqa: E402
 from subsync.matching import anchors                              # noqa: E402
 from subsync import config as C                                   # noqa: E402
 
@@ -77,6 +77,29 @@ class Fit(unittest.TestCase):
         self.assertAlmostEqual(lines[50][0], 150.0, delta=1.0)     # part B follows A directly
         inl, mad = quality(A, offs)
         self.assertGreater(inl, 0.8)
+        self.assertLess(longest_gap(self.ev, A, offs, 320), 0.4 * 320)
+
+    def test_missed_part_shows_as_a_long_gap(self):
+        # only part B has anchors: nobody confirms the first half of the video
+        A = [(i, 280.0) for i in range(50, 100, 4)]
+        offs = assign(self.ev, fit_segments(A), A)
+        self.assertGreater(longest_gap(self.ev, A, offs, 320), 0.4 * 320)
+
+    def test_small_jump_found_after_listening_again(self):
+        # 4 s were cut one minute into the story; one sparse anchor cannot show it
+        true = [130.0] * 20 + [134.0] * 30 + [284.0] * 50
+        sparse = [(i, true[i]) for i in (10, 25, 30, 38, 45, 52, 60, 70, 80, 90)]
+        offs = assign(self.ev, fit_segments(sparse), sparse)
+        self.assertGreater(abs(offs[5] - 130.0), 3)
+        heard = [5, 95, 185, 275]
+        again = doubtful_windows(self.ev, sparse, offs, 320, heard)
+        self.assertTrue({25, 45, 65} <= set(again))
+        self.assertFalse(set(again) & set(heard))
+        self.assertLess(len(again), 16)     # not the whole video again
+        more = sparse + [(i, true[i]) for i in range(100)
+                         if any(t <= self.ev[i].start / 1000 - true[i] < t + 20 for t in again)]
+        offs = assign(self.ev, fit_segments(more), more)
+        self.assertLess(max(abs(o - t) for o, t in zip(offs, true)), 1.0)
 
     def test_reordered_stories_keep_every_line(self):
         # the video shows part B first, then part A
@@ -106,6 +129,32 @@ class Matching(unittest.TestCase):
         self.assertAlmostEqual(A[0][1], 130.0)
 
 
+class Listening(unittest.TestCase):
+    def test_extra_windows_are_added_to_the_old_transcript(self):
+        import numpy as np
+        from unittest import mock
+        from types import SimpleNamespace as NS
+        from subsync import asr
+        cfg = {'whisper': {'nice': 0}, 'language': 'ja'}
+        model = NS(transcribe=lambda clip, **k: ([NS(words=[], start=1.0, end=3.0, text='x')], None))
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(asr, '_MODEL', model), \
+                mock.patch.object(asr, 'read_audio', lambda p: np.zeros(asr.SR * 200, dtype=np.float32)):
+            cache = os.path.join(d, 'a.json')
+            asr.transcribe_file('a.mp4', cache, cfg)
+            with open(cache) as f:
+                first = json.load(f)
+            self.assertEqual(first['heard'], [5, 95])
+            del first['heard']                       # caches written before this feature
+            with open(cache, 'w') as f:
+                json.dump(first, f)
+            self.assertEqual(asr.transcribe_file('a.mp4', cache, cfg), 'cached')
+            asr.transcribe_file('a.mp4', cache, cfg, extra=[25, 95])
+            with open(cache) as f:
+                both = json.load(f)
+        self.assertEqual(both['heard'], [5, 25, 95])
+        self.assertEqual([s[0] for s in both['segments']], [6.0, 26.0, 96.0])
+
+
 class Config(unittest.TestCase):
     def test_relative_paths_and_defaults(self):
         with tempfile.TemporaryDirectory() as d:
@@ -131,14 +180,14 @@ class DoraemonRegression(unittest.TestCase):
         cfg = C.load(DORAEMON_CFG)
         with tempfile.TemporaryDirectory() as d:
             cfg.update(output_dir=os.path.join(d, 'out'), video_output='none',
-                       work_dir=self._copy_cache(cfg['work_dir'], d, ['0002', '0084', '0039']))
-            cmd_align(cfg, {'0002', '0084', '0039'})
+                       work_dir=self._copy_cache(cfg['work_dir'], d, ['0107', '0084', '0039']))
+            cmd_align(cfg, {'0107', '0084', '0039'})
             with open(os.path.join(cfg['work_dir'], 'report.json'), encoding='utf-8') as f:
                 rep = {r['id']: r for r in json.load(f)}
-        self.assertEqual(rep['0002']['subtitle'], '[shincaps] Doraemon (2005) - 002 (CS-EX1 1440x1080 MPEG2 AAC).srt')
+        self.assertEqual(rep['0107']['subtitle'], 'Doraemon_(2007.11.16).srt')
         self.assertEqual(rep['0084']['subtitle'], 'Doraemon_(2007.03.16).srt')   # not shincaps 084!
         self.assertEqual(rep['0039']['status'], 'no subtitle found')             # special, not in the library
-        for k in ('0002', '0084'):
+        for k in ('0107', '0084'):
             kept, total = map(int, rep[k]['lines_kept'].split('/'))
             self.assertGreaterEqual(kept / total, 0.95)
             self.assertGreaterEqual(rep[k]['inlier'], 0.6)

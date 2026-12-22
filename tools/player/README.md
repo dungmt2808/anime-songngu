@@ -35,7 +35,7 @@ tools/player/
 ```bash
 cd anime/tools/player
 python3.11 -m pip install --user fugashi unidic-lite     # một lần
-python3.11 build_data.py ../../Doraemon-SongNgu --series Doraemon --report ../../.subsync-cache/doraemon-2005/report.json
+python3.11 build_data.py ../../Doraemon-SongNgu --series Doraemon --report ../../.subsync-cache/doraemon-2005/report.json --only-vi
 ```
 
 Lệnh này ghi thêm vào **chính thư mục phim** các file sau:
@@ -76,6 +76,8 @@ Upload **cả thư mục** `Doraemon-SongNgu`, gồm video `.mp4`, các file `.s
 
 Đổi tên file trên Drive là web không tìm thấy, nên giữ nguyên tên.
 `build_data.py` bỏ các ký hiệu của đài (`→ ⚞ ⚟ ≫ ≪`) khỏi chữ hiện trên web. File `.srt` và `vi.tsv` vẫn giữ nguyên.
+
+`--only-vi` bỏ qua các tập chưa có `.vi.srt`, để web không hiện tập chưa dịch và chưa upload.
 
 Khi chạy lại `build_data.py` (thêm vietsub, thêm nghĩa từ) thì chỉ cần upload lại các file `.json`, không phải upload lại video:
 ```bash

@@ -28,7 +28,7 @@ The user asked to translate **in this session** (no API key, no paid API). Do no
    - What this step usually catches: Shizuka saying tớ (→ mình), Dekisugi saying mình (→ tớ), a boy alone thinking aloud (→ mình), a child talking to an adult or to a small kid with tớ/cậu, a speaker guessed wrong.
 6. After the batch, rebuild the player data from `tools/player`:
    ```
-   python3.11 build_data.py ../../<Series>-SongNgu --series <Series> --report <subsync report.json>
+   python3.11 build_data.py ../../<Series>-SongNgu --series <Series> --report <subsync report.json> --only-vi
    ```
    Then tell the user to re-upload `*.sub.json` and `<Series>.index.json` to Drive, choosing **Replace**.
 7. Spot-check: print 2 random JA/VI pairs per episode and confirm they match.

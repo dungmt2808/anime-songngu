@@ -105,3 +105,31 @@ def quality(anchors, offs):
         return 0.0, None
     res = np.array([abs(o - offs[i]) for i, o, *_ in anchors])
     return float(np.mean(res < 1.5)), float(np.median(res))
+
+
+def longest_gap(ev, anchors, offs, vdur):
+    """Longest stretch of the video (s) without an anchor that agrees with the final offsets."""
+    ok = sorted(ev[i].start / 1000 - o for i, o, *_ in anchors if abs(o - offs[i]) < 1.5)
+    pts = [0.0, *ok, vdur]
+    return max(b - a for a, b in zip(pts, pts[1:]))
+
+
+def doubtful_windows(ev, anchors, offs, vdur, heard, win=20, head=160, gap=100):
+    """Start times (s) of windows worth listening to again.
+
+    Small jumps (3-5 s) sit in the first minutes of a story, where the sparse windows give only one
+    or two anchors. So: the first `head` seconds of every stretch with its own offset, plus every
+    stretch longer than `gap` that no anchor confirms. `heard`: windows already transcribed."""
+    spans = []
+    for i, (e, o) in enumerate(zip(ev, offs)):
+        if i == 0 or o != offs[i - 1]:
+            t = e.start / 1000 - o
+            spans.append((t, t + head))
+    ok = sorted(ev[i].start / 1000 - o for i, o, *_ in anchors if abs(o - offs[i]) < 1.5)
+    pts = [0.0, *ok, vdur]
+    spans += [(a, b) for a, b in zip(pts, pts[1:]) if b - a > gap]
+    out = []
+    for t in range(5, int(vdur - win) + 1, win):
+        if any(a < t + win and t < b for a, b in spans) and all(abs(t - h) >= win / 2 for h in heard):
+            out.append(t)
+    return out

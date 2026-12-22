@@ -1,6 +1,9 @@
 """Tests for the data builder: JLPT levels, grammar patterns and where they sit in a line.
 Run from tools/player:  python3.11 -m unittest discover -s tests
 """
+import contextlib
+import io
+import json
 import os
 import sys
 import tempfile
@@ -28,6 +31,27 @@ class CaptionMarks(unittest.TestCase):
             self.assertEqual(build_data.load_srt(f.name), [(1.0, 2.0, ''), (3.0, 4.0, 'はい')])
         finally:
             os.unlink(f.name)
+
+
+class OnlyTranslated(unittest.TestCase):
+    def build(self, *extra):
+        cue = '1\n00:00:01,000 --> 00:00:02,000\n'
+        with tempfile.TemporaryDirectory() as d:
+            for name, text in (('Demo-0001.ja', 'はい'), ('Demo-0001.vi', 'Vâng'), ('Demo-0002.ja', '猫だ')):
+                with open(os.path.join(d, name + '.srt'), 'w', encoding='utf-8') as f:
+                    f.write(cue + text + '\n')
+            with contextlib.redirect_stdout(io.StringIO()):
+                build_data.main([d, '--series', 'Demo', *extra])
+            with open(os.path.join(d, 'Demo.index.json'), encoding='utf-8') as f:
+                index = [e['id'] for e in json.load(f)['episodes']]
+            with open(os.path.join(d, 'Demo.vocab.json'), encoding='utf-8') as f:
+                return index, '猫' in f.read()
+
+    def test_all_episodes_by_default(self):
+        self.assertEqual(self.build(), (['0001', '0002'], True))
+
+    def test_untranslated_ones_and_their_words_stay_out(self):
+        self.assertEqual(self.build('--only-vi'), (['0001'], False))
 
 
 class JlptLevel(unittest.TestCase):

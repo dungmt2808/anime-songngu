@@ -24,11 +24,14 @@ def duration(path):
     return float(out.strip())
 
 
-def transcribe_windows(model, audio, win=20, every=90, language='ja'):
+def window_starts(dur, win=20, every=90):
+    return [int(t) for t in np.arange(5, max(6, dur - win), every)]
+
+
+def transcribe_windows(model, audio, starts, win=20, language='ja'):
     """Returns [(video_start_s, video_end_s, text)] for each Whisper segment found."""
     out = []
-    dur = len(audio) / SR
-    for t0 in np.arange(5, max(6, dur - win), every):
+    for t0 in starts:
         clip = audio[int(t0 * SR):int((t0 + win) * SR)]
         segs, _ = model.transcribe(clip, language=language, beam_size=1,
                                    condition_on_previous_text=False,
@@ -43,11 +46,25 @@ def transcribe_windows(model, audio, win=20, every=90, language='ja'):
 _MODEL = None
 
 
-def transcribe_file(video, cache_path, cfg):
-    """Transcribe one video into cache_path (JSON). Skips files already cached."""
+def heard_windows(data, cfg):
+    """Start times already transcribed (older caches do not list them)."""
+    w = cfg['whisper']
+    return data.get('heard') or window_starts(data['duration'], w.get('window_s', 20), w.get('every_s', 90))
+
+
+def transcribe_file(video, cache_path, cfg, extra=None):
+    """Transcribe one video into cache_path (JSON). Skips files already cached.
+    extra: window start times to add to an existing transcript (see fit.doubtful_windows)."""
     global _MODEL
+    old = None
     if os.path.exists(cache_path):
-        return 'cached'
+        if not extra:
+            return 'cached'
+        with open(cache_path, encoding='utf-8') as f:
+            old = json.load(f)
+        extra = [t for t in extra if t not in heard_windows(old, cfg)]
+        if not extra:
+            return 'cached'
     from faster_whisper import WhisperModel
     w = cfg['whisper']
     if _MODEL is None:
@@ -55,9 +72,14 @@ def transcribe_file(video, cache_path, cfg):
                               cpu_threads=w.get('threads_per_worker', 6))
     os.nice(w.get('nice', 15))  # keep the machine usable while this runs
     audio = read_audio(video)
-    segs = transcribe_windows(_MODEL, audio, w.get('window_s', 20), w.get('every_s', 90),
-                              cfg.get('language', 'ja'))
-    data = {'duration': len(audio) / SR, 'segments': segs}
+    win = w.get('window_s', 20)
+    dur = len(audio) / SR
+    starts = extra if old else window_starts(dur, win, w.get('every_s', 90))
+    segs = transcribe_windows(_MODEL, audio, starts, win, cfg.get('language', 'ja'))
+    data = {'duration': dur, 'segments': segs, 'heard': starts}
+    if old:
+        data['segments'] = sorted([tuple(x) for x in old['segments']] + segs)
+        data['heard'] = sorted(heard_windows(old, cfg) + starts)
     tmp = cache_path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False)

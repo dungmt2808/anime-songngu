@@ -3,6 +3,7 @@
   python3.11 -m subsync CONFIG asr    [--only ID ...]   # step 1: sparse Whisper (slow, cached)
   python3.11 -m subsync CONFIG align  [--only ID ...]   # step 2: match + align + write (fast)
   python3.11 -m subsync CONFIG all    [--only ID ...]   # both
+  python3.11 -m subsync CONFIG refine [--only ID ...]   # step 3: listen again to the doubtful parts, re-align
 """
 import argparse
 import json
@@ -15,24 +16,34 @@ from . import config as C
 
 
 def _asr_one(args):
-    vid, video, cache, cfg = args
+    vid, video, cache, cfg, extra = args
     from .asr import transcribe_file
     try:
-        return vid, transcribe_file(video, cache, cfg)
+        return vid, transcribe_file(video, cache, cfg, extra)
     except Exception as e:  # keep going with the other videos
         return vid, f'ERROR {e}'
 
 
-def cmd_asr(cfg, ids):
+def cmd_asr(cfg, ids, extra=None):
+    """extra: {id: [window start, ...]} to add to transcripts that already exist (refine step)."""
     vids = C.videos(cfg)
     os.makedirs(os.path.join(cfg['work_dir'], 'asr'), exist_ok=True)
-    jobs = [(i, vids[i], os.path.join(cfg['work_dir'], 'asr', f'{i}.json'), cfg)
-            for i in sorted(vids) if not ids or i in ids]
-    todo = [j for j in jobs if not os.path.exists(j[2])]
+    jobs = [(i, vids[i], os.path.join(cfg['work_dir'], 'asr', f'{i}.json'), cfg, (extra or {}).get(i))
+            for i in sorted(vids) if (not ids or i in ids) and (extra is None or i in extra)]
+    todo = [j for j in jobs if j[4] or not os.path.exists(j[2])]
     print(f'{len(jobs)} videos, {len(jobs) - len(todo)} already transcribed', flush=True)
     with ProcessPoolExecutor(cfg['whisper']['workers']) as ex:
         for vid, msg in ex.map(_asr_one, todo):
             print(vid, msg, flush=True)
+
+
+def cmd_refine(cfg, ids):
+    with open(os.path.join(cfg['work_dir'], 'report.json'), encoding='utf-8') as f:
+        extra = {r['id']: r['doubt'] for r in json.load(f)
+                 if r.get('doubt') and not r.get('refined') and (not ids or r['id'] in ids)}
+    cmd_asr(cfg, set(extra), extra)
+    if extra:
+        cmd_align(cfg, set(extra), refined=True)
 
 
 def _place_video(src, dst, mode):
@@ -49,9 +60,10 @@ def _place_video(src, dst, mode):
         shutil.copy2(src, dst)
 
 
-def cmd_align(cfg, ids):
+def cmd_align(cfg, ids, refined=False):
     from .matching import SubtitleLibrary
-    from .fit import fit_segments, assign, build, quality
+    from .asr import heard_windows
+    from .fit import fit_segments, assign, build, quality, longest_gap, doubtful_windows
     from .subs import write_srt
     vids = C.videos(cfg)
     lib = SubtitleLibrary(C.subtitle_files(cfg), os.path.join(cfg['work_dir'], 'subgrams.json'))
@@ -98,11 +110,15 @@ def cmd_align(cfg, ids):
         write_srt(lines, os.path.join(cfg['output_dir'], f"{name}.{cfg['language']}.srt"))
         ext = os.path.splitext(vids[vid])[1]
         _place_video(vids[vid], os.path.join(cfg['output_dir'], name + ext), cfg['video_output'])
-        warn = inl < 0.6 or len(lines) < 0.85 * len(ev)
+        gap = longest_gap(ev, A, offs, vdur)
+        # lines lost or a long stretch nobody confirms = a jump was probably missed there: run refine
+        warn = inl < 0.6 or len(lines) < 0.95 * len(ev) or gap > 0.4 * vdur
         rec.update(status='CHECK' if warn else 'ok', subtitle=os.path.basename(sub),
                    segments=[[a, b, round(o, 2), k] for a, b, o, k in segs],
-                   lines_kept=f'{len(lines)}/{len(ev)}', inlier=round(inl, 2),
+                   lines_kept=f'{len(lines)}/{len(ev)}', inlier=round(inl, 2), gap_s=round(gap),
                    median_err_s=round(mad, 2) if mad is not None else None)
+        rec['doubt'] = doubtful_windows(ev, A, offs, vdur, heard_windows(data, cfg), cfg['whisper'].get('window_s', 20))
+        rec['refined'] = refined or bool(report.get(vid, {}).get('refined'))
         report[vid] = rec
         print(vid, rec['status'], rec['subtitle'], rec['lines_kept'], 'inlier', rec['inlier'], flush=True)
     lib.save_cache()
@@ -129,7 +145,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog='subsync', description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('config')
-    p.add_argument('step', choices=['asr', 'align', 'all'])
+    p.add_argument('step', choices=['asr', 'align', 'all', 'refine'])
     p.add_argument('--only', nargs='*', default=[], help='video ids, e.g. 0002 0084')
     a = p.parse_args(argv)
     cfg = C.load(a.config)
@@ -138,6 +154,8 @@ def main(argv=None):
         cmd_asr(cfg, ids)
     if a.step in ('align', 'all'):
         cmd_align(cfg, ids)
+    if a.step == 'refine':
+        cmd_refine(cfg, ids)
 
 
 if __name__ == '__main__':

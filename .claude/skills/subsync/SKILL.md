@@ -18,8 +18,10 @@ Always use `python3.11` (the default `python3` is 3.10 and has no packages). Run
 3. `python3.11 -m subsync configs/<series>.json align` is fast.
 4. Read `<work_dir>/report.md` and report back to the user, in Vietnamese:
    - how many episodes are `ok`;
-   - which are `CHECK` (probably still watchable, off by about ±1.5 s);
+   - which are `CHECK` (lines lost, or a long part no anchor confirms);
    - which are `no subtitle found` (the library lacks them; the user must download them).
+
+5. `python3.11 -m subsync configs/<series>.json refine [--only ids]` listens again to the start of each story and to unconfirmed parts, then re-aligns (1-2 min per episode). Run it before translating: the sparse pass misses 3-5 s cuts even in `ok` episodes. Never run it beside another Whisper job (both starve).
 
 ## New series (Maruko, Shin, ...)
 

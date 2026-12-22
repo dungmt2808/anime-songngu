@@ -6,7 +6,7 @@
   "video_id_regex": "Broadcast (\\d{4})",
   "sub_dir": "../../../Doraemon-JA",
   "sub_include_regex": [
-    "^Doraemon_\\(200[5-9]",
+    "^Doraemon_\\(20(0[5-9]|1[0-3])",
     "^\\[shincaps\\] Doraemon",
     "^Doraemon \\(2005\\) - Broadcast",
     "Latter Part \\(2008",
