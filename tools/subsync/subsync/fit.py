@@ -145,6 +145,27 @@ def quality(anchors, offs):
     return float(np.mean(res < 1.5)), float(np.median(res))
 
 
+def join_parts(fits):
+    """One fit out of the fits of several files that follow each other in the same video.
+
+    fits: [(file, ev, anchors, segs, offs)] -> (files joined with |, ev, anchors, segs, offs, inlier, median error).
+    Words are often said in both parts: an anchor that only fits by lying far outside its own part is no evidence
+    against it, so of the anchors a part disagrees with, those pointing into the other parts are left out."""
+    fits = sorted(fits, key=lambda x: x[1][0].start / 1000 - x[4][0])
+    span = [(ev[0].start / 1000 - offs[0], ev[-1].end / 1000 - offs[-1]) for _, ev, _, _, offs in fits]
+    ev, A, segs, offs = [], [], [], []
+    for k, (_, e, a, s, o) in enumerate(fits):
+        n = len(ev)
+        for i, off, *r in a:
+            t = e[i].start / 1000 - off
+            if not any(b <= t <= c for j, (b, c) in enumerate(span) if j != k):
+                A.append((n + i, off, *r))
+        segs += [(n + x, n + y, *r) for x, y, *r in s]
+        ev += list(e); offs += list(o)
+    offs = np.array(offs)
+    return ('|'.join(f[0] for f in fits), ev, A, segs, offs, *quality(A, offs))
+
+
 def longest_gap(ev, anchors, offs, vdur):
     """Longest stretch of the video (s) without an anchor that agrees with the final offsets."""
     ok = sorted(ev[i].start / 1000 - o for i, o, *_ in anchors if abs(o - offs[i]) < 1.5)

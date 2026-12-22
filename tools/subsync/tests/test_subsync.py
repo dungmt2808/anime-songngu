@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 from subsync.textnorm import kana, bigrams                       # noqa: E402
-from subsync.fit import fit_segments, late_cut, assign, build, quality, longest_gap, doubtful_windows  # noqa: E402
+from subsync.fit import fit_segments, late_cut, assign, build, join_parts, quality, longest_gap, doubtful_windows  # noqa: E402
 from subsync.matching import anchors                              # noqa: E402
 from subsync import config as C                                   # noqa: E402
 
@@ -153,6 +153,17 @@ class Fit(unittest.TestCase):
         self.assertEqual(len(lines), 100)
         self.assertEqual(lines[0][2], 'B0')
         self.assertEqual(lines[50][2], 'A0')
+
+    def test_a_special_with_one_file_for_each_part(self):
+        one = [ev(i * 5, 3, f'A{i}') for i in range(20)]                     # video 10-110 s
+        two = [ev(i * 5, 3, f'B{i}') for i in range(20)]                     # video 120-220 s
+        A1 = [(i, -10.0) for i in range(0, 20, 2)] + [(3, -150.0)]           # A3 is also said in part two
+        A2 = [(i, -120.0) for i in range(0, 20, 2)] + [(4, -10.0), (5, 0.0)] # B4, B5 are also said in part one
+        fits = [(f, e, a, [(0, 19, o, 10)], [o] * 20) for f, e, a, o in (('two', two, A2, -120.0), ('one', one, A1, -10.0))]
+        files, lines, A, segs, offs, inlier, _ = join_parts(fits)
+        self.assertEqual((files, [s[:3] for s in segs]), ('one|two', [(0, 19, -10.0), (20, 39, -120.0)]))
+        self.assertEqual((len(A), inlier), (20, 1.0))
+        self.assertEqual([t for *_, t in build(lines, offs, vdur=230)], [e.text for e in one + two])
 
     def test_lines_before_and_after_video_dropped(self):
         offs = [130.0] * 100

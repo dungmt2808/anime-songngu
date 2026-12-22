@@ -13,7 +13,7 @@ DEFAULTS = {
     'video_output': 'hardlink',      # hardlink | symlink | copy | none
     'language': 'ja',
     'shortlist': 6,
-    'overrides': {},                 # {"0039": "file.srt"} or {"0039": null} to skip
+    'overrides': {},                 # {"0039": "file.srt"}, ["part1.srt", "part2.srt"] when each part has its own file, null to skip
     'whisper': {'model': 'base', 'window_s': 20, 'every_s': 90,
                 'workers': 2, 'threads_per_worker': 6, 'nice': 15},
 }

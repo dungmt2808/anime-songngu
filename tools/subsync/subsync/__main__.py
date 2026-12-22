@@ -77,7 +77,7 @@ def _place_video(src, dst, mode):
 def cmd_align(cfg, ids, refined=False):
     from .matching import SubtitleLibrary, anchors
     from .asr import heard_windows
-    from .fit import fit_segments, late_cut, assign, build, quality, longest_gap, doubtful_windows
+    from .fit import fit_segments, late_cut, assign, build, join_parts, quality, longest_gap, doubtful_windows
     from .subs import write_srt
     vids = C.videos(cfg)
     lib = SubtitleLibrary(C.subtitle_files(cfg), os.path.join(cfg['work_dir'], 'subgrams.json'))
@@ -99,10 +99,15 @@ def cmd_align(cfg, ids, refined=False):
         rec = {'id': vid, 'video': os.path.basename(vids[vid])}
         if vid in cfg['overrides']:
             ov = cfg['overrides'][vid]
-            cands = [os.path.join(cfg['sub_dir'], ov)] if ov else []
+            cands = [os.path.join(cfg['sub_dir'], f) for f in ([ov] if isinstance(ov, str) else ov or [])]
         else:
             cands = lib.shortlist(asr, cfg['shortlist'])
-        contenders, best_good = lib.contenders(asr, cands) if cands else ([], 0)
+        parts = isinstance(cfg['overrides'].get(vid), list)      # a special whose parts are separate subtitle files
+        if parts:
+            contenders = [(good, f, A) for good, f, A in lib.ranked(asr, cands) if A]
+            best_good = sum(c[0] for c in contenders)
+        else:
+            contenders, best_good = lib.contenders(asr, cands) if cands else ([], 0)
         rec.update(best_good_anchors=best_good)
         if not contenders:
             rec['status'] = 'no subtitle found'
@@ -117,6 +122,8 @@ def cmd_align(cfg, ids, refined=False):
             inl, mad = quality(A, offs)
             # small penalty per extra segment: a clean single offset beats a staircase fitted to clock drift
             fits.append(((-(inl - 0.03 * (len(segs) - 1)), mad), f, ev, A, segs, offs, inl, mad))
+        if parts:
+            fits = [((0, 0), *join_parts([x[1:6] for x in fits]))]
         fits.sort(key=lambda x: x[0])
         _, sub, ev, A, segs, offs, inl, mad = fits[0]
         rec['alternatives'] = [os.path.basename(x[1]) for x in fits[1:]]
@@ -128,7 +135,7 @@ def cmd_align(cfg, ids, refined=False):
         gap = longest_gap(ev, A, offs, vdur)
         # lines lost or a long stretch nobody confirms = a jump was probably missed there: run refine
         warn = inl < 0.6 or len(lines) < 0.95 * len(ev) or gap > 0.4 * vdur
-        rec.update(status='CHECK' if warn else 'ok', subtitle=os.path.basename(sub),
+        rec.update(status='CHECK' if warn else 'ok', subtitle=' + '.join(os.path.basename(f) for f in sub.split('|')),
                    segments=[[a, b, round(o, 2), k] for a, b, o, k in segs],
                    lines_kept=f'{len(lines)}/{len(ev)}', inlier=round(inl, 2), gap_s=round(gap),
                    median_err_s=round(mad, 2) if mad is not None else None)

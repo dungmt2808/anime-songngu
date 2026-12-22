@@ -12,6 +12,9 @@
     "Latter Part \\(2008",
     "^\\[NanakoRaws\\] Doraemon (Birthday|New Year)"
   ],
+  "overrides": {
+    "0132": ["Doraemon_(2008.06.27).srt", "Doraemon Latter Part (2008.06.27).srt"]
+  },
   "output_dir": "../../../Doraemon-SongNgu",
   "output_name": "Doraemon-{id}",
   "work_dir": "../../../.subsync-cache/doraemon-2005"
