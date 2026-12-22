@@ -21,29 +21,29 @@ def remap(old, new, vi, dropped=None):
     """old/new: Japanese lines. vi: {index in old: text}. dropped: {Japanese line: text} from earlier runs.
     -> ({index in new: text}, [new indexes without a translation], {Japanese line: text} no longer used)"""
     dropped = dict(dropped or {})
-    out, missing = {}, []
+    out, new_lines = {}, []
     keys = [clean(x) for x in old], [clean(x) for x in new]
     for op, a, b, c, d in difflib.SequenceMatcher(None, *keys, autojunk=False).get_opcodes():
         if op == 'equal':
             for k in range(b - a):
                 out[c + k] = vi[a + k]
             continue
-        for i in range(a, b):
-            dropped[old[i]] = vi[i]
-        for j in range(c, d):
-            known = next((k for k in dropped if clean(k) == keys[1][j]), None)
-            if known is not None:
-                out[j] = dropped.pop(known)
-            else:
-                out[j] = ''
-                missing.append(j)
+        dropped.update((old[i], vi[i]) for i in range(a, b) if vi[i])
+        new_lines += range(c, d)
+    # looked up only now: a line that moved up is met before the place it left
+    missing = []
+    for j in sorted(new_lines + [j for j in out if not out[j]]):
+        known = next((k for k in dropped if clean(k) == keys[1][j]), None)
+        out[j] = dropped.pop(known) if known is not None else ''
+        if not out[j]:
+            missing.append(j)
     return out, missing, dropped
 
 
 def clean(s):
-    """The words alone: the same episode from another source has other spaces, half-width 「｡･(」 and off-screen marks."""
+    """The words alone: the same episode from another source has other spaces, line breaks, half-width 「｡･(」 and marks."""
     s = unicodedata.normalize('NFKC', s)
-    return re.sub(r'[\s⚟⚞≪≫《》<>]', '', s) or s
+    return re.sub(r'[\s/⚟⚞≪≫《》<>→⮥]', '', s) or s
 
 
 def read_tsv(path):

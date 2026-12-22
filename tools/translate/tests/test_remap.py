@@ -32,6 +32,13 @@ class Remap(unittest.TestCase):
         self.assertEqual(remap.remap(old, new, VI)[:2], (VI, []))
         self.assertEqual(remap.remap(['c'], [new[0], 'c'], {0: 'ba'}, {old[0]: 'một'}), ({0: 'một', 1: 'ba'}, [], {}))
 
+    def test_other_line_breaks_and_a_line_that_moved(self):
+        self.assertEqual(remap.remap(['a / b。c', 'd', 'e'], ['a / b｡ / c', 'd', 'e'], VI)[:2], (VI, []))
+        self.assertEqual(remap.remap(['a', 'b', 'c'], ['c', 'a', 'b'], VI)[:2], ({0: 'ba', 1: 'một', 2: 'hai'}, []))
+
+    def test_line_left_empty_is_filled_when_known(self):
+        self.assertEqual(remap.remap(['a', 'b'], ['a', 'b'], {0: 'một', 1: ''}, {'b': 'hai'}), ({0: 'một', 1: 'hai'}, [], {}))
+
     def test_files(self):
         cue = '{}\n00:00:0{},000 --> 00:00:0{},500\n{}\n\n'
         with tempfile.TemporaryDirectory() as d:
