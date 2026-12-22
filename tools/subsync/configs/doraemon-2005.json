@@ -13,7 +13,12 @@
     "^\\[NanakoRaws\\] Doraemon (Birthday|New Year)"
   ],
   "overrides": {
-    "0132": ["Doraemon_(2008.06.27).srt", "Doraemon Latter Part (2008.06.27).srt"]
+    "0132": ["Doraemon_(2008.06.27).srt", "Doraemon Latter Part (2008.06.27).srt"],
+    "0154": ["[NanakoRaws] Doraemon New Year's Eve Special (2008) (EX-CS1 1920x1080 x265 AAC).srt",
+             "[shincaps] Doraemon (2005) - 069 (CS-EX1 1440x1080 MPEG2 AAC).srt",
+             "[shincaps] Doraemon (2005) - 070 (CS-EX1 1440x1080 MPEG2 AAC).srt"],
+    "0196": ["[NanakoRaws] Doraemon New Year's Eve Special (2009) (EX-CS1 1920x1080 x265 AAC).srt",
+             {"file": "Doraemon_(2008.07.25).srt", "to_s": 600}]
   },
   "output_dir": "../../../Doraemon-SongNgu",
   "output_name": "Doraemon-{id}",

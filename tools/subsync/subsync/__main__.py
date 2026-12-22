@@ -75,9 +75,9 @@ def _place_video(src, dst, mode):
 
 
 def cmd_align(cfg, ids, refined=False):
-    from .matching import SubtitleLibrary, anchors
+    from .matching import SubtitleLibrary, anchors, GOOD_SIM
     from .asr import heard_windows
-    from .fit import fit_segments, late_cut, assign, build, join_parts, quality, longest_gap, doubtful_windows
+    from .fit import fit_segments, late_cut, assign, build, cut, join_parts, quality, longest_gap, doubtful_windows
     from .subs import write_srt
     vids = C.videos(cfg)
     lib = SubtitleLibrary(C.subtitle_files(cfg), os.path.join(cfg['work_dir'], 'subgrams.json'))
@@ -99,12 +99,19 @@ def cmd_align(cfg, ids, refined=False):
         rec = {'id': vid, 'video': os.path.basename(vids[vid])}
         if vid in cfg['overrides']:
             ov = cfg['overrides'][vid]
-            cands = [os.path.join(cfg['sub_dir'], f) for f in ([ov] if isinstance(ov, str) else ov or [])]
+            cands = [os.path.join(cfg['sub_dir'], ov)] if isinstance(ov, str) else []
         else:
             cands = lib.shortlist(asr, cfg['shortlist'])
         parts = isinstance(cfg['overrides'].get(vid), list)      # a special whose parts are separate subtitle files
         if parts:
-            contenders = [(good, f, A) for good, f, A in lib.ranked(asr, cands) if A]
+            contenders = []
+            for part in cfg['overrides'][vid]:               # "file.srt" or {"file": ..., "from_s": ..., "to_s": ...}
+                part = {'file': part} if isinstance(part, str) else part
+                f = os.path.join(cfg['sub_dir'], part['file'])
+                ev = cut(lib.events(f), part.get('from_s', 0), part.get('to_s', float('inf')))
+                A = anchors(asr, ev)
+                if A:
+                    contenders.append((sum(a[2] >= GOOD_SIM for a in A), f, A, ev))
             best_good = sum(c[0] for c in contenders)
         else:
             contenders, best_good = lib.contenders(asr, cands) if cands else ([], 0)
@@ -114,8 +121,8 @@ def cmd_align(cfg, ids, refined=False):
             report[vid] = rec; print(vid, rec['status'], flush=True); continue
         # fit every contender; keep the one whose anchors agree best with a few clean jumps
         fits = []
-        for good, f, A in contenders:
-            ev = lib.events(f)
+        for good, f, A, *own in contenders:
+            ev = own[0] if own else lib.events(f)
             segs = fit_segments([(i, o) for i, o, _ in A])
             segs = late_cut(ev, segs, anchors(asr, ev, 0.35), vdur)
             offs = assign(ev, segs, A)

@@ -145,20 +145,27 @@ def quality(anchors, offs):
     return float(np.mean(res < 1.5)), float(np.median(res))
 
 
+def cut(ev, from_s, to_s):
+    """The lines of one story in a subtitle file, by the times written in that file."""
+    return [e for e in ev if from_s <= e.start / 1000 < to_s]
+
+
 def join_parts(fits):
-    """One fit out of the fits of several files that follow each other in the same video.
+    """One fit out of the fits of several files that all belong to the same video.
 
     fits: [(file, ev, anchors, segs, offs)] -> (files joined with |, ev, anchors, segs, offs, inlier, median error).
-    Words are often said in both parts: an anchor that only fits by lying far outside its own part is no evidence
-    against it, so of the anchors a part disagrees with, those pointing into the other parts are left out."""
+    The parts may follow each other or lie inside each other (a special with older stories in the middle).
+    Words are often said in more than one part: an anchor its own part disagrees with is no evidence against
+    that part when it points to a moment another part covers, so it is left out."""
     fits = sorted(fits, key=lambda x: x[1][0].start / 1000 - x[4][0])
-    span = [(ev[0].start / 1000 - offs[0], ev[-1].end / 1000 - offs[-1]) for _, ev, _, _, offs in fits]
+    span = [[(ev[a].start / 1000 - o, ev[min(b, len(ev) - 1)].end / 1000 - o) for a, b, o, *_ in segs]
+            for _, ev, _, segs, _ in fits]
     ev, A, segs, offs = [], [], [], []
     for k, (_, e, a, s, o) in enumerate(fits):
         n = len(ev)
         for i, off, *r in a:
             t = e[i].start / 1000 - off
-            if not any(b <= t <= c for j, (b, c) in enumerate(span) if j != k):
+            if abs(off - o[i]) < 1.5 or not any(b <= t <= c for j, sp in enumerate(span) if j != k for b, c in sp):
                 A.append((n + i, off, *r))
         segs += [(n + x, n + y, *r) for x, y, *r in s]
         ev += list(e); offs += list(o)

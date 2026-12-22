@@ -39,7 +39,7 @@ Copy một file mẫu trong `configs/` (`TEMPLATE-maruko.json`, `TEMPLATE-shin.j
 | `output_dir`, `output_name` | Nơi xuất file và cách đặt tên, ví dụ `"Maruko-{id}"` |
 | `video_output` | `hardlink` (mặc định), `symlink`, `copy` hoặc `none` |
 | `work_dir` | Thư mục cache: kết quả Whisper và báo cáo |
-| `overrides` | Ép một tập dùng một phụ đề cụ thể: `{"0039": "ten_file.srt"}`; tập đặc biệt có mỗi phần một file thì ghi cả danh sách `["phan1.srt", "phan2.srt"]`; `null` để bỏ qua tập đó |
+| `overrides` | Ép một tập dùng một phụ đề cụ thể: `{"0039": "ten_file.srt"}`; tập đặc biệt có mỗi phần một file thì ghi cả danh sách `["phan1.srt", "phan2.srt"]`; chỉ lấy một truyện trong file thì ghi `{"file": "x.srt", "from_s": 0, "to_s": 600}` (giây, theo giờ của chính file đó); `null` để bỏ qua tập đó |
 
 Đường dẫn tương đối được tính từ thư mục chứa file config.
 

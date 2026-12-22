@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 from subsync.textnorm import kana, bigrams                       # noqa: E402
-from subsync.fit import fit_segments, late_cut, assign, build, join_parts, quality, longest_gap, doubtful_windows  # noqa: E402
+from subsync.fit import fit_segments, late_cut, assign, build, cut, join_parts, quality, longest_gap, doubtful_windows  # noqa: E402
 from subsync.matching import anchors                              # noqa: E402
 from subsync import config as C                                   # noqa: E402
 
@@ -164,6 +164,18 @@ class Fit(unittest.TestCase):
         self.assertEqual((files, [s[:3] for s in segs]), ('one|two', [(0, 19, -10.0), (20, 39, -120.0)]))
         self.assertEqual((len(A), inlier), (20, 1.0))
         self.assertEqual([t for *_, t in build(lines, offs, vdur=230)], [e.text for e in one + two])
+
+    def test_an_older_story_in_the_middle_of_a_special(self):
+        special = [ev(i * 5, 3, f'S{i}') for i in range(20)]                 # video 0-50 s and, after the old story, 150-200 s
+        old = cut([ev(i * 5, 3, f'O{i}') for i in range(40)], 0, 100)        # video 50-150 s; the file goes on with another story
+        so, oo = [0.0] * 10 + [-100.0] * 10, [-50.0] * 20
+        A1 = [(i, so[i]) for i in range(0, 20, 2)] + [(1, -60.0)]            # S1 is also said in the old story
+        A2 = [(i, oo[i]) for i in range(0, 20, 2)]
+        fits = [('old', old, A2, [(0, 19, -50.0, 10)], oo), ('special', special, A1, [(0, 9, 0.0, 5), (10, 19, -100.0, 5)], so)]
+        _, lines, A, _, offs, inlier, _ = join_parts(fits)
+        self.assertEqual((len(A), inlier), (20, 1.0))
+        self.assertEqual([t for *_, t in build(lines, offs, vdur=210)],
+                         [e.text for e in special[:10] + old + special[10:]])
 
     def test_lines_before_and_after_video_dropped(self):
         offs = [130.0] * 100
