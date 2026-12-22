@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 from subsync.textnorm import kana, bigrams                       # noqa: E402
-from subsync.fit import fit_segments, assign, build, quality, longest_gap, doubtful_windows  # noqa: E402
+from subsync.fit import fit_segments, late_cut, assign, build, quality, longest_gap, doubtful_windows  # noqa: E402
 from subsync.matching import anchors                              # noqa: E402
 from subsync import config as C                                   # noqa: E402
 
@@ -100,6 +100,23 @@ class Fit(unittest.TestCase):
                          if any(t <= self.ev[i].start / 1000 - true[i] < t + 20 for t in again)]
         offs = assign(self.ev, fit_segments(more), more)
         self.assertLess(max(abs(o - t) for o, t in zip(offs, true)), 1.0)
+
+    def test_last_cut_with_only_unclear_words(self):
+        # three captions of part B are left in the video, each heard badly
+        strong = [(i, 130.0) for i in range(0, 50, 5)]
+        weak = strong + [(52, 279.0, 0.4), (53, 281.0, 0.45), (55, 280.2, 0.5)]
+        segs = late_cut(self.ev, fit_segments(strong), weak, vdur=175)
+        self.assertEqual([round(s[2]) for s in segs], [130, 280])
+        lines = build(self.ev, assign(self.ev, segs, strong), vdur=175)
+        self.assertIn('B0', [t for *_, t in lines])
+        self.assertAlmostEqual(min(s for s, _, t in lines if t == 'B0'), 150, delta=1)
+
+    def test_no_late_cut_without_a_reason(self):
+        strong = [(i, 130.0) for i in range(0, 50, 5)]
+        one = strong + [(52, 279.0), (52, 279.5), (52, 280.0)]              # one line only
+        self.assertEqual(len(late_cut(self.ev, fit_segments(strong), one, vdur=175)), 1)
+        weak = strong + [(52, 279.0), (53, 281.0), (55, 280.2)]
+        self.assertEqual(len(late_cut(self.ev, fit_segments(strong), weak, vdur=700)), 1)   # the subtitle fits the video
 
     def test_a_few_late_cries_are_not_a_step_back(self):
         # Whisper hears short cries late: 5 anchors 4.7 s lower in the middle of a steady stretch

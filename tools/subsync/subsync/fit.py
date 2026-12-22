@@ -48,6 +48,34 @@ def fit_segments(anchors):
     return [s for s in segs if s[3]] or segs      # a stretch nobody confirms is only a detour around BACK
 
 
+def late_cut(ev, segs, weak, vdur, min_gap=60, need=3):
+    """Add the last cut when nobody but a few unclear words confirms it.
+
+    After the last CM break there may be two or three minutes of video, too little for fit_segments. The
+    sign is that the subtitle then runs on past the end of the video. Look for a caption gap as long as a
+    CM break after which `need` anchors, weak ones included, agree on an offset that much larger."""
+    last = segs[-1] if segs else None
+    if not last or ev[-1].start / 1000 - last[2] < vdur:
+        return segs
+    best = None
+    for j in range(last[0] + 1, len(ev)):
+        gap = (ev[j].start - ev[j - 1].end) / 1000
+        if gap < min_gap:
+            continue
+        after = [(i, o) for i, o, *_ in weak if i >= j]
+        for _, c in after:
+            if not min_gap / 2 < c - last[2] <= gap + 5:
+                continue
+            near = [(i, o) for i, o in after if abs(o - c) < 2.5]
+            stay = sum(abs(o - last[2]) < 2.5 for _, o in after)
+            lines = {i for i, _ in near}
+            if len(near) >= need and len(lines) >= 2 and len(near) > stay and (best is None or len(near) > best[3]):
+                best = [j, max(lines), float(np.median([o for _, o in near])), len(near)]
+    if not best:
+        return segs
+    return segs[:-1] + [[last[0], min(last[1], best[0] - 1), last[2], last[3]], best]
+
+
 def assign(ev, segs, anchors=()):
     """Offset for every subtitle line.
 

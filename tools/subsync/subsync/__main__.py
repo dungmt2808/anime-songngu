@@ -75,9 +75,9 @@ def _place_video(src, dst, mode):
 
 
 def cmd_align(cfg, ids, refined=False):
-    from .matching import SubtitleLibrary
+    from .matching import SubtitleLibrary, anchors
     from .asr import heard_windows
-    from .fit import fit_segments, assign, build, quality, longest_gap, doubtful_windows
+    from .fit import fit_segments, late_cut, assign, build, quality, longest_gap, doubtful_windows
     from .subs import write_srt
     vids = C.videos(cfg)
     lib = SubtitleLibrary(C.subtitle_files(cfg), os.path.join(cfg['work_dir'], 'subgrams.json'))
@@ -112,6 +112,7 @@ def cmd_align(cfg, ids, refined=False):
         for good, f, A in contenders:
             ev = lib.events(f)
             segs = fit_segments([(i, o) for i, o, _ in A])
+            segs = late_cut(ev, segs, anchors(asr, ev, 0.35), vdur)
             offs = assign(ev, segs, A)
             inl, mad = quality(A, offs)
             # small penalty per extra segment: a clean single offset beats a staircase fitted to clock drift
