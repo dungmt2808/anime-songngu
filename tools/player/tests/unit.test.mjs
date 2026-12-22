@@ -85,6 +85,8 @@ test('learning: a card comes back later and later, a forgotten one starts again,
   assert.deepEqual(at(), [0, 0]);
   assert.deepEqual([...ev('dueKeys()')], ['余計|よけい']);
   ev('answer(__it, true)'); assert.deepEqual([at(), ev('dueKeys().length')], [[1, 1], 0]);
+  ev("setLearn([['b|b', { n: 1 }]]); answer({ k: 'b|b', s: 'D' }, false)"); assert.equal(ev('learnedToday()'), 1);         // a review is not a new card
+  ev("state.learn['b|b'].f = 1; answer({ k: 'b|b', s: 'D' }, true)"); assert.equal(ev("state.learn['b|b'].f + learnedToday()"), 1);
   const t = (h, m) => new Date(2026, 11, 22, h, m).getTime();
   assert.equal(ev('dayNo')(t(3, 30)), ev('dayNo')(t(3, 30) - 5 * 36e5));         // 3:30 at night is still yesterday evening's day
   assert.equal(ev('dayNo')(t(4, 30)), ev('dayNo')(t(3, 30)) + 1);

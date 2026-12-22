@@ -604,6 +604,21 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     assert.deepEqual(await cdp.eval("[page.queue.at(-1).k, page.queue.length, page.done]"), [forgot, 3, 0]);
     for (let i = 0; i < 3; i++) { await cdp.eval("for (const key of [' ', '2']) document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); true"); }
     assert.deepEqual(await cdp.eval('[page.kind, dueKeys().length]'), ['end', 0]);
+    // a wrong tap: the last card comes back open, as it was
+    const last = await cdp.eval('page.undo.k');
+    await click('[data-do=undo]');
+    await cdp.waitFor("page.kind === 'cards' && page.open && document.querySelector('[data-do=yes]')", 'the card is back');
+    assert.deepEqual(await cdp.eval(`[page.queue.map((x) => x.k).join(), page.done, state.learn['${last}'].p, !!document.querySelector('[data-do=undo]')]`), [last, 2, 0, false]);
+    await click('[data-do=yes]');
+    assert.deepEqual(await cdp.eval(`[page.kind, page.done, state.learn['${last}'].p]`), ['end', 3, 1]);
+    // enough unknown words for a round: the skim says so. Leaving keeps what was tapped, the rest is still to be skimmed
+    await cdp.eval("window.__keep = JSON.stringify(state.learn); page = null; startSkim({ base: '/cap/N5', items: Array.from({ length: 30 }, (_, i) => ({ k: 'w' + i, s: 'Demo', b: 'w' + i, m: 'm', r: '', hv: '' })) }, false); true");
+    assert.equal(await cdp.eval("!!document.querySelector('.st-head [data-do=learn]')"), false);
+    await cdp.eval("document.querySelectorAll('.tile').forEach((x, i) => { if (i < 11) x.click(); }); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); document.querySelector('.tile').click(); true");
+    assert.match(await cdp.eval("document.querySelector('.st-head p').textContent"), /11 từ chưa biết/);
+    await click('.st-head [data-do=learn]');
+    assert.deepEqual(await cdp.eval("['w0', 'w11', 'w12', 'w13'].map(statusOf)"), ['new', 'known', 'new', 'unseen']);
+    await cdp.eval("state.learn = JSON.parse(window.__keep); changed(); true");
     await cdp.eval("for (const [k, e] of live('learn')) if (e.p) state.learn[k].d = dayNo(); changed(); true");
     assert.equal(await cdp.eval(`${q('#due')}.textContent`), '3');
     await cdp.eval("goStudy('/on'); true");

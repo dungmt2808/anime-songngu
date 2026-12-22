@@ -4,7 +4,7 @@
 // 3. review: a card comes back after 1, 3, 7, 16, 35, 90 days, then it is known
 // Uses globals from app.js, gloss.js and home.js.
 // state.learn: word key (lemma|reading) or 'g:' + grammar id ->
-//   {k: 1} known | {n: 1} not known, waiting | {p: step, d: day, s, ep, i} being learned, asked again on day d, sentence i of episode ep
+//   {k: 1} known | {n: 1} not known, waiting | {p: step, d: day, f: first day, s, ep, i} being learned, asked again on day d, sentence i of episode ep
 const STEPS = [1, 3, 7, 16, 35, 90];
 const PAGE_SIZE = 12, NEW_WORDS = 10, NEW_GRAMMAR = 2;
 const isGrammar = (k) => k.startsWith('g:');
@@ -14,10 +14,12 @@ function statusOf(k) {
   return e.k ? 'known' : e.n ? 'new' : 'learning';
 }
 function answer(it, ok) {
-  const p = ok ? (learnEntry(it.k)?.p || 0) + 1 : 0;
+  const e = learnEntry(it.k), p = ok ? (e?.p || 0) + 1 : 0;
   if (p > STEPS.length) { setLearn([[it.k, { k: 1 }]]); return; }
-  setLearn([[it.k, { p, d: dayNo() + (p ? STEPS[p - 1] : 0), s: it.s, ep: it.ep, i: it.i }]]);
+  setLearn([[it.k, { p, d: dayNo() + (p ? STEPS[p - 1] : 0), s: it.s, ep: it.ep, i: it.i, f: e?.p != null ? e.f : dayNo() }]]);
 }
+const learnedToday = () => live('learn').filter(([, e]) => e.f === dayNo()).length;
+const MANY = 50;               // so many reviews are enough for a day: no new cards on top
 
 // ---------- pools: what can be learned from an episode, a level, the saved words ----------
 // item: {k, s, b: word, r: reading, m: meaning, hv: Sino-Vietnamese, lv: 'N4' | '', n: times heard, ep, i: a sentence with it}
@@ -173,7 +175,7 @@ function homePage(s, top) {
   const levels = LEVELS.map((lv) => [lv, levelPool(s, lv)]).filter(([, x]) => x.length), saved = savedPool();
   draw(`<div class="st">
     <section class="st-due ${due ? '' : 'none'}"><div><h1>${due ? `${due} thẻ cần ôn hôm nay` : 'Hôm nay không có thẻ cần ôn'}</h1>
-      <p class="muted">${due ? 'Ôn trước rồi hãy học từ mới.' : day ? `Lượt ôn tới: ${day - dayNo() === 1 ? 'ngày mai' : `${day - dayNo()} ngày nữa`}, ${next.filter((x) => x === day).length} thẻ.` : 'Chọn một tập để bắt đầu. Thẻ đã học sẽ tự quay lại đây để ôn.'}</p></div>
+      <p class="muted">${due > MANY ? 'Hôm nay nhiều thẻ, chỉ cần ôn thôi, từ mới để mai.' : due ? 'Ôn trước rồi hãy học từ mới.' : day ? `Lượt ôn tới: ${day - dayNo() === 1 ? 'ngày mai' : `${day - dayNo()} ngày nữa`}, ${next.filter((x) => x === day).length} thẻ.` : 'Chọn một tập để bắt đầu. Thẻ đã học sẽ tự quay lại đây để ôn.'}</p></div>
       ${due ? '<button class="btn play" data-go="/on">Ôn ngay</button>' : ''}</section></div>
     <section class="ep-row"><h2>Học theo tập</h2><div class="row-wrap"><div class="row-in">${S.episodes.slice(first, first + 24).map((e) => cardHTML(S, e)).join('')}</div></div></section>
     <div class="st"><p class="muted small st-tip">Tập khác: mở tập đó ở trang Phim rồi bấm “Học từ”.</p>
@@ -199,7 +201,7 @@ function poolPage(pool, top) {
     <ol class="st-steps">
       ${pool.saved ? '' : step('Lướt qua', w + g ? `Chạm những gì chưa biết. Còn ${[w && `${w} từ`, g && `${g} mẫu ngữ pháp`].filter(Boolean).join(' và ')}, dừng lúc nào cũng được.` : 'Đã lướt hết.',
         `${w ? `<button class="btn ${round.length ? 'soft' : 'play'}" data-go="${pool.base}/luot">Lướt từ</button>` : ''}${g ? `<button class="btn soft" data-go="${pool.base}/luot-np">Lướt ngữ pháp</button>` : ''}`)}
-      ${step('Học thẻ', round.length ? `${c.new} mục chưa biết, mục hay gặp học trước.` : w + g && !pool.saved ? 'Lướt qua trước để biết cần học gì.' : 'Không còn mục nào chưa biết.',
+      ${step('Học thẻ', round.length ? `${c.new} mục chưa biết, mục hay gặp học trước. Mỗi ngày một lượt là đủ, không cần học hết mới xem phim.` : w + g && !pool.saved ? 'Lướt qua trước để biết cần học gì.' : 'Không còn mục nào chưa biết.',
         `${round.length ? `<button class="btn play" data-go="${pool.base}/the">Học ${round.length} thẻ</button>` : ''}${due ? `<button class="btn soft" data-go="/on">Ôn ${due} thẻ đến hạn</button>` : ''}`)}
       ${pool.id ? step('Xem phim', 'Từ đã biết không hiện nghĩa nữa, từ đang học có màu vàng.', `<button class="btn soft" data-do="watch"><svg><use href="#i-play"/></svg>Xem tập này</button>`) : ''}
     </ol>
@@ -218,9 +220,10 @@ function startSkim(pool, gram) {
 }
 function drawSkim() {
   const p = page, part = p.list.slice(p.at, p.at + PAGE_SIZE), what = p.gram ? 'mẫu' : 'từ';
+  const got = p.gram ? 0 : p.list.slice(0, p.at).filter((x) => p.pick.has(x.k)).length;      // enough for a round: say so, 300 words in one go is no fun
   if (!part.length) { skimEnd(); return; }
   draw(`<div class="st skim"><header class="st-head">${backBtn(true)}<div><h1>Chạm ${what} cậu chưa biết</h1>
-      <p class="muted">${what[0].toUpperCase() + what.slice(1)} không chạm được tính là đã biết.</p></div>
+      <p class="muted">${got >= NEW_WORDS ? `Đã có ${got} từ chưa biết, đủ cho hôm nay. <button class="known" data-do="learn">Học luôn</button>` : `${what[0].toUpperCase() + what.slice(1)} không chạm được tính là đã biết.`}</p></div>
       <button class="btn small ${p.show ? 'on' : ''}" data-do="show" aria-pressed="${p.show}">Hiện nghĩa</button></header>
     <div class="tiles ${p.gram ? 'g' : ''} ${p.show ? 'show' : ''}">${part.map((x) => `<button class="tile" data-pick="${esc(x.k)}" aria-pressed="${p.pick.has(x.k)}">
       <span class="tr">${esc(x.r)}</span><b lang="ja">${esc(x.b)}</b><span class="tm">${esc(isGrammar(x.k) ? x.m : shortMeaning(x.m))}</span>${x.hv ? `<span class="tm hv">${esc(x.hv)}</span>` : ''}</button>`).join('')}</div>
@@ -235,24 +238,32 @@ function skimCount() {
   study.querySelector('[data-do=skim-next]').textContent = n ? `Tiếp, ${n} chưa biết` : 'Biết hết, tiếp';
 }
 function skimEnd() {
-  const p = page, n = p.pick.size;
+  const p = page, n = p.pick.size, gram = p.gram ? 0 : p.items.filter((x) => isGrammar(x.k) && statusOf(x.k) === 'unseen').length;
   page = { ...p, kind: 'end' };
-  draw(`<div class="st end"><h1>Đã lướt xong ${p.list.length} ${p.gram ? 'mẫu ngữ pháp' : 'từ'}</h1><p class="muted">${n ? `${n} ${p.gram ? 'mẫu' : 'từ'} chưa biết đang chờ học.` : 'Cậu biết hết rồi.'}</p>
-    <div class="row0">${newRound(p.items).length ? `<button class="btn play" data-do="learn">Học luôn ${newRound(p.items).length} thẻ</button>` : ''}<button class="btn soft" data-do="up">Quay lại</button></div></div>`);
+  draw(`<div class="st end"><h1>Đã lướt xong ${p.list.length} ${p.gram ? 'mẫu ngữ pháp' : 'từ'}</h1><p class="muted">${n ? `${n} ${p.gram ? 'mẫu' : 'từ'} chưa biết.${n > NEW_WORDS ? ' Không cần học hết mới xem phim: mỗi ngày một lượt, từ hay gặp học trước.' : ''}` : 'Cậu biết hết rồi.'}</p>
+    <div class="row0">${newRound(p.items).length ? `<button class="btn play" data-do="learn">Học luôn ${newRound(p.items).length} thẻ</button>` : ''}${gram ? `<button class="btn soft" data-do="skim-gram">Lướt ${gram} mẫu ngữ pháp</button>` : ''}<button class="btn soft" data-do="up">Quay lại</button></div></div>`);
 }
 
 // ---------- cards ----------
 function startCards(o) {
-  page = { kind: 'cards', ...o, queue: [...o.items], total: o.items.length, done: 0, again: new Set(), open: false };
+  page = { kind: 'cards', ...o, queue: [...o.items], total: o.items.length, done: 0, again: new Set(), open: false, undo: null };
   if (!page.total) { cardsEnd(); return; }
   drawCard();
+}
+const undoBtn = (p) => (p.undo ? '<button class="btn small" data-do="undo" title="Lấy lại thẻ vừa chấm (phím Z)">Hoàn tác</button>' : '');
+// a wrong tap on the last card: the card comes back, open, as it was before
+function undo() {
+  const p = page, u = p?.undo; if (!u) return;
+  state.learn[u.k] = u.entry ? { ...u.entry, ts: Date.now() } : { del: 1, ts: Date.now() }; changed();
+  page = { ...p, kind: 'cards', queue: u.queue, done: u.done, again: u.again, undo: null };
+  drawCard().then(() => { if (page?.kind === 'cards' && page.queue[0]?.k === u.k) flip(); });
 }
 async function drawCard() {
   const p = page, it = p.queue[0], me = studyRun;
   if (!it) { cardsEnd(); return; }
   clipStop();
   p.open = false; p.sent = null;
-  draw(`<div class="st cards"><header class="st-head">${backBtn(true)}<div class="bar"><i style="width:${(100 * p.done) / p.total}%"></i></div><span class="muted small">${p.done}/${p.total}</span></header>
+  draw(`<div class="st cards"><header class="st-head">${backBtn(true)}<div class="bar"><i style="width:${(100 * p.done) / p.total}%"></i></div><span class="muted small">${p.done}/${p.total}</span>${undoBtn(p)}</header>
     <article class="fc" data-do="flip"><p class="fc-top">${it.lv ? `<span class="chip">${it.lv}</span>` : ''}${isGrammar(it.k) ? '<span class="chip dim">Ngữ pháp</span>' : ''}</p>
       <div class="fc-w ${isGrammar(it.k) ? 'g' : ''}" lang="ja"><span class="fc-r"></span><b>${esc(it.b)}</b><span class="hv"></span></div>
       <div class="fc-m"></div><div class="fc-s ja" lang="ja"></div><div class="fc-v vi"></div><div class="fc-clip"></div></article>
@@ -284,18 +295,19 @@ function flip() {
 }
 function grade(how) {
   const p = page; if (p?.kind !== 'cards' || !p.open) return;
+  p.undo = { k: p.queue[0].k, entry: state.learn[p.queue[0].k], queue: [...p.queue], done: p.done, again: new Set(p.again) };
   const it = p.queue.shift();
   if (how === 'known') setLearn([[it.k, { k: 1 }]]); else answer(it, how === 'yes');
   if (how === 'no') { p.again.add(it.k); p.queue.splice(Math.min(3, p.queue.length), 0, it); } else p.done++;
   drawCard();
 }
 function cardsEnd() {
-  const p = page, more = p.review ? 0 : newRound(p.all).length;
+  const p = page, more = p.review ? 0 : newRound(p.all).length, today = learnedToday();
   page = { ...p, kind: 'end' };
   draw(`<div class="st end"><h1>${p.total ? `Xong ${p.total} thẻ` : p.review ? 'Hôm nay không còn thẻ cần ôn' : 'Chưa có thẻ nào để học'}</h1>
-    <p class="muted">${!p.total ? (p.review ? 'Thẻ đã học sẽ quay lại khi đến hạn.' : 'Lướt qua trước rồi chạm những từ chưa biết.') : `${p.again.size ? `${p.again.size} thẻ phải hỏi lại. ` : ''}${p.review ? 'Mai lại ghé nhé.' : 'Mai web sẽ hỏi lại các thẻ này.'}`}</p>
+    <p class="muted">${!p.total ? (p.review ? 'Thẻ đã học sẽ quay lại khi đến hạn.' : 'Lướt qua trước rồi chạm những từ chưa biết.') : `${p.again.size ? `${p.again.size} thẻ phải hỏi lại. ` : ''}${p.review ? 'Mai lại ghé nhé.' : `Mai web sẽ hỏi lại các thẻ này.${today >= NEW_WORDS ? ` Hôm nay đã học ${today} thẻ mới, đủ rồi, xem phim thôi.` : ''}`}`}</p>
     <div class="row0">${p.id && p.total ? '<button class="btn play" data-do="watch"><svg><use href="#i-play"/></svg>Xem tập này</button>' : ''}${more ? `<button class="btn soft" data-do="learn">Học thêm ${more} thẻ</button>` : ''}
-      <button class="btn soft" data-do="up">Quay lại</button></div></div>`);
+      <button class="btn soft" data-do="up">Quay lại</button>${undoBtn(p)}</div></div>`);
 }
 
 // ---------- the scene of a sentence: one small video, kept while the cards stay in the same episode ----------
@@ -374,7 +386,12 @@ study.addEventListener('click', (ev) => {
   else if (act === 'clip') playClip();
   else if (act === 'watch') watch(page.s, page.id);
   else if (act === 'anki') poolToAnki(page, b);
-  else if (act === 'learn') { history.replaceState(history.state, '', `#hoc${page.base}/the`); route(); }
+  else if (act === 'undo') undo();
+  else if (act === 'skim-gram') { history.replaceState(history.state, '', `#hoc${page.base}/luot-np`); route(); }
+  else if (act === 'learn') {
+    if (page.kind === 'skim') setLearn(skimPart().filter((x) => page.pick.has(x.k)).map((x) => [x.k, { n: 1 }]));      // left in the middle of a page: only what was tapped
+    history.replaceState(history.state, '', `#hoc${page.base}/the`); route();
+  }
   else if (act === 'show') { page.show = !page.show; drawSkim(); }
   else if (act === 'skim-prev') { page.at = Math.max(0, page.at - PAGE_SIZE); drawSkim(); }
   else if (act === 'skim-next') {
@@ -384,7 +401,9 @@ study.addEventListener('click', (ev) => {
 });
 document.addEventListener('keydown', (e) => {
   if (view !== 'study' || e.target.matches('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.sheet:not([hidden])')) return;
-  const act = page?.kind === 'cards' ? { ' ': flip, enter: flip, 1: () => grade('no'), 2: () => grade('yes'), 3: () => grade('known') }[e.key.toLowerCase()] : null;
+  const act = page?.kind === 'cards' ? { ' ': flip, enter: flip, 1: () => grade('no'), 2: () => grade('yes'), 3: () => grade('known'), z: undo }[e.key.toLowerCase()]
+    : page?.kind === 'skim' ? { arrowright: () => study.querySelector('[data-do=skim-next]').click(), arrowleft: () => study.querySelector('[data-do=skim-prev]').click() }[e.key.toLowerCase()]
+      : page?.kind === 'end' && e.key.toLowerCase() === 'z' ? undo : null;
   if (act && !([' ', 'Enter'].includes(e.key) && e.target.closest('button'))) { e.preventDefault(); act(); }
   else if (e.key === 'Escape' && page?.kind !== 'home') studyUp();
 });
