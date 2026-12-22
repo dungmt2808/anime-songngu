@@ -24,6 +24,7 @@ Tính năng:
 
 ```
 tools/player/
+  collect_upload.py  gom mọi file cần upload vào một thư mục
   build_data.py   tạo dữ liệu cho web (tách từ, furigana, từ vựng) từ các file .ja.srt
   serve.py        máy chủ nhỏ để xem ngay trên máy tính / qua Wi-Fi
   web/            mã của trang web (không chứa phim hay phụ đề)
@@ -78,6 +79,14 @@ Upload **cả thư mục** `Doraemon-SongNgu`, gồm video `.mp4`, các file `.s
 `build_data.py` bỏ các ký hiệu của đài (`→ ⚞ ⚟ ≫ ≪`) khỏi chữ hiện trên web. File `.srt` và `vi.tsv` vẫn giữ nguyên.
 
 `--only-vi` bỏ qua các tập chưa có `.vi.srt`, để web không hiện tập chưa dịch và chưa upload.
+
+**Gom file cần upload vào một thư mục** (chạy trong `tools/player`, sau `build_data.py`):
+
+```bash
+python3.11 collect_upload.py ../../Doraemon-SongNgu ../../Upload-Drive --series Doraemon
+```
+
+`Upload-Drive/` chỉ chứa video và dữ liệu mới hoặc đã đổi so với đợt trước. Khi đợt trước đã lên Drive hết, thêm `--new` để dọn thư mục rồi gom đợt mới. Video trong đó là hard link: không tốn thêm ổ cứng, xoá đi không mất bản gốc.
 
 Khi chạy lại `build_data.py` (thêm vietsub, thêm nghĩa từ) thì chỉ cần upload lại các file `.json`, không phải upload lại video:
 ```bash

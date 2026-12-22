@@ -31,7 +31,7 @@ The user asked to translate **in this session** (no API key, no paid API). Do no
    ```
    python3.11 build_data.py ../../<Series>-SongNgu --series <Series> --report <subsync report.json> --only-vi
    ```
-   Then tell the user to re-upload `*.sub.json` and `<Series>.index.json` to Drive, choosing **Replace**.
+   Then run `python3.11 collect_upload.py ../../<Series>-SongNgu ../../Upload-Drive --series <Series>`: it puts everything the user has to upload (videos too) into `Upload-Drive/`. Add `--new` only when the user has uploaded the previous batch: it empties the folder first. Tell them to upload the whole folder, choosing **Replace**.
 7. Spot-check: print 2 random JA/VI pairs per episode and confirm they match.
 
 ## Style
