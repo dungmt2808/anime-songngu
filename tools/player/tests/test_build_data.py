@@ -54,6 +54,38 @@ class OnlyTranslated(unittest.TestCase):
         self.assertEqual(self.build('--only-vi'), (['0001'], False))
 
 
+class StudyFields(unittest.TestCase):
+    def test_episode_count_usual_spelling_and_grammar_examples(self):
+        with tempfile.TemporaryDirectory() as d:
+            for n, texts in ((1, ['すっごいね', 'すごい人だ', 'すごい雨だ']), (2, ['すごい猫だよ', '猫を食べてしまった'])):
+                with open(os.path.join(d, f'Demo-000{n}.ja.srt'), 'w', encoding='utf-8') as f:
+                    f.write('\n'.join(f'{i}\n00:00:0{i},000 --> 00:00:0{i},900\n{t}\n' for i, t in enumerate(texts, 1)))
+            with contextlib.redirect_stdout(io.StringIO()):
+                build_data.main([d, '--series', 'Demo'])
+            with open(os.path.join(d, 'Demo.vocab.json'), encoding='utf-8') as f:
+                v = {w['b']: w for w in json.load(f).values()}
+            with open(os.path.join(d, 'Demo.index.json'), encoding='utf-8') as f:
+                g = json.load(f)['grammar']
+        self.assertEqual((v['すごい']['e'], v['すごい']['n']), (2, 4))
+        self.assertEqual(v['猫']['e'], 1)
+        self.assertNotIn('e', v['を'])                                 # a particle is nothing to learn as a word
+        self.assertEqual(g['te_shimau']['ex'], [['0002', 1]])
+
+
+class HanViet(unittest.TestCase):
+    def test_reading_of_a_word(self):
+        path = os.path.join(os.path.dirname(JLPT), 'hanviet.tsv')
+        t = build_data.read_meanings(path)
+        hv = lambda w: build_data.han_viet(t, w)
+        self.assertEqual([hv(w) for w in ('宿題', '食べ物', '人々', 'する')], ['túc đề', 'thực vật', 'nhân nhân', ''])
+        self.assertEqual([hv(w) for w in ('音楽', '楽しい', '社長', '長い', '使う', '天使')],       # the reading depends on the word
+                         ['âm nhạc', 'lạc', 'xã trưởng', 'trường', 'sử', 'thiên sứ'])
+        self.assertEqual(hv('申し込み'), 'thân')                      # 込 was made in Japan: no reading
+        with open(path, encoding='utf-8') as f:
+            rows = [ln.split('\t')[0] for ln in f if not ln.startswith('#')]
+        self.assertEqual(len(rows), len(set(rows)))
+
+
 class JlptLevel(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

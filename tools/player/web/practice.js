@@ -90,7 +90,7 @@ function checkDictation(reveal = false) {
   const best = b.score > a.score ? { ...b, text: tg.surface } : { ...a, text: tg.reading };
   const pct = Math.round(best.score * 100);
   const marked = [...best.text].map((c, k) => `<span class="${best.ok[k] ? 'ok' : 'miss'}">${esc(c)}</span>`).join('');
-  $('#dict-result').innerHTML = (reveal && !input ? '' : `<div>${marked}</div>`) + `<div class="answer ja">${lineHTML(line, pi)}</div>`;
+  $('#dict-result').innerHTML = (reveal && !input ? '' : `<div>${marked}</div>`) + `<div class="answer ja" lang="ja">${lineHTML(line, pi)}</div>`;
   if (!(reveal && !input)) {
     $('#dict-score').textContent = pct >= 95 ? `${pct}% Chuẩn!` : `${pct}%`;
     $('#dict-score').className = 'badge ' + (pct >= 80 ? 'good' : 'bad');

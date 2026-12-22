@@ -13,18 +13,19 @@ function shortMeaning(m) {
   if (s.length > 18) s = s.slice(0, s.lastIndexOf(' ', 17) > 6 ? s.lastIndexOf(' ', 17) : 17) + '…';
   return s;
 }
+const isStudyWord = (t) => !!t.l && !t.sp && !t.pn && CONTENT_POS.has(t.c) && !NO_GLOSS.has(t.c);
 function wordGloss(t) {
-  if (!t.l || t.sp || t.pn || !CONTENT_POS.has(t.c) || NO_GLOSS.has(t.c)) return '';
+  if (!isStudyWord(t) || isKnown(t.l)) return '';
   const v = vocab[ep?.series]?.[t.l];
   if (!v?.m) return '';
-  if (v.lv && 5 - v.lv < rank(settings.level)) return '';      // lv 5 = N5: easier than the chosen level
+  if (v.lv && 5 - v.lv < rank(settings.level) && !isLearning(t.l)) return '';      // lv 5 = N5: easier than the chosen level
   return shortMeaning(v.m);
 }
 // grammar patterns to underline: at or above the level, no two on the same word (harder, then longer wins)
 function glossGroups(line) {
   const defs = grammarDefs(), min = rank(settings.level);
   const cand = (line.gs || []).map(([id, a, b]) => ({ id, a, b, d: defs[id] }))
-    .filter((g) => g.d && rank(g.d.level) >= min && !line.t.slice(g.a, g.b).some((t) => t.br))
+    .filter((g) => g.d && (rank(g.d.level) >= min || isLearning('g:' + g.id)) && !isKnown('g:' + g.id) && !line.t.slice(g.a, g.b).some((t) => t.br))
     .sort((x, y) => rank(y.d.level) - rank(x.d.level) || (y.b - y.a) - (x.b - x.a) || x.a - y.a);
   const used = new Set(), out = [];
   for (const g of cand) {
@@ -79,11 +80,11 @@ function glossHTML(line, li) {
     if (!open && !surf(tok).trim()) { out += esc(surf(tok)); return; }      // a space stands between the pieces: inside one it would shrink
     if (!open) { out += '<span class="gc">'; open = true; }
     const g = start.get(ti);
-    if (g) out += `<span class="gg" data-g="${esc(g.id)}">${settings.gram === 'bubble' ? '' : label('ggm', g.d.short || g.d.name)}`;
+    if (g) out += `<span class="gg" data-g="${esc(g.id)}">${settings.gramStyle === 'bubble' ? '' : label('ggm', g.d.short || g.d.name)}`;
     const inner = tok.p.map(([txt, rb]) => (rb ? `<ruby>${esc(txt)}<rt>${esc(rb)}</rt></ruby>` : esc(txt))).join('');
     const word = tok.sp ? `<span class="sp">${inner}</span>` : tok.l ? `<span class="w" data-l="${li}" data-t="${ti}">${inner}</span>` : inner;
     const m = quiet.has(ti) ? '' : wordGloss(tok);
-    out += `<span class="gt">${m ? label('gm', m) : ''}${word}</span>`;
+    out += `<span class="gt">${m ? label(isLearning(tok.l) ? 'gm lrn' : 'gm', m) : ''}${word}</span>`;
     if (ends.has(ti)) out += '</span>';
   });
   close();
@@ -172,13 +173,15 @@ document.fonts?.addEventListener?.('loadingdone', placeLabels);
 
 // ---------- grammar card ----------
 let gramWasPlaying = false;
-function openGrammar(id) {
-  const d = grammarDefs()[id]; if (!d) return;
+function openGrammar(id, s = ep?.series) {
+  const d = grammarDefs(s)[id]; if (!d) return;
+  $('#gram').dataset.g = id;
+  $('#g-known').textContent = isKnown('g:' + id) ? 'Hiện nghĩa lại' : 'Đã thuộc';
   $('#g-name').textContent = d.name;
   $('#g-level').textContent = d.level;
   $('#g-short').textContent = d.short || '';
   $('#g-vi').textContent = d.vi;
-  $('#g-count').textContent = d.n ? `Gặp ${d.n} câu trong ${ep.series}` : '';
+  $('#g-count').textContent = d.n ? `Gặp ${d.n} câu trong ${s}` : '';
   gramWasPlaying = !video.paused;
   if (settings.pausePopup) video.pause();
   showLayer('gram');
@@ -191,9 +194,9 @@ function closeGrammar() {
 $('#g-close').onclick = closeGrammar;
 $('#gram').addEventListener('click', (e) => { if (e.target.id === 'gram') closeGrammar(); });
 $('#subs').addEventListener('click', (e) => {
-  const g = e.target.closest(settings.gram === 'bubble' ? '.gg' : '.ggm'); if (!g) return;
+  const g = e.target.closest(settings.gramStyle === 'bubble' ? '.gg' : '.ggm'); if (!g) return;
   e.stopPropagation();
-  if (settings.gram === 'bubble') openBubble(g, e.target.closest('.w')); else openGrammar(g.closest('[data-g]').dataset.g);
+  if (settings.gramStyle === 'bubble') openBubble(g, e.target.closest('.w')); else openGrammar(g.closest('[data-g]').dataset.g);
 }, true);
 
 // ---------- grammar bubble (⚙ → Ngữ pháp → Bong bóng): only the underline stays on screen, a tap shows the meaning ----------
@@ -239,8 +242,8 @@ document.addEventListener('pointerdown', (e) => {
 
 // ---------- level picker (⚙) ----------
 function renderLevel() {
-  $$('#s-gram [data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === settings.gram));
-  $('#s-gram-hint').textContent = settings.gram === 'bubble' ? 'Chỉ gạch chân tím. Bấm vào chỗ gạch để xem nghĩa.' : 'Nghĩa ngữ pháp luôn hiện dưới câu.';
+  $$('#s-gram [data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === settings.gramStyle));
+  $('#s-gram-hint').textContent = settings.gramStyle === 'bubble' ? 'Chỉ gạch chân tím. Bấm vào chỗ gạch để xem nghĩa.' : 'Nghĩa ngữ pháp luôn hiện dưới câu.';
   $$('#s-level [data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === settings.level));
   const i = rank(settings.level);
   $('#s-level-hint').textContent = i === 0 ? 'Hiện nghĩa mọi từ.'
@@ -248,9 +251,9 @@ function renderLevel() {
 }
 $('#s-gram').onclick = (e) => {
   const b = e.target.closest('[data-v]'); if (!b) return;
-  settings.gram = b.dataset.v; saveSettings(); renderLevel(); shown = -2;
+  settings.gramStyle = b.dataset.v; saveSettings(); renderLevel(); shown = -2;
 };
 $('#s-level').onclick = (e) => {
   const b = e.target.closest('[data-v]'); if (!b) return;
-  settings.level = b.dataset.v; saveSettings(); renderLevel(); shown = -2;
+  settings.level = b.dataset.v; saveSettings(); renderLevel(); shown = -2; refreshStudy();
 };

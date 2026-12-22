@@ -6,10 +6,18 @@ Tính năng:
 - **Xem:** phụ đề Nhật có furigana và tiếng Việt (khi có `.vi.srt`), bấm vào từ để mở bảng từ, bấm vào câu để tua, nút dừng sau mỗi câu, chỉnh tốc độ.
 - **Chỉnh phụ đề sớm/muộn** bằng nút `−` `+` hoặc phím `[` `]`, mỗi lần 0.5 giây. Mỗi tập lưu một độ lệch riêng.
 - **Nghĩa dưới từng từ:** bấm nút **Nghĩa** (phím `G`, hoặc nút *Nghĩa* trên thanh nhỏ khi xoay ngang điện thoại). Furigana nằm trên, nghĩa tiếng Việt ngắn nằm dưới từng từ.
-  - Mẫu ngữ pháp được gạch tím, có nghĩa ngắn ở dưới. Bấm vào để xem giải thích đầy đủ.
-  - Hai kiểu hiện ngữ pháp, chọn ở **⚙ → Nghĩa dưới từng từ → Ngữ pháp**: *Nhãn dưới câu* (nghĩa luôn hiện) hoặc *Bong bóng* (chỉ gạch chân tím, bấm vào thì bong bóng hiện nghĩa).
+  - Mẫu ngữ pháp được gạch tím. Bấm vào để xem nghĩa và giải thích.
+  - Hai kiểu hiện ngữ pháp, chọn ở **⚙ → Nghĩa dưới từng từ → Ngữ pháp**: *Bong bóng* (mặc định: chỉ gạch chân tím, bấm vào thì bong bóng hiện nghĩa) hoặc *Nhãn dưới câu* (nghĩa luôn hiện).
   - Chọn cấp ở **⚙ → Nghĩa dưới từng từ**. Ví dụ chọn N4 thì từ và ngữ pháp N5 được ẩn, chỉ hiện từ N4 trở lên và từ không có trong danh sách JLPT. Tên riêng và câu cảm thán không có nghĩa ở dưới.
 - **Phân tích:** câu đang nói được tách thành từng từ (cách đọc, từ loại, dạng chia). Có thêm các mẫu ngữ pháp tìm tự động (96 mẫu văn nói từ N5 đến N2, xem `grammar.py`), kèm giải thích tiếng Việt và số câu trong cả bộ có mẫu đó.
+- **Học (trang Học, hoặc nút *Học từ* trong thẻ của tập):** học từ và ngữ pháp của một tập trước khi xem.
+  - *Lướt*: mỗi trang 12 ô, chạm những gì chưa biết. Ô không chạm được tính là đã biết. Từ đã từng tra được đánh dấu sẵn. Mỗi từ chỉ lướt một lần cho cả bộ phim.
+  - *Học thẻ*: mỗi lượt 10 từ và 2 mẫu ngữ pháp chưa biết, thứ lặp lại nhiều trong tập và gặp ở nhiều tập đứng trước. Thẻ có câu trong phim và nút *Xem cảnh này*. Phím: `Space` lật, `1` quên, `2` nhớ, `3` đã thuộc.
+  - *Ôn*: thẻ quay lại sau 1, 3, 7, 16, 35, 90 ngày. Quên thì học lại từ đầu. Số thẻ đến hạn hiện cạnh chữ *Học*. Ngày mới bắt đầu lúc 4 giờ sáng.
+  - Khi xem phim ở chế độ Nghĩa: từ đã biết không hiện nghĩa, từ đang học có màu vàng. Đổi bằng nút *Đã thuộc* trong bảng từ, thẻ ngữ pháp hoặc bong bóng.
+  - Từ chỉ có trong một tập, hoặc không có trong danh sách JLPT, chỉ được đưa vào khi tập đó nói từ 4 lần trở lên, hoặc khi đã bấm ☆.
+  - Ngoài từng tập còn có bộ *N5* đến *N1* và *Từ đã lưu*. Bộ nào cũng xuất được sang Anki.
+- **Âm Hán Việt:** từ viết bằng chữ Hán có thêm âm Hán Việt (勉強 = MIỄN CƯỠNG) trong bảng từ, tab Phân tích, Sổ tay, thẻ học và cột cuối của file Anki. Dữ liệu ở `tools/player/meanings/hanviet.tsv`: mỗi chữ một âm chính, thêm dòng riêng cho từ đọc khác (音楽 = âm nhạc).
 - **Sổ tay:**
   - *Đã lưu*: những từ cậu bấm ☆;
   - *Đã tra*: tự lưu mọi từ cậu đã bấm vào;
@@ -178,5 +186,6 @@ Mã đăng nhập không rời khỏi trình duyệt.
   ```
   Tuỳ chọn `+faststart` còn giúp video trên Drive bắt đầu phát nhanh hơn.
 - Tách từ dùng UniDic (`fugashi`). Đôi khi nó tách tên riêng hơi lạ, ví dụ `のび太` hay `ドラえも～ん`.
+- Trang Học dùng thêm hai trường do `build_data.py` tạo: `e` trong `*.vocab.json` (số tập có từ đó) và `ex` của mỗi mẫu ngữ pháp trong `*.index.json` (câu ví dụ).
 - Nghĩa tiếng Việt của từ nằm ở `tools/player/meanings/vi.tsv` (dạng `lemma|reading<TAB>nghĩa`). `build_data.py` gộp file này vào `*.vocab.json` (trường `m`) mỗi lần build, nên build lại không mất nghĩa. Hiện có khoảng 7.000 từ: mọi từ xuất hiện ≥ 5 lần, cộng các từ N3–N1 và từ ngoài danh sách JLPT để chế độ *Nghĩa* có chữ dưới từ khó. Từ chưa có nghĩa vẫn bấm được để mở Mazii. Muốn thêm nghĩa: thêm dòng vào file TSV rồi build lại. Nghĩa đầu tiên (trước dấu phẩy hoặc chấm phẩy) là chữ hiện dưới từ, nên viết nghĩa hay dùng nhất lên đầu.
 - Cấp JLPT của từ lấy từ `tools/player/meanings/jlpt.tsv` (8.047 từ). File này lấy từ [open-anki-jlpt-decks](https://github.com/jamsinclair/open-anki-jlpt-decks) (giấy phép MIT), dựa trên danh sách của Jonathan Waller ([tanos.co.uk](http://www.tanos.co.uk/jlpt/)). `build_data.py` ghi cấp vào `*.vocab.json` (trường `lv`: 5 = N5 … 1 = N1). Từ trong phụ đề được so theo cách viết và cách đọc, nên 終る/終わる hay お前/御前 vẫn khớp.

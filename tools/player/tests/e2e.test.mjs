@@ -128,6 +128,13 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     assert.equal(await cdp.eval("document.querySelector('#btn-signin').hidden"), true);
   });
 
+  await t.test('a long line in the list wraps, it does not widen the list', async () => {
+    const wide = await cdp.eval(`(() => { const ja = document.querySelector('#lines .ja'), old = ja.innerHTML; ja.textContent = '食べさせられていたらしいんだけどねえ'.repeat(3);
+      const li = [...document.querySelectorAll('#lines li')], box = document.querySelector('#tab-lines');
+      const r = [box.scrollWidth - box.clientWidth, li[0].querySelector('.fav').getBoundingClientRect().left - li[1].querySelector('.fav').getBoundingClientRect().left]; ja.innerHTML = old; return r; })()`);
+    assert.deepEqual(wide, [0, 0]);
+  });
+
   await t.test('bilingual subtitle follows the video time', async () => {
     await cdp.eval("video.pause(); video.currentTime = 3.0; true");
     // text without the furigana (<rt>) that sits inside the Japanese line
@@ -309,6 +316,8 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.waitFor("ep.id === '0002' && loaded === 'Demo/0002' && video.readyState >= 1", 'episode 2');
     const at = async (sec) => { await cdp.eval(`video.pause(); video.currentTime = ${sec}; shown = -2; true`); await sleep(300); };
     const texts = (sel) => cdp.eval(`[...document.querySelectorAll('#subs ${sel}')].map((e) => e.textContent)`);
+    assert.equal(await cdp.eval('settings.gramStyle'), 'bubble');       // what a new visitor gets; the labels first:
+    await cdp.eval("document.querySelector('#s-gram [data-v=label]').click(); true");
     await cdp.eval("settings.level = 'N4'; saveSettings(); document.querySelector('#btn-gloss').click(); true");
     await cdp.waitFor("document.body.classList.contains('gloss') && document.querySelector('#btn-gloss').classList.contains('on')", 'Nghĩa on');
     await at(3.5);                                           // ドラ焼き食べよう！
@@ -562,6 +571,60 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.waitFor('!video.error && video.readyState >= 1 && video.currentTime >= 3.9', 'play button tries again');
     await cdp.eval("video.pause(); src = local; true");
     for (let i = errors.length; i--;) if (errors[i].includes('gone.webm')) errors.splice(i, 1);      // the 404 of this test
+  });
+
+  await t.test('learn: skim, cards, review, and what it changes under the subtitles', async () => {
+    const q = (s) => `document.querySelector('${s}')`, click = (s) => cdp.eval(`${q(s)}.click(); true`);
+    await cdp.eval("state.learn = {}; state.words = {}; state.history = {}; settings.level = 'N5'; settings.gloss = true; changed(); src = local; setMode('watch'); openEpisode('Demo', '0001', 3); true");
+    await cdp.waitFor("video.readyState >= 1 && view === 'watch'", 'episode');
+    // the fixture has two episodes: its words are saved ones, so that they count
+    await cdp.eval("for (const l of ep.lines) l.t.forEach((t, ti) => { if (t.l === '宿題|しゅくだい' || t.l === '手伝う|てつだう') put('words', t.l, wordEntry(ep.lines.indexOf(l), ti)); }); go('study'); true");
+    await cdp.waitFor("document.querySelector('.st-due')", 'study home');
+    assert.equal(await cdp.eval("[getComputedStyle(document.querySelector('#home')).display, getComputedStyle(document.querySelector('#side')).display].join()"), 'none,none');
+    await cdp.eval("document.querySelector('#study .ep-card[data-ep=\"0001\"], [data-go=\"/luu\"]').click(); true");
+    await cdp.eval("goStudy('/Demo/0001'); true");
+    await cdp.waitFor("page?.kind === 'pool' && location.hash === '#hoc/Demo/0001'", 'episode page');
+    await cdp.eval("goStudy('/Demo/0001/luot-np'); true");
+    await cdp.waitFor("document.querySelectorAll('.tile').length > 0", 'skim page');
+    const [first, count] = await cdp.eval("[document.querySelector('.tile').dataset.pick, document.querySelectorAll('.tile').length]");
+    await click('.tile');
+    assert.match(await cdp.eval(`${q('[data-do=skim-next]')}.textContent`), /1 chưa biết/);
+    await click('[data-do=skim-next]');
+    assert.deepEqual(await cdp.eval(`[statusOf('${first}'), live('learn').filter(([, e]) => e.k).length, page.kind]`), ['new', count - 1, 'end']);
+    await click('[data-do=learn]');
+    await cdp.waitFor("page?.kind === 'cards' && page.sent && location.hash.endsWith('/the')", 'cards');
+    assert.equal(await cdp.eval('page.total'), 3);
+    assert.equal(await cdp.eval(`${q('.fc-m')}.textContent`), '');                          // the answer is not given away
+    await click('.st-foot [data-do=flip]');
+    assert.notEqual(await cdp.eval(`${q('.fc-m')}.textContent`), '');
+    await click('[data-do=clip]');
+    await cdp.waitFor('clip.isConnected && clip.currentTime > 0', 'the scene plays');
+    const forgot = await cdp.eval('page.queue[0].k');
+    await click('[data-do=no]');
+    assert.deepEqual(await cdp.eval("[page.queue.at(-1).k, page.queue.length, page.done]"), [forgot, 3, 0]);
+    for (let i = 0; i < 3; i++) { await cdp.eval("for (const key of [' ', '2']) document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); true"); }
+    assert.deepEqual(await cdp.eval('[page.kind, dueKeys().length]'), ['end', 0]);
+    await cdp.eval("for (const [k, e] of live('learn')) if (e.p) state.learn[k].d = dayNo(); changed(); true");
+    assert.equal(await cdp.eval(`${q('#due')}.textContent`), '3');
+    await cdp.eval("goStudy('/on'); true");
+    await cdp.waitFor("page?.kind === 'cards' && page.review && page.total === 3", 'review');
+    // back on the video: what is being learned is marked, "Đã thuộc" takes the meaning away
+    await cdp.eval("watch('Demo', '0001', { t: 3 }); true");
+    await cdp.waitFor("document.querySelectorAll('#sub-ja .lrn').length === 2", 'marked words');
+    await cdp.eval("video.pause(); video.currentTime = 3; document.querySelector('#sub-ja .w').click(); true");
+    await click('#w-known'); await cdp.eval('closePopup(); true');
+    await cdp.waitFor("document.querySelectorAll('#sub-ja .lrn').length === 1", 'no meaning for a known word');
+    // without the words there is nothing right to show or to grade: a message and a way to try again
+    await cdp.eval("state.learn = { '宿題|しゅくだい': { p: 1, d: dayNo(), s: 'Demo', ep: '0001', i: 0, ts: 1 }, 'x|x': { p: 1, d: 0, s: 'Gone', ts: 1 } }; changed(); true");
+    assert.equal(await cdp.eval('dueKeys().length'), 1);
+    await cdp.eval("window.__v = vocab.Demo; window.__j = src.json; delete vocab.Demo; src.json = () => Promise.reject(new Error('Failed to fetch')); goStudy('/on'); true");
+    await cdp.waitFor("document.querySelector('#study [data-do=retry]')", 'retry button');
+    assert.equal(await cdp.eval("document.querySelectorAll('.fc').length"), 0);
+    await cdp.eval("src.json = window.__j; true");
+    await click('[data-do=retry]');
+    await cdp.waitFor("page?.kind === 'cards' && page.queue.length === 1 && page.queue[0].m", 'cards after a retry');
+    for (let i = errors.length; i--;) if (errors[i].includes('at src.json (<anonymous>')) errors.splice(i, 1);      // the failure made above
+    await cdp.eval("state.learn = {}; state.words = {}; changed(); renderNotebook(); true");
   });
 
   await t.test('no network: said in plain words', async () => {

@@ -48,7 +48,7 @@
   <header id="topbar">
     <button id="btn-home" class="ib on-watch" title="Về trang chủ"><svg><use href="#i-back"/></svg></button>
     <a class="brand on-browse" href="#" id="brand">Song Ngữ</a>
-    <nav class="nav on-browse"><button data-view="home">Phim</button><button data-view="notebook">Sổ tay</button></nav>
+    <nav class="nav on-browse"><button data-view="home">Phim</button><button data-view="study">Học<span id="due" class="due"></span></button><button data-view="notebook">Sổ tay</button></nav>
     <div id="ep-title" class="ep-title"></div>
     <label class="search on-browse" title="Tìm tập"><svg><use href="#i-search"/></svg>
       <input id="search" type="search" placeholder="Tìm tên hoặc số tập" autocomplete="off" aria-label="Tìm tên hoặc số tập"></label>
@@ -61,6 +61,7 @@
   </header>
 
   <div id="home"><div class="home-wait"></div></div>
+  <div id="study"></div>
 
   <main id="main">
     <div id="stage">
@@ -93,10 +94,10 @@
       <div id="bubble" class="bubble" role="dialog" aria-labelledby="b-name" hidden>
         <div><b id="b-name"></b><span id="b-level" class="chip"></span></div>
         <p id="b-short"></p>
-        <div class="b-acts"><button id="b-more">Giải thích</button><button id="b-word"></button></div>
+        <div class="b-acts"><button id="b-more">Giải thích</button><button id="b-word"></button><button id="b-known">Đã thuộc</button></div>
       </div>
       <section id="subs" class="panel-watch" aria-live="polite">
-        <div id="sub-ja" class="ja"></div>
+        <div id="sub-ja" class="ja" lang="ja"></div>
         <div id="sub-vi" class="vi"></div>
         <button id="sub-edit" class="ib sub-edit" title="Sửa tiếng Việt câu này (E)"><svg><use href="#i-pen"/></svg></button>
       </section>
@@ -127,7 +128,7 @@
       <section id="shadow" class="panel-shadow">
         <div class="pr-head"><span id="sh-pos" class="muted small"></span><span class="grow"></span>
           <label class="chk"><input type="checkbox" id="sh-auto"> Tự động</label></div>
-        <div id="sh-ja" class="ja"></div>
+        <div id="sh-ja" class="ja" lang="ja"></div>
         <div id="sh-vi" class="vi"></div>
         <div class="sh-row">
           <button class="btn icon-btn" id="sh-model" title="Nghe mẫu"><svg><use href="#i-ear"/></svg>Nghe mẫu</button>
@@ -227,7 +228,8 @@
       <p id="d-meta" class="muted small"></p>
       <p id="d-desc" class="d-desc"></p>
       <div class="row0"><button class="btn soft" data-go="dictation"><svg><use href="#i-pen"/></svg>Chép chính tả</button>
-        <button class="btn soft" data-go="shadow"><svg><use href="#i-mic"/></svg>Shadowing</button></div>
+        <button class="btn soft" data-go="shadow"><svg><use href="#i-mic"/></svg>Shadowing</button>
+        <button class="btn soft" id="d-learn" title="Học từ và ngữ pháp của tập này trước khi xem"><svg><use href="#i-star"/></svg>Học từ</button></div>
     </div>
   </div>
 </div>
@@ -244,11 +246,13 @@
         <button id="w-close" class="ib" title="Đóng (Esc)"><svg><use href="#i-close"/></svg></button>
       </div>
     </header>
+    <p id="w-hv" class="hv" title="Âm Hán Việt"></p>
     <div id="w-meaning" class="w-meaning"></div>
     <div id="w-surface" class="muted small"></div>
     <div class="links">Tra:
       <a id="w-mazii" target="_blank" rel="noopener">Mazii</a>
       <a id="w-jisho" target="_blank" rel="noopener">Jisho</a>
+      <button id="w-known" class="known" title="Đã thuộc thì không hiện nghĩa dưới phụ đề nữa">Đã thuộc</button>
     </div>
     <h4>Trong phim</h4>
     <ul id="w-ex" class="examples"></ul>
@@ -261,7 +265,7 @@
       <div class="actions"><button id="e-prev" class="ib" title="Câu trước"><svg><use href="#i-back"/></svg></button>
         <button id="e-next" class="ib" title="Câu sau"><svg><use href="#i-fwd"/></svg></button>
         <button id="e-close" class="ib" title="Đóng, không lưu (Esc)"><svg><use href="#i-close"/></svg></button></div></header>
-    <div id="e-ja" class="ja"></div>
+    <div id="e-ja" class="ja" lang="ja"></div>
     <textarea id="e-text" rows="3" lang="vi" aria-label="Phụ đề tiếng Việt"></textarea>
     <p id="e-orig" class="muted small" hidden></p>
     <div class="row0"><button id="e-save" class="btn primary" title="Ctrl+Enter">Lưu</button>
@@ -277,6 +281,7 @@
     <p id="g-short" class="g-short"></p>
     <p id="g-vi" class="g-vi"></p>
     <p id="g-count" class="muted small"></p>
+    <button id="g-known" class="btn small"></button>
   </div>
 </div>
 
@@ -324,5 +329,6 @@
 <script src="edits.js"></script>
 <script src="gloss.js"></script>
 <script src="home.js"></script>
+<script src="learn.js"></script>
 </body>
 </html>

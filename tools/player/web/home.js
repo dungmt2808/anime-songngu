@@ -169,6 +169,7 @@ $('#detail').addEventListener('click', (ev) => {
   const go = ev.target.closest('[data-go]');
   if (!detail) return;
   const { s, e } = detail;
+  if (ev.target.closest('#d-learn')) { closeDetail(); goStudy(`/${s.series}/${e.id}`); return; }
   if (go) watch(s.series, e.id, { mode: go.dataset.go });
   else if (ev.target.closest('#d-play')) watch(s.series, e.id);
   else if (ev.target.closest('#d-again')) watch(s.series, e.id, { t: 0 });

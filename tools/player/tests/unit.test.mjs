@@ -18,7 +18,7 @@ test('merge: newest entry wins in each direction, deletions sync as tombstones',
   assert.equal(m.words.z.b, 'z');
   assert.equal(m.shifts['D/1'].v, 1);
   assert.equal(m.progress['D/1'].t, 5);
-  assert.deepEqual(Object.keys(m).sort(), ['edits', 'history', 'lines', 'progress', 'shifts', 'words']);
+  assert.deepEqual(Object.keys(m).sort(), ['edits', 'history', 'learn', 'lines', 'progress', 'shifts', 'words']);
   assert.equal(merge({ later: { a: { v: 1, ts: 1 } } }, b).later.a.v, 1);          // a collection this version does not know
   assert.equal(merge(null, b).words.z.b, 'z');
   assert.equal(merge({ words: { y: { b: 'mine', ts: 1 } } }, b).words.y.del, 1);   // newer deletion wins
@@ -69,6 +69,60 @@ test('saved words show the newest meaning, or the saved one until the word list 
   ev("var w = { s: 'D', m: 'cũ' }");
   assert.equal(ev("meaningOf('x|x', w)"), 'cũ');
   assert.equal(ev("vocab.D = { 'x|x': { m: 'mới' } }; meaningOf('x|x', w)"), 'mới');
+});
+
+const LEARN = [...PAGE, 'gloss.js', 'learn.js'];
+test('learning: a card comes back later and later, a forgotten one starts again, a word known by heart leaves', () => {
+  const { ctx, ev } = loadPage(LEARN);
+  ctx.__it = { k: '余計|よけい', s: 'D', ep: '0001', i: 3 };
+  const today = ev('dayNo()'), at = () => { const e = ev("state.learn['余計|よけい']"); return e.k ? 'known' : [e.p, e.d - today]; };
+  assert.equal(ev('statusOf(__it.k)'), 'unseen');
+  ev("state.words[__it.k] = { b: '余計', ts: 1 }"); assert.equal(ev('statusOf(__it.k)'), 'new');      // ☆ wants to be learned
+  const seen = [];
+  for (let n = 0; n < 7; n++) { ev('answer(__it, true)'); seen.push(at()); }
+  assert.deepEqual(seen, [[1, 1], [2, 3], [3, 7], [4, 16], [5, 35], [6, 90], 'known']);
+  ev('setLearn([[__it.k, { p: 4, d: 0 }]]); answer(__it, false)');
+  assert.deepEqual(at(), [0, 0]);
+  assert.deepEqual([...ev('dueKeys()')], ['余計|よけい']);
+  ev('answer(__it, true)'); assert.deepEqual([at(), ev('dueKeys().length')], [[1, 1], 0]);
+  const t = (h, m) => new Date(2026, 11, 22, h, m).getTime();
+  assert.equal(ev('dayNo')(t(3, 30)), ev('dayNo')(t(3, 30) - 5 * 36e5));         // 3:30 at night is still yesterday evening's day
+  assert.equal(ev('dayNo')(t(4, 30)), ev('dayNo')(t(3, 30)) + 1);
+});
+
+test('learning: what an episode offers, the most useful first', () => {
+  const { ctx, ev } = loadPage(LEARN);
+  const w = (l, c = '名詞', x = {}) => ({ p: [[l, '']], l, c, ...x });
+  const line = (...t) => ({ s: 0, e: 1, t, vi: 'x' });
+  ctx.__v = { 毎度: { m: 'mọi khi', lv: 3, e: 80 }, 易しい: { m: 'dễ', lv: 5, e: 80 }, 稀: { m: 'hiếm', lv: 1, e: 1 }, 大蛇: { m: 'rắn khổng lồ', e: 1 },
+    ジャイアン: { m: 'Jaian', e: 90 }, 無: { lv: 2, e: 9 }, 手: { m: 'tay', lv: 4, e: 2 } };
+  ctx.__d = { series: 'D', id: '0001', lines: [line(w('毎度'), w('易しい', '形容詞'), w('稀'), w('無')), line(w('大蛇'), w('ジャイアン', '名詞', { pn: 1 })),
+    ...Array.from({ length: 3 }, () => line(w('大蛇'))), { ...line(w('手', '動詞'), w('て', '助詞'), w('いる', '動詞')), gs: [['te_iru', 0, 3], ['te_iru', 0, 3], ['nn_da', 1, 2]] }] };
+  ctx.__s = [{ series: 'D', episodes: Array(100).fill({}), grammar: { te_iru: { name: '～ている', level: 'N5', short: 'đang…', vi: 'x' }, nn_da: { name: '～んだ', level: 'N4', short: 'y', vi: 'y' } } }];
+  ev("seriesList = __s; vocab = { D: __v }; settings.level = 'N4'");
+  const pool = () => JSON.parse(ev("JSON.stringify(episodePool('D', __d).map((x) => [x.k, x.n]))"));
+  // out: easier than N4, in this episode only, a name, no meaning. In: on no list but said four times
+  assert.deepEqual(pool(), [['毎度', 1], ['大蛇', 4], ['手', 1], ['g:nn_da', 1]]);
+  ev("state.words['稀'] = { b: '稀', ts: 1 }"); assert.ok(pool().some(([k]) => k === '稀'));            // saved: wanted all the same
+  ev("setLearn([['毎度', { k: 1 }], ['大蛇', { n: 1 }], ['手', { n: 1 }], ['g:nn_da', { n: 1 }]])");
+  assert.deepEqual([...ev("newRound(episodePool('D', __d)).map((x) => x.k)")].sort(), ['g:nn_da', '大蛇', '手', '稀'].sort());
+  assert.equal(ev("JSON.stringify(tally(episodePool('D', __d)))"), '{"known":1,"learning":0,"new":4,"unseen":0}');
+  // under the subtitles: a known word has no meaning, one being learned always has
+  ev("ep = { series: 'D' }; setLearn([['易しい', { p: 1, d: 9e9 }]])");
+  const g = (l, c) => ev('wordGloss')(w(l, c));
+  assert.deepEqual([g('毎度'), g('大蛇'), g('易しい', '形容詞')], ['', 'rắn khổng lồ', 'dễ']);
+  ctx.__l = ctx.__d.lines[5];
+  assert.equal(ev('glossGroups(__l).length'), 1);
+  ev("setLearn([['g:nn_da', { k: 1 }]])"); assert.equal(ev('glossGroups(__l).length'), 0);
+});
+
+test('learning: a sentence is found again when its line moved', async () => {
+  const { ctx, ev } = loadPage(LEARN);
+  ctx.__d = JSON.parse(JSON.stringify(ep1)); ctx.__d.id = '0001';
+  ev("epCache.set('Demo/0001', __d)");
+  const at = await ev("sentenceOf({ k: '手伝う|てつだう', s: 'Demo', ep: '0001', i: 3 }).then((x) => [x.line.s, x.from, x.to])");
+  assert.deepEqual([...at], [2.2, 2, 3]);
+  assert.equal(await ev("sentenceOf({ k: 'ない|x', s: 'Demo', ep: '0001', i: 0 })"), null);
 });
 
 test('full storage does not stop the player', () => {
@@ -148,7 +202,7 @@ test('Nghĩa mode: grammar underlines from the level, never two on one word, ins
   assert.deepEqual(groups(), [['kuse_ni', 4, 7]]);
   ev("settings.level = 'N2'");
   assert.deepEqual(groups(), []);
-  ev("settings.level = 'N5'");
+  ev("settings.level = 'N5'; settings.gramStyle = 'label'");
   const html = ev('glossHTML(__line, 0)');
   assert.equal((html.match(/class="gg"/g) || []).length, 2);
   assert.match(html, /<span class="ggm">vậy mà còn…<\/span>/);
@@ -208,9 +262,9 @@ test('Nghĩa mode, bubble style: patterns are underlined, no grammar label on sc
   const { ctx, ev } = loadPage([...PAGE, 'gloss.js']);
   ctx.__s = [{ series: 'Demo', grammar: { te_kuru: { name: '～てくる', level: 'N4', short: '…đến', vi: 'x' } } }];
   ctx.__l = { t: [{ p: [['て', '']], c: '助詞' }, { p: [['き', '']], c: '動詞' }], gs: [['te_kuru', 0, 2]] };
-  ev("seriesList = __s; ep = { series: 'Demo' }; vocab = { Demo: {} }; settings.level = 'N4'");
+  ev("seriesList = __s; ep = { series: 'Demo' }; vocab = { Demo: {} }; settings.level = 'N4'; settings.gramStyle = 'label'");
   assert.match(ev('glossHTML(__l, 0)'), /class="ggm"/);
-  const html = ev("settings.gram = 'bubble'; glossHTML(__l, 0)");
+  const html = ev("settings.gramStyle = 'bubble'; glossHTML(__l, 0)");
   assert.match(html, /class="gg" data-g="te_kuru"/); assert.doesNotMatch(html, /ggm/);
 });
 
@@ -281,13 +335,13 @@ test('text helpers: plain text, Anki furigana, HTML escaping, time format', () =
 test('Anki export: header lines, tab-separated, no tabs or newlines leaking from cells', () => {
   const { ctx, ev } = loadPage(PAGE);
   ev('download = (name, text, type) => { __dl = { name, text, type }; }');
-  const row = ev('wordRow')({ b: '宿題', r: 'しゅくだい', m: 'bài tập\tvề nhà', c: '名詞', ja: '<b>宿題</b>を…', furi: 'f', vi: 'Giúp\ntớ', s: 'Demo', ep: '0001', at: 2.2 });
+  const row = ev('wordRow')({ b: '宿題', r: 'しゅくだい', hv: 'túc đề', m: 'bài tập\tvề nhà', c: '名詞', ja: '<b>宿題</b>を…', furi: 'f', vi: 'Giúp\ntớ', s: 'Demo', ep: '0001', at: 2.2 });
   ev('exportList')('anki', [row], ev('WORD_COLS'), 'tu');
   const lines = ctx.__dl.text.split('\n');
   assert.equal(lines[0], '#separator:tab');
   assert.equal(lines[1], '#html:true');
-  assert.equal(lines[2], '#columns:Từ\tCách đọc\tNghĩa\tTừ loại\tCâu ví dụ\tCâu (furigana)\tDịch câu\tNguồn');
-  assert.deepEqual(lines[3].split('\t'), ['宿題', 'しゅくだい', 'bài tập về nhà', 'Danh từ', '<b>宿題</b>を…', 'f', 'Giúp tớ', 'Demo 0001 0:02']);
+  assert.equal(lines[2], '#columns:Từ\tCách đọc\tNghĩa\tTừ loại\tCâu ví dụ\tCâu (furigana)\tDịch câu\tNguồn\tHán Việt');
+  assert.deepEqual(lines[3].split('\t'), ['宿題', 'しゅくだい', 'bài tập về nhà', 'Danh từ', '<b>宿題</b>を…', 'f', 'Giúp tớ', 'Demo 0001 0:02', 'TÚC ĐỀ']);
   assert.match(ctx.__dl.name, /^tu-anki-\d{4}-\d\d-\d\d\.txt$/);
 });
 

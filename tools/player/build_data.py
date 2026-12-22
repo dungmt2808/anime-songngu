@@ -16,7 +16,7 @@ import os
 import re
 import sys
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import fugashi
 import pysubs2
@@ -26,6 +26,7 @@ import grammar
 KANJI = re.compile(r'[㐀-鿿々〆ヵヶ]')
 SPEAKER = re.compile(r'（[^（）]{1,15}）|\([^()]{1,15}\)')
 SKIP_POS = {'補助記号', '空白', '記号'}
+CONTENT_POS = {'名詞', '動詞', '形容詞', '形状詞', '副詞', '連体詞', '接続詞', '代名詞'}      # words to learn: same as isStudyWord() in gloss.js
 
 
 def hira(s):
@@ -269,6 +270,18 @@ def jlpt_level(jlpt, key, base):
     return max(found) if found else 0
 
 
+def han_viet(table, word):
+    """Sino-Vietnamese reading of a word written with kanji: 勉強 -> miễn cưỡng, 食べ物 -> thực vật. '' = none."""
+    if word in table:
+        return table[word]
+    out = []
+    for ch in word:
+        hv = out[-1] if ch == '々' and out else table.get(ch)
+        if hv:
+            out.append(hv)
+    return ' '.join(out)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('media_dir')
@@ -280,8 +293,10 @@ def main(argv=None):
                    help='TSV of Vietnamese word meanings merged into the vocab (field m)')
     p.add_argument('--jlpt', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'meanings', 'jlpt.tsv'),
                    help='TSV of JLPT word levels merged into the vocab (field lv: 5 = N5 … 1 = N1)')
+    p.add_argument('--hanviet', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'meanings', 'hanviet.tsv'),
+                   help='TSV of Sino-Vietnamese readings merged into the vocab (field hv)')
     a = p.parse_args(argv)
-    meanings = read_meanings(a.meanings)
+    meanings, hanviet = read_meanings(a.meanings), read_meanings(a.hanviet)
     jlpt = read_jlpt(a.jlpt)
     titles = read_titles(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'titles', a.series + '.tsv'))
 
@@ -298,14 +313,15 @@ def main(argv=None):
         sys.exit(f'no {a.series}-*.ja.srt in {a.media_dir}')
     episodes = []
     vocab = defaultdict(lambda: {'n': 0, 'r': '', 'b': '', 'ex': []})
-    gcount = defaultdict(int)
+    gcount, gex = defaultdict(int), defaultdict(list)
+    bases = defaultdict(Counter)
     for path in srts:
         name = os.path.basename(path)[:-len('.ja.srt')]          # Doraemon-0002
         ep_id = name[len(a.series) + 1:]
         ja = load_srt(path)
         vi_path = path[:-len('.ja.srt')] + '.vi.srt'
         vi = load_srt(vi_path) if os.path.exists(vi_path) else []
-        lines = []
+        lines, content = [], set()
         for idx, (s, e, text) in enumerate(ja):
             toks, gids, gspans = tk.line(text)
             line = {'s': round(s, 2), 'e': round(e, 2), 't': toks}
@@ -314,6 +330,8 @@ def main(argv=None):
                 line['gs'] = gspans
                 for g in gids:
                     gcount[g] += 1
+                    if len(gex[g]) < a.examples and all(x[0] != ep_id for x in gex[g]) and 6 <= len(text.replace('\n', '')) <= 30:
+                        gex[g].append([ep_id, idx])
             # Vietnamese line: the vi.srt cue that overlaps this line the most
             best, best_ov = None, 0.2
             for vs, ve, vt in vi:
@@ -326,15 +344,21 @@ def main(argv=None):
             seen = set()
             for t in line['t']:
                 lem = t.get('l')
-                if not lem or t.get('sp') or lem in seen:
+                if not lem or t.get('sp'):
+                    continue
+                if t['c'] in CONTENT_POS and 'pn' not in t:
+                    content.add(lem)
+                if lem in seen:
                     continue
                 seen.add(lem)
                 v = vocab[lem]
                 v['n'] += 1
                 v['r'] = v['r'] or t.get('r', '')
-                v['b'] = v['b'] or t.get('b', '')
+                bases[lem][t.get('b', '')] += 1
                 if len(v['ex']) < a.examples and all(x[0] != ep_id for x in v['ex']):   # spread over episodes
                     v['ex'].append([ep_id, idx])
+        for lem in content:
+            vocab[lem]['e'] = vocab[lem].get('e', 0) + 1          # episodes with it, as a word to learn (no particle, no name)
         video = next((os.path.basename(v) for v in glob.glob(os.path.join(glob.escape(a.media_dir), name + '.*'))
                       if os.path.splitext(v)[1].lower() in ('.mp4', '.mkv', '.webm', '.m4v')),
                      name + '.mp4')     # not on this computer any more: it is still on Drive under this name
@@ -351,10 +375,15 @@ def main(argv=None):
         defs = grammar.definitions()
         for g, d in defs.items():
             d['n'] = gcount.get(g, 0)
+            d['ex'] = gex.get(g, [])
         json.dump({'series': a.series, 'episodes': episodes, 'grammar': defs}, f, ensure_ascii=False, indent=0)
     for k, v in vocab.items():
+        v['b'] = bases[k].most_common(1)[0][0]             # as it is mostly written: すごい, not the すっごい of the first line
         if k in meanings:
             v['m'] = meanings[k]
+        hv = han_viet(hanviet, v['b'])
+        if hv:
+            v['hv'] = hv
         lv = jlpt_level(jlpt, k, v['b'])
         if lv:
             v['lv'] = lv

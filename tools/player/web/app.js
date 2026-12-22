@@ -27,12 +27,13 @@ const store = {
 const SUB_DEFAULTS = { subScale: 100, viScale: 100, jaColor: '#eef3fa', viColor: '#c9d6e8', subBox: 'none', subOutline: false, subPos: 10, barCollapsed: false };
 const JA_COLORS = ['#eef3fa', '#f5c84b', '#8cc8f5', '#ffb4c2', '#a8e6a1'];
 const VI_COLORS = ['#c9d6e8', '#eef3fa', '#f5c84b', '#8cc8f5', '#a8e6a1'];
-const settings = Object.assign({ ja: true, furi: true, vi: true, gloss: false, level: 'N4', gram: 'label', autopause: false, rate: 1, source: null,
+const settings = Object.assign({ ja: true, furi: true, vi: true, gloss: false, level: 'N4', gramStyle: 'bubble', autopause: false, rate: 1, source: null,
   pausePopup: true, mode: 'watch', nb: 'words', ...SUB_DEFAULTS }, store.get('settings', {}));
+delete settings.gram;            // the first version of gramStyle: saved as 'label' on every start, so it says nothing about the person's choice
 const saveSettings = () => store.set('settings', settings);
 
 // Every entry carries ts (last change). Deleting keeps {del: 1, ts} so the deletion syncs too.
-const COLLECTIONS = ['words', 'history', 'lines', 'shifts', 'progress', 'edits'];     // edits: see edits.js
+const COLLECTIONS = ['words', 'history', 'lines', 'shifts', 'progress', 'edits', 'learn'];     // edits: see edits.js, learn: see learn.js
 let state = Object.assign(Object.fromEntries(COLLECTIONS.map((c) => [c, {}])), store.get('state', {}));
 const live = (coll) => Object.entries(state[coll]).filter(([, v]) => !v.del);
 function put(coll, k, v) { state[coll][k] = { ...v, ts: Date.now() }; changed(); }
@@ -46,14 +47,24 @@ function merge(a, b) {
   }
   return out;
 }
+// what the learner knows (learn.js). A day starts at 4 in the morning: late at night is still today.
+const dayNo = (t = Date.now()) => Math.floor((t - new Date(t).getTimezoneOffset() * 6e4 - 4 * 36e5) / 864e5);
+const learnEntry = (k) => { const e = state.learn[k]; return e && !e.del ? e : null; };
+const isKnown = (k) => !!learnEntry(k)?.k;
+const isLearning = (k) => learnEntry(k)?.p != null;
+// a card whose series or pattern is no longer there cannot be asked, so it is not counted either
+const canAsk = (k, e) => { const S = seriesList.find((x) => x.series === e.s); return !seriesList.length || (!!S && (!k.startsWith('g:') || !!S.grammar?.[k.slice(2)])); };
+const dueKeys = () => live('learn').filter(([k, e]) => e.p != null && e.d <= dayNo() && canAsk(k, e)).sort((a, b) => a[1].d - b[1].d || a[1].ts - b[1].ts).map(([k]) => k);
+function setLearn(pairs) { for (const [k, v] of pairs) state.learn[k] = { ...v, ts: Date.now() }; changed(); }
+const showDue = () => { $('#due').textContent = dueKeys().length || ''; };
 let syncTimer = null, dirty = false, pushing = false;
 function changed() {
-  store.set('state', state);
+  store.set('state', state); showDue();
   dirty = true;
   clearTimeout(syncTimer);
   syncTimer = setTimeout(pushState, 4000);
 }
-function adopt(merged) { state = merged; store.set('state', state); refreshEdits(); }
+function adopt(merged) { state = merged; store.set('state', state); refreshEdits(); showDue(); }
 // read, merge, then write: a tablet left open must not overwrite what the phone saved meanwhile
 async function pushState() {
   if (!dirty || pushing || src?.kind !== 'drive' || !drive.signedIn()) return;
@@ -75,7 +86,7 @@ async function pullState() {
     adopt(merged);
     if (differs) { dirty = true; pushState(); }
     renderNotebook(); applyShiftLabel();
-    if (seriesList.length) { renderSeries(); if (view === 'home') renderHome(); }
+    if (seriesList.length) { renderSeries(); if (view === 'home') renderHome(); if (view === 'study') refreshStudy(); }
   } catch (e) { syncError(e); }
 }
 function syncError(e) {
@@ -96,13 +107,13 @@ let cur = -1;                   // highlighted line
 let pausedAt = -1;              // autopause: line already paused after
 let segment = null;             // {end, cb}: stop playback at `end` (used by practice modes)
 let vocab = {};                 // series -> vocab json
-let view = 'home';              // home | notebook | watch (what the page shows, see route())
+let view = 'home';              // home | study | notebook | watch (what the page shows, see route())
 let pending = null;             // episode asked for while the Google session was over: opened after sign-in
 const epCache = new Map();
 const key = (s, id) => `${s}/${id}`;
 const epKey = () => key(ep.series, ep.id);
 const shift = () => (ep && state.shifts[epKey()]?.v) || 0;      // seconds; negative = subtitles earlier
-const grammarDefs = () => seriesList.find((s) => s.series === ep?.series)?.grammar || {};
+const grammarDefs = (name = ep?.series) => seriesList.find((s) => s.series === name)?.grammar || {};
 
 // in fullscreen only the fullscreen element is drawn: overlays must live inside it
 function showLayer(id) {
@@ -118,6 +129,7 @@ function esc(s) { return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp
 function fmt(t) { const m = Math.floor(t / 60); return `${m}:${String(Math.floor(t % 60)).padStart(2, '0')}`; }
 const surf = (tok) => tok.p.map((p) => p[0]).join('');
 const plain = (line, sep = ' ') => line.t.map((t) => (t.br ? sep : t.sp ? '' : surf(t))).join('').trim();
+const hanViet = (hv) => String(hv || '').toLocaleUpperCase('vi');          // miễn cưỡng -> MIỄN CƯỠNG, the way kanji books write it
 const hasKanji = (s) => /[㐀-鿿々]/.test(s);
 const formVi = (f) => (f ? FORM_VI[f.split('-')[0]] || '' : '');
 
@@ -213,7 +225,7 @@ function renderLines() {
   const saved = favKeys();
   $('#lines').innerHTML = ep.lines.map((l, i) => `<li data-i="${i}" class="${l.ek ? 'edited' : ''}">
       <span class="t">${fmt(l.s)}</span>
-      <div><div class="ja">${lineHTML(l, i)}</div><div class="vi">${esc(l.vi)}</div></div>
+      <div><div class="ja" lang="ja">${lineHTML(l, i)}</div><div class="vi">${esc(l.vi)}</div></div>
       <div class="acts"><button class="fav ${saved.has(i) ? 'on' : ''}" data-fav="${i}" title="Lưu câu vào sổ tay"><svg><use href="#i-heart${saved.has(i) ? '-f' : ''}"/></svg></button>
         <button class="pen" data-edit="${i}" title="Sửa tiếng Việt"><svg><use href="#i-pen"/></svg></button></div>
     </li>`).join('');
@@ -430,23 +442,25 @@ function setView(v) {
     $('#sh-auto').checked = false; stopRecording(); closeMic();
     if (document.fullscreenElement) document.exitFullscreen();
   }
+  if (view === 'study' && v !== 'study') leaveStudy();
   view = v;
-  for (const x of ['home', 'notebook', 'watch']) document.body.classList.toggle('view-' + x, x === v);
+  for (const x of ['home', 'study', 'notebook', 'watch']) document.body.classList.toggle('view-' + x, x === v);
   $$('.nav [data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
   if (v !== 'watch') document.title = 'Song Ngữ';
 }
-// the address decides the view: '' = home, #so-tay = notebook, #Doraemon/0050 = that episode
+// the address decides the view: '' = home, #so-tay = notebook, #hoc… = learn.js, #Doraemon/0050 = that episode
 function route() {
   if (!seriesList.length) return;
   const h = decodeURIComponent(location.hash.slice(1)), [hs, hid] = h.split('/');
   if (hs && hid && seriesList.some((s) => s.series === hs && s.episodes.some((e) => e.id === hid))) {
     if (view !== 'watch' || !(ep && ep.series === hs && ep.id === hid)) openEpisode(hs, hid);
-  } else if (h === 'so-tay') { setView('notebook'); switchTab('notebook'); }
+  } else if (hs === 'hoc') { setView('study'); renderStudy(h.split('/').slice(1).filter(Boolean)); }
+  else if (h === 'so-tay') { setView('notebook'); switchTab('notebook'); }
   else { setView('home'); renderHome(); }
 }
 function go(v) {
   if (v === 'home' && view === 'watch' && history.state?.inApp) { history.back(); return; }
-  history.pushState(null, '', v === 'notebook' ? '#so-tay' : location.pathname + location.search);
+  history.pushState(null, '', v === 'notebook' ? '#so-tay' : v === 'study' ? '#hoc' : location.pathname + location.search);
   route();
 }
 window.addEventListener('popstate', route);
@@ -518,7 +532,7 @@ function renderAnalysis() {
     <div class="an-line">
       <div class="an-meta"><span>Câu ${i + 1}/${ep.lines.length}</span><span>${fmt(vStart(i))}</span>
         <span class="grow"></span><button class="btn small ghost" id="an-replay"><svg><use href="#i-replay"/></svg>Nghe</button></div>
-      <div class="ja">${lineHTML(line, i)}</div>${line.vi ? `<div class="vi">${esc(line.vi)}</div>` : ''}
+      <div class="ja" lang="ja">${lineHTML(line, i)}</div>${line.vi ? `<div class="vi">${esc(line.vi)}</div>` : ''}
     </div>
     ${g.length ? `<div class="an-h">Ngữ pháp</div>${g.map((x) => `<div class="gram">
         <span class="gn">${esc(x.name)}</span><span class="lv">${esc(x.level)}</span>
@@ -531,6 +545,7 @@ function renderAnalysis() {
       const desc = [
         base !== surf(t) ? `<b>${esc(base)}</b>` : '',
         t.r && t.r !== base ? esc(t.r) : '',
+        hanViet(info.hv),
         POS_VI[t.c] || esc(t.c),
         formVi(t.f),
         info.m ? `<b>${esc(info.m)}</b>` : '',
@@ -584,6 +599,7 @@ async function openWord(lemma, info, ctx = null) {
   $('#w-pos').textContent = POS_VI[info.c] || info.c || '';
   $('#w-form').textContent = formVi(info.f);
   $('#w-count').textContent = v.n ? `${v.n} câu trong ${s}` : ''; $('#w-count').hidden = !v.n;
+  $('#w-hv').textContent = hanViet(v.hv); $('#w-hv').hidden = !v.hv;
   $('#w-meaning').textContent = v.m || info.m || '';
   const root = lemma.split('|')[0], parts = [];
   if (info.surface && info.surface !== base) parts.push(`Trong câu: ${info.surface}`);
@@ -611,16 +627,21 @@ function updateStar() {
   const on = popupCtx && state.words[popupCtx.lemma] && !state.words[popupCtx.lemma].del;
   $('#w-star').classList.toggle('on', !!on);
   $('#w-star use').setAttribute('href', on ? '#i-star-f' : '#i-star');
+  const known = !!popupCtx && isKnown(popupCtx.lemma);
+  $('#w-known').classList.toggle('on', known); $('#w-known').setAttribute('aria-pressed', known);
 }
 function vocabReady() {
   if (settings.nb !== 'lines' && settings.nb !== 'edits') renderNotebook();
   if (ep && $('#tab-analysis').classList.contains('active')) renderAnalysis();
 }
+let vocabError = null;
+// for pages that are wrong without the words (learn.js): fails when the file cannot be had
+async function needVocab(s) { await getVocab(s); if (!vocab[s]) throw vocabError; }
 async function getVocab(s) {
   if (vocab[s]) return vocab[s];
   const name = `${s}.vocab.json`;  // a failed download is not remembered: the next word tapped tries again
   return (loadingJson[name] ||= src.json(name)
-    .then((v) => { vocab[s] = v; shown = -2; vocabReady(); return v; }, (e) => { console.warn(e); return {}; })
+    .then((v) => { vocab[s] = v; shown = -2; vocabReady(); return v; }, (e) => { console.warn(e); vocabError = e; return {}; })
     .finally(() => delete loadingJson[name]));
 }
 function closePopup() {
@@ -666,7 +687,7 @@ function renderNotebook() {
     ? `<li data-k="${esc(k)}"><div class="nw" style="font-size:15px">${esc(w.text)}</div>
          <button class="del" data-del="${esc(k)}" title="Xoá"><svg><use href="#i-close"/></svg></button>
          <div class="ns">${w.vi ? `<div>${esc(w.vi)}</div>` : ''}<span class="src">${esc(w.s)} ${esc(w.ep)}, ${fmt(w.at || 0)}</span></div></li>`
-    : `<li data-k="${esc(k)}"><div><span class="nw">${esc(w.b)}</span><span class="nr">${esc(w.r !== w.b ? w.r : '')}</span>
+    : `<li data-k="${esc(k)}"><div><span class="nw">${esc(w.b)}</span><span class="nr">${esc(w.r !== w.b ? w.r : '')}</span>${vocab[w.s]?.[k]?.hv ? `<span class="hv">${esc(hanViet(vocab[w.s][k].hv))}</span>` : ''}
          ${meaningOf(k, w) ? `<span class="nr">${esc(meaningOf(k, w))}</span>` : ''}</div>
          <button class="del" data-del="${esc(k)}" title="Xoá"><svg><use href="#i-close"/></svg></button>
          <div class="ns">${(w.ja || '').replace(/<\/?b>/g, '')} <span class="src">${esc(w.s)} ${esc(w.ep)}</span></div></li>`).join('');
@@ -692,8 +713,8 @@ function download(name, text, type) {
 const tsvCell = (s) => String(s ?? '').replace(/[\t\n\r]+/g, ' ');
 const csvCell = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
 const today = () => new Date().toISOString().slice(0, 10);
-const WORD_COLS = ['Từ', 'Cách đọc', 'Nghĩa', 'Từ loại', 'Câu ví dụ', 'Câu (furigana)', 'Dịch câu', 'Nguồn'];
-const wordRow = (w) => [w.b, w.r, w.m, POS_VI[w.c] || w.c || '', w.ja, w.furi, w.vi, `${w.s} ${w.ep} ${fmt(w.at || 0)}`];
+const WORD_COLS = ['Từ', 'Cách đọc', 'Nghĩa', 'Từ loại', 'Câu ví dụ', 'Câu (furigana)', 'Dịch câu', 'Nguồn', 'Hán Việt'];       // new columns go last: Anki decks made before keep their fields
+const wordRow = (w) => [w.b, w.r, w.m, POS_VI[w.c] || w.c || '', w.ja, w.furi, w.vi, `${w.s} ${w.ep} ${fmt(w.at || 0)}`, hanViet(w.hv)];
 const LINE_COLS = ['Câu', 'Câu (furigana)', 'Dịch', 'Ngữ pháp', 'Nguồn'];
 const lineRow = (l) => [l.text, l.furi, l.vi, l.g || '', `${l.s} ${l.ep} ${fmt(l.at || 0)}`];
 
@@ -710,7 +731,7 @@ function exportList(kind, rows, cols, name) {
   toast(`Đã xuất ${rows.length} mục.`);
 }
 function exportCurrent(kind) {
-  const items = nbItems().map(([k, v]) => (settings.nb === 'lines' ? v : { ...v, m: meaningOf(k, v) }));
+  const items = nbItems().map(([k, v]) => (settings.nb === 'lines' ? v : { ...v, m: meaningOf(k, v), hv: vocab[v.s]?.[k]?.hv }));
   if (settings.nb === 'lines') exportList(kind, items.map(lineRow), LINE_COLS, 'cau-da-luu');
   else exportList(kind, items.map(wordRow), WORD_COLS, settings.nb === 'words' ? 'tu-da-luu' : 'tu-da-tra');
 }
@@ -732,7 +753,7 @@ $('#nb-watched').onclick = async () => {
         if (line.s + sh > p.max) return;
         line.t.forEach((t, ti) => {
           if (!t.l || t.sp || !CONTENT_POS.has(t.c) || seen.has(t.l)) return;
-          seen.set(t.l, { b: t.b || t.l.split('|')[0], r: t.r, c: t.c, m: v[t.l]?.m || '', s, ep: id, at: line.s + sh,
+          seen.set(t.l, { b: t.b || t.l.split('|')[0], r: t.r, c: t.c, m: v[t.l]?.m || '', hv: v[t.l]?.hv, s, ep: id, at: line.s + sh,
             ja: htmlMark(line, ti), furi: ankiFuri(line, ti), vi: line.vi || '' });
         });
       });
@@ -992,7 +1013,7 @@ async function start() {
   $('#empty').hidden = true;
   const last = store.get('last', null);
   series = seriesList.find((s) => s.series === last?.[0]) || seriesList[0];
-  renderSeries();
+  renderSeries(); showDue();
   route();
   if (src.kind === 'drive') { pullState(); updateRenew(); }
   getVocab(series.series);
@@ -1001,7 +1022,7 @@ async function start() {
 window.addEventListener('DOMContentLoaded', () => {
   applyView();
   applyShiftLabel();
-  renderNotebook();
+  renderNotebook(); showDue();
   setMode(settings.mode, true);
   requestAnimationFrame(tick);
   start();
