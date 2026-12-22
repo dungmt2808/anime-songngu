@@ -39,6 +39,11 @@ Lệnh này ghi thêm vào **chính thư mục phim** các file sau:
 
 Chạy mất khoảng 6 giây cho 95 tập.
 
+Trang chủ dùng thêm hai thứ (thiếu cũng chạy được, chỉ không có tên và ảnh):
+
+- **Tên và mô tả tập**: `titles/<Series>.tsv` (`id<TAB>tên<TAB>mô tả`), `build_data.py` tự gộp vào `*.index.json`.
+- **Ảnh tập**: `python3.11 build_thumbs.py ../../Doraemon-SongNgu --series Doraemon` tạo `Doraemon.thumbs.json` từ video. Tập đã có ảnh thì giữ nguyên, nên xoá video trên máy rồi vẫn chạy lại được. Đổi ảnh một tập: thêm `--at 0005=822` (giây).
+
 ## 2. Xem ngay trên máy tính
 
 ```bash
@@ -150,4 +155,4 @@ Mã đăng nhập không rời khỏi trình duyệt.
   ```
   Tuỳ chọn `+faststart` còn giúp video trên Drive bắt đầu phát nhanh hơn.
 - Tách từ dùng UniDic (`fugashi`). Đôi khi nó tách tên riêng hơi lạ, ví dụ `のび太` hay `ドラえも～ん`.
-- Nghĩa tiếng Việt của từ nằm ở `tools/player/meanings/vi.tsv` (dạng `lemma|reading<TAB>nghĩa`). `build_data.py` gộp file này vào `*.vocab.json` (trường `m`) mỗi lần build, nên build lại không mất nghĩa. Hiện có 944 từ hay gặp nhất (xuất hiện ≥ 20 lần), phủ khoảng 89% số từ trong phụ đề. Từ chưa có nghĩa vẫn bấm được để mở Mazii. Muốn thêm nghĩa: thêm dòng vào file TSV rồi build lại.
+- Nghĩa tiếng Việt của từ nằm ở `tools/player/meanings/vi.tsv` (dạng `lemma|reading<TAB>nghĩa`). `build_data.py` gộp file này vào `*.vocab.json` (trường `m`) mỗi lần build, nên build lại không mất nghĩa. Hiện có 2.643 từ (xuất hiện ≥ 5 lần), phủ khoảng 96% số từ trong phụ đề. Từ chưa có nghĩa vẫn bấm được để mở Mazii. Muốn thêm nghĩa: thêm dòng vào file TSV rồi build lại.

@@ -7,7 +7,10 @@
 "sub": "Demo-0001.sub.json",
 "title": "",
 "lines": 4,
-"vi": true
+"vi": true,
+"dur": 9,
+"name": "Bài tập về nhà / Bữa tiệc sinh nhật",
+"desc": "Nobita nhờ Doraemon giúp làm bài tập."
 },
 {
 "id": "0002",
@@ -15,7 +18,10 @@
 "sub": "Demo-0002.sub.json",
 "title": "",
 "lines": 2,
-"vi": true
+"vi": true,
+"dur": 5,
+"name": "Đi câu cá",
+"desc": ""
 }
 ],
 "grammar": {

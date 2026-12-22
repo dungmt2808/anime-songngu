@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d1a2b">
+<meta name="theme-color" content="#0e0f13">
 <meta name="color-scheme" content="dark">
 <title>Song Ngữ</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,10 +12,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=M+PLUS+Rounded+1c:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=M+PLUS+Rounded+1c:wght@500;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
-<body class="mode-watch">
+<body class="mode-watch view-home">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14M19 5l-9 7 9 7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
@@ -35,15 +35,24 @@
     <symbol id="i-heart-f" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="currentColor"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v5.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.3" fill="currentColor"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM13.5 7.5l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
     <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   </defs>
 </svg>
 
 <div id="app">
   <header id="topbar">
-    <div class="brand"><img src="icon.svg" alt=""><span>Song Ngữ</span></div>
+    <button id="btn-home" class="ib on-watch" title="Về trang chủ"><svg><use href="#i-back"/></svg></button>
+    <a class="brand on-browse" href="#" id="brand">Song Ngữ</a>
+    <nav class="nav on-browse"><button data-view="home">Phim</button><button data-view="notebook">Sổ tay</button></nav>
     <div id="ep-title" class="ep-title"></div>
-    <div class="modes" role="tablist">
+    <label class="search on-browse" title="Tìm tập"><svg><use href="#i-search"/></svg>
+      <input id="search" type="search" placeholder="Tìm tên hoặc số tập" autocomplete="off" aria-label="Tìm tên hoặc số tập"></label>
+    <div class="modes on-watch" role="tablist">
       <button data-mode="watch" class="on">Xem</button>
       <button data-mode="dictation"><span class="lg">Chép chính tả</span><span class="sh">Chính tả</span></button>
       <button data-mode="shadow"><span class="lg">Shadowing</span><span class="sh">Nói theo</span></button>
@@ -51,16 +60,20 @@
     <button class="ib" id="btn-settings" title="Cài đặt"><svg><use href="#i-gear"/></svg></button>
   </header>
 
+  <div id="home"><div class="home-wait"></div></div>
+
   <main id="main">
     <div id="stage">
       <div class="video-wrap">
         <video id="video" controls controlslist="nofullscreen" playsinline preload="metadata"></video>
-        <div id="empty" class="empty">
-          <div>
-            <img src="icon.svg" alt="" class="empty-logo">
-            <p class="big">Chọn một tập để bắt đầu</p>
-            <p id="empty-msg" class="muted"></p>
-            <button id="btn-signin" class="btn primary" hidden>Đăng nhập Google Drive</button>
+        <div id="loading" class="load-pic" aria-hidden="true"><i></i></div>
+        <div id="nextup" class="nextup" hidden>
+          <img id="nu-pic" alt="">
+          <div class="nu-body">
+            <p id="nu-count" class="muted small"></p>
+            <p id="nu-name" class="nu-name"></p>
+            <div class="row0"><button id="nu-go" class="btn play"><svg><use href="#i-play"/></svg>Xem ngay</button>
+              <button id="nu-stop" class="btn soft">Để sau</button></div>
           </div>
         </div>
       </div>
@@ -68,6 +81,7 @@
       <!-- watch mode -->
       <button id="renew" class="renew" hidden>Gia hạn Google</button>
       <!-- shown over the picture when watching sideways or fullscreen (the normal controls are hidden then) -->
+      <button id="ovl-back" class="ovl-back" title="Về trang chủ"><svg><use href="#i-back"/></svg></button>
       <div id="ovl-bar" class="ovl-bar">
         <button data-o="open" title="Mở thanh phụ đề">Aa</button>
         <button data-o="ja" title="Tiếng Nhật">日</button><button data-o="furi" title="Furigana">ふ</button><button data-o="vi" title="Tiếng Việt">Vi</button>
@@ -182,6 +196,32 @@
   </aside>
 </div>
 
+<!-- sign-in / nothing to show yet: covers the page below the top bar's buttons -->
+<div id="empty" class="landing" hidden>
+  <div>
+    <p class="landing-ja" lang="ja"><ruby>今日<rt>きょう</rt></ruby>は<ruby>何<rt>なに</rt></ruby>を<ruby>見<rt>み</rt></ruby>る？</p>
+    <p class="landing-vi">Hôm nay xem gì?</p>
+    <p id="empty-msg" class="muted"></p>
+    <button id="btn-signin" class="btn primary big-btn" hidden>Đăng nhập Google Drive</button>
+  </div>
+</div>
+
+<div id="detail" class="sheet" hidden>
+  <div class="card detail">
+    <div class="d-pic"><img id="d-pic" alt=""><button id="d-close" class="ib" title="Đóng (Esc)"><svg><use href="#i-close"/></svg></button>
+      <h2 id="d-name"></h2></div>
+    <div class="d-body">
+      <div class="row0"><button id="d-play" class="btn play"><svg><use href="#i-play"/></svg><span></span></button>
+        <button id="d-again" class="btn soft"><svg><use href="#i-replay"/></svg>Xem từ đầu</button></div>
+      <div id="d-prog" class="bar"><i></i></div>
+      <p id="d-meta" class="muted small"></p>
+      <p id="d-desc" class="d-desc"></p>
+      <div class="row0"><button class="btn soft" data-go="dictation"><svg><use href="#i-pen"/></svg>Chép chính tả</button>
+        <button class="btn soft" data-go="shadow"><svg><use href="#i-mic"/></svg>Shadowing</button></div>
+    </div>
+  </div>
+</div>
+
 <div id="popup" class="sheet" hidden>
   <div class="card">
     <header>
@@ -241,5 +281,6 @@
 <script src="drive.js"></script>
 <script src="app.js"></script>
 <script src="practice.js"></script>
+<script src="home.js"></script>
 </body>
 </html>

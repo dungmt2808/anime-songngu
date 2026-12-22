@@ -65,6 +65,7 @@ async function pullState() {
     state = merged; store.set('state', state);
     if (differs) { dirty = true; pushState(); }
     renderNotebook(); applyShiftLabel();
+    if (seriesList.length) { renderSeries(); if (view === 'home') renderHome(); }
   } catch (e) { syncError(e); }
 }
 function syncError(e) {
@@ -80,10 +81,13 @@ let src = null;                 // LocalSource | DriveSource
 let seriesList = [];            // [{series, episodes, grammar, file}]
 let series = null;              // series index being browsed
 let ep = null;                  // current episode {series, id, video, lines, hasVi}
+let loaded = null;              // 'series/id' whose video is in the player (ep is set a moment earlier)
 let cur = -1;                   // highlighted line
 let pausedAt = -1;              // autopause: line already paused after
 let segment = null;             // {end, cb}: stop playback at `end` (used by practice modes)
 let vocab = {};                 // series -> vocab json
+let view = 'home';              // home | notebook | watch (what the page shows, see route())
+let pending = null;             // episode asked for while the Google session was over: opened after sign-in
 const epCache = new Map();
 const key = (s, id) => `${s}/${id}`;
 const epKey = () => key(ep.series, ep.id);
@@ -309,11 +313,12 @@ function renderSeries() {
     const pct = p && p.d ? Math.min(100, (100 * (p.max || p.t)) / p.d) : 0;
     const isCur = ep && ep.series === s.series && ep.id === e.id;
     return `<li data-ep="${e.id}" data-s="${esc(s.series)}" class="${isCur ? 'cur' : ''}">
-      <span class="num">${e.id}</span>
-      <div class="info"><div>${esc(e.title || s.series + ' ' + e.id)}</div>
-        <div class="muted small">${e.lines} câu${e.vi ? ' <span class="tag">Vi</span>' : ''}</div>
-        <div class="bar"><i style="width:${pct}%"></i></div></div></li>`;
+      ${picHTML(s.series, e.id)}
+      <div class="info"><div class="nm"><span class="num">${+e.id}</span> ${esc(epName(s, e))}</div>
+        <div class="muted small">${e.lines} câu${e.vi ? '' : ', chưa có tiếng Việt'}</div>
+        ${pct ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div></li>`;
   }).join('');
+  fillPics($('#episodes'));
 }
 
 async function getEpisode(seriesName, id) {
@@ -331,35 +336,89 @@ async function getEpisode(seriesName, id) {
 async function openEpisode(seriesName, id, t = null, play = false) {
   try {
     saveProgress(true);
+    hideNextUp();
+    const url = `#${seriesName}/${id}`;
+    if (decodeURIComponent(location.hash) !== url) {          // from the home screen: Back returns there
+      if (view === 'watch') history.replaceState(history.state, '', url); else history.pushState({ inApp: true }, '', url);
+    }
+    if (view === 'notebook') switchTab('lines');
+    setView('watch');
+    const changing = loaded !== key(seriesName, id);
+    if (changing) showLoading(seriesName, id);
     series = seriesList.find((x) => x.series === seriesName) || series;
     const data = await getEpisode(seriesName, id);
-    const same = ep && ep.series === data.series && ep.id === data.id;
+    const same = loaded === key(seriesName, id);
     ep = data; cur = -1; shown = -2; pausedAt = -1; segment = null;
     if (!same) {
       renderLines();
       buildTrack();
       $('#empty').hidden = true;
+      loaded = null;
       video.src = await src.videoURL(ep.video);
+      loaded = epKey();
       const p = state.progress[epKey()];
       const start = t ?? (p && p.d && p.t < p.d - 30 ? p.t : 0);
       video.addEventListener('loadedmetadata', () => {
-        video.currentTime = start; video.playbackRate = settings.rate; if (play) video.play();
+        video.currentTime = start; video.playbackRate = settings.rate; if (play) playSafe();
       }, { once: true });
-    } else if (t != null) { video.currentTime = t; if (play) video.play(); }
-    const title = series.episodes.find((e) => e.id === id)?.title;
-    $('#ep-title').innerHTML = `<b>${esc(ep.series)} ${esc(ep.id)}</b>${title ? `<span>${esc(title)}</span>` : ''}`;
+    } else { if (t != null) video.currentTime = t; if (play) playSafe(); }
+    const info = series.episodes.find((e) => e.id === id), title = info ? epName(series, info) : '';
+    $('#ep-title').innerHTML = `<b>Tập ${+ep.id || esc(ep.id)}</b>${title ? `<span>${esc(title)}</span>` : ''}`;
     document.title = `${ep.series} ${ep.id} · Song Ngữ`;
     if ('mediaSession' in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({ title: `${ep.series} ${ep.id}`, artist: title || 'Song Ngữ',
         artwork: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml' }] });
     }
-    history.replaceState(null, '', `#${ep.series}/${ep.id}`);
     store.set('last', [ep.series, ep.id]);
     applyShiftLabel(); renderSeries();
     if ($('#tab-episodes').classList.contains('active')) switchTab('lines');
     if (settings.mode !== 'watch') enterPractice();
-  } catch (e) { handleError(e); }
+  } catch (e) {
+    $('#stage').classList.remove('loading');
+    if (e.message === 'signin') pending = [seriesName, id, t, play];
+    handleError(e);
+  }
 }
+
+// the browser may refuse to start with sound when the tap was too long ago: then it simply stays paused
+// (and nothing starts if the person went back home while it was loading)
+const playSafe = () => { if (view === 'watch') video.play()?.catch?.(() => {}); };
+// picture of the episode and a spinner until the video can start (Drive takes a few seconds)
+function showLoading(s, id) {
+  video.pause();
+  $('#loading').style.backgroundImage = '';
+  $('#stage').classList.add('loading');
+  thumbURL(s, id).then((u) => { if (u) $('#loading').style.backgroundImage = `url("${u}")`; });
+}
+for (const ev of ['loadedmetadata', 'error']) video.addEventListener(ev, () => $('#stage').classList.remove('loading'));
+
+// ---------- views: home, notebook, watch ----------
+function setView(v) {
+  if (view === 'watch' && v !== 'watch') {
+    saveProgress(true); video.pause(); hideNextUp();
+    if (document.fullscreenElement) document.exitFullscreen();
+  }
+  view = v;
+  for (const x of ['home', 'notebook', 'watch']) document.body.classList.toggle('view-' + x, x === v);
+  $$('.nav [data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+  if (v !== 'watch') document.title = 'Song Ngữ';
+}
+// the address decides the view: '' = home, #so-tay = notebook, #Doraemon/0050 = that episode
+function route() {
+  if (!seriesList.length) return;
+  const h = decodeURIComponent(location.hash.slice(1)), [hs, hid] = h.split('/');
+  if (hs && hid && seriesList.some((s) => s.series === hs && s.episodes.some((e) => e.id === hid))) {
+    if (view !== 'watch' || !(ep && ep.series === hs && ep.id === hid)) openEpisode(hs, hid);
+  } else if (h === 'so-tay') { setView('notebook'); switchTab('notebook'); }
+  else { setView('home'); renderHome(); }
+}
+function go(v) {
+  if (v === 'home' && view === 'watch' && history.state?.inApp) { history.back(); return; }
+  history.pushState(null, '', v === 'notebook' ? '#so-tay' : location.pathname + location.search);
+  route();
+}
+window.addEventListener('popstate', route);
+window.addEventListener('hashchange', route);
 
 function handleError(e) {
   if (e.message === 'signin') { showSignIn(); return; }     // not an error: just not signed in yet
@@ -623,6 +682,7 @@ function switchTab(name) {
   if (name === 'lines') setCurrent(cur, true);
   if (name === 'analysis') renderAnalysis();
   if (name === 'notebook') renderNotebook();
+  if (name === 'episodes') $('#episodes li.cur')?.scrollIntoView({ block: 'center' });
 }
 $('.tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) switchTab(b.dataset.tab); });
 
@@ -672,7 +732,7 @@ $('#btn-replay').onclick = () => (settings.mode === 'watch' ? replayLine() : pla
 $('#off-earlier').onclick = () => nudgeShift(-0.5);
 $('#off-later').onclick = () => nudgeShift(0.5);
 const toggle = (k) => { settings[k] = !settings[k]; saveSettings(); applyView(); if (k === 'autopause') pausedAt = lineAt(video.currentTime); };
-$('#btn-autopause').onclick = () => toggle('autopause');
+$('#btn-autopause').onclick = () => { toggle('autopause'); toast(settings.autopause ? 'Video sẽ dừng sau mỗi câu' : 'Video chạy liên tục', 1600); };
 $('#btn-ja').onclick = () => toggle('ja');
 $('#btn-furi').onclick = () => toggle('furi');
 $('#btn-vi').onclick = () => toggle('vi');
@@ -698,8 +758,8 @@ video.addEventListener('seeked', () => { pausedAt = -1; });
 
 document.addEventListener('keydown', (e) => {
   if (e.target.matches('input, select, textarea')) return;
-  if (!$('#popup').hidden || !$('#settings').hidden) {
-    if (e.key === 'Escape') { closePopup(); $('#settings').hidden = true; }
+  if (!$('#popup').hidden || !$('#settings').hidden || !$('#detail').hidden) {
+    if (e.key === 'Escape') { closePopup(); $('#settings').hidden = true; $('#detail').hidden = true; }
     return;
   }
   const k = e.key.toLowerCase(), watch = settings.mode === 'watch';
@@ -713,7 +773,7 @@ document.addEventListener('keydown', (e) => {
     '[': () => nudgeShift(-0.5), ']': () => nudgeShift(0.5),
     r: () => settings.mode === 'shadow' && $('#sh-rec').click(),
   }[k];
-  if (act && ep) { e.preventDefault(); act(); }
+  if (act && ep && view === 'watch') { e.preventDefault(); act(); }
 });
 
 // ---------- settings / sources ----------
@@ -808,6 +868,7 @@ function renderSettings() {
 
 function showSignIn(msg) {
   const again = drive.usedBefore();
+  if (document.fullscreenElement) document.exitFullscreen();
   $('#empty').hidden = false;
   $('#empty-msg').textContent = !drive.configured()
     ? 'Thiếu Google Client ID (config.js).'
@@ -831,11 +892,10 @@ async function signIn() {
         video.addEventListener('loadedmetadata', () => { video.currentTime = t; video.play(); }, { once: true });
       }
       pullState();
+      if (pending) { const p = pending; pending = null; openEpisode(...p); }
       return;
     }
-    const resume = ep ? [ep.series, ep.id, video.currentTime] : null;
     await start();
-    if (resume) openEpisode(resume[0], resume[1], resume[2]);
   } catch (e) { handleError(e); }
 }
 
@@ -844,6 +904,7 @@ async function start() {
   const localOk = await local.available();
   src = settings.source === 'drive' || (!localOk && drive.configured()) ? drive : local;
   if (!localOk && src === local) {
+    $('#empty').hidden = false;
     $('#empty-msg').textContent = drive.configured()
       ? 'Vào ⚙ chọn Google Drive.'
       : 'Không thấy serve.py, chưa có Google Drive.';
@@ -854,24 +915,15 @@ async function start() {
     await loadSeriesList();
   } catch (e) { handleError(e); return; }
   $('#btn-signin').hidden = true;
-  if (src.kind === 'drive') { pullState(); updateRenew(); }
-  if (!seriesList.length) { $('#empty-msg').textContent = 'Chưa có phim nào.'; return; }
-  const [hs, hid] = decodeURIComponent(location.hash.slice(1)).split('/');
+  if (!seriesList.length) { $('#empty').hidden = false; $('#empty-msg').textContent = 'Chưa có phim nào.'; return; }
+  $('#empty').hidden = true;
   const last = store.get('last', null);
-  const pick = hs && hid ? [hs, hid] : last;
-  series = seriesList.find((s) => s.series === pick?.[0]) || seriesList[0];
+  series = seriesList.find((s) => s.series === last?.[0]) || seriesList[0];
   renderSeries();
+  route();
+  if (src.kind === 'drive') { pullState(); updateRenew(); }
   getVocab(series.series);
-  if (pick && series.episodes.some((e) => e.id === pick[1])) openEpisode(series.series, pick[1]);
-  else { $('#empty-msg').textContent = 'Chọn một tập trong danh sách.'; switchTab('episodes'); }
 }
-
-// a pasted/edited link like #Doraemon/0050 opens that episode without reloading the page
-window.addEventListener('hashchange', () => {
-  const [hs, hid] = decodeURIComponent(location.hash.slice(1)).split('/');
-  if (!hs || !hid || !seriesList.length || (ep && ep.series === hs && ep.id === hid)) return;
-  if (seriesList.some((s) => s.series === hs && s.episodes.some((e) => e.id === hid))) openEpisode(hs, hid);
-});
 
 window.addEventListener('DOMContentLoaded', () => {
   applyView();

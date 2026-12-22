@@ -1,0 +1,96 @@
+# id<TAB>tên tập<TAB>mô tả một câu. build_data.py gộp vào <Series>.index.json (name, desc).
+0001	Câu cá, biển sâu và rắn tám đầu	Tập đặc biệt mở màn: Nobita câu cá trong phòng, thám hiểm biển sâu, rồi ngược thời gian gặp rắn tám đầu.
+0002	Quick và Slow / Đêm trước đám cưới Nobita	Viên thuốc làm người ta chạy như bay hoặc chậm như rùa, và chuyến ghé thăm tương lai của Nobita với Shizuka.
+0003	Muối tắm / Công tắc độc tài	Bấm một cái là người mình ghét biến mất. Nobita lỡ tay, và cả thế giới trống trơn.
+0004	Bài hát mới của Jaian / Thẻ vạn năng	Bài hát mới của Jaian đuổi được cả chuột lẫn gián, còn tấm thẻ vạn năng đưa Nobita đến gặp chị Sumire.
+0005	Khăn thời gian / Bồ công anh lên trời	Đồ cũ bọc vào khăn là hoá mới. Rồi một bông bồ công anh sợ bay đi, y như Nobita sợ thử điều mới.
+0006	Theo dõi Shizuka / Bong bóng sao Hỏa	Jaian và Suneo thuê thám tử tìm điểm yếu, còn Nobita nuôi sinh vật sao Hỏa để có UFO thật.
+0007	Đất nước Nobita / Thành phố dưới lòng đất	Hết chỗ chơi thì tự lập ra một nước, với Nobita làm thủ tướng.
+0008	Home run Bắc Cực / Cái rốn gây cười	Đổi người qua cú đánh bóng, và chiếc rốn khiến ai nhìn cũng phải cười.
+0009	Doraemon đầy nhà / Trái tim búp bê	Nhờ Doraemon của mấy giờ sau về làm bài tập giúp, và nghe xem đồ chơi bị vứt nghĩ gì.
+0010	Doraemon tương tư / Vua sưu tập nắp chai	Doraemon mê một cô mèo, còn Nobita biến nắp chai thành món cả phố săn lùng.
+0011	Những chiếc ô kỳ lạ / Gậy thôi nào thôi nào	Ô mưa, ô chạy marathon, ô đào hoa. Và cây gậy dập tắt mọi cơn giận.
+0012	Công chúa vũ trụ / Bút chì máy tính	Tập dài: chiếc bút tự viết ra đáp án đúng, và Nobita phải chọn giữa điểm 100 với lòng tự trọng.
+0013	Bánh quy biến thành thú / Tạm biệt Shizuka	Khách lỡ ăn bánh quy thần kỳ, còn Nobita quyết định chia tay Shizuka vì muốn tốt cho bạn.
+0014	Dàn nhạc nền / Vòng tròn bạn bè	Ban nhạc đi theo tấu nhạc cho mọi cảnh trong ngày, rồi một cuộc gọi nhầm thành tình bạn mới.
+0015	Sát thủ làm ngã / Tiều phu thật thà	Bỏ 10 yên là có sát thủ bí ẩn làm người ta ngã ba lần. Và chiếc rìu Jaian sạch đẹp rơi xuống suối.
+0016	Ông của ông / Cô gái như hoa huệ trắng	Bố kể về cô bé cho ông thanh sô-cô-la thời chiến. Nobita ngược thời gian đi chụp ảnh cô ấy.
+0017	Bóng làm thay / Bánh mì học thuộc	Cắt cái bóng ra sai việc, và ăn bánh mì in chữ để nhớ hết bài kiểm tra.
+0018	Buôn đồ cổ / Bộ kể chuyện ma	Đổi đồ hiện đại lấy đồ quý ngày xưa, rồi vào vai trong những câu chuyện ma.
+0019	Đại tướng nhí ban đêm / Máy ảnh thay đồ	Chuông gió gọi cả bọn dậy nửa đêm nghe lệnh Nobita, và máy ảnh mặc cho ai cũng được bộ đồ mới.
+0020	Tổ tiên Nobi, cố lên! / Lãnh chúa và kẹo ngọt	Nobita về chiến trường xưa giúp tổ tiên lập công cho nhà Nobi.
+0021	Bọ xin lỗi / Người yêu của Jaiko	Con bọ khiến ai cũng cúi đầu nhận lỗi, còn Jaian loay hoay mai mối cho em gái.
+0022	Vặn ốc trái phải / Bánh viên chó lạc	Một chú chó lạc tìm nhà, và chiếc bánh khiến Nobita cũng không về được nhà.
+0023	Mũi tên thần Tình yêu / Noraemon xuất hiện	Bắn một mũi tên là được yêu mến, nhưng Nobita ngắm trượt.
+0024	Ngày xưa sướng thật? / Bộ đồ đi vũ trụ	Tập dài: sống thử thời xưa mới biết vất vả, rồi bay vào vũ trụ tìm kho báu.
+0025	Mặt nạ Sư tử còn tiếp / Bỏ nhà đi 10 phút	Tác giả bí truyện, Doraemon sang tháng sau xem trước. Vòng lặp bắt đầu.
+0026	Cậu Thật Thà / Đầu Gorgon	Con búp bê nói toẹt mọi suy nghĩ của chú Tamao, và chiếc đầu biến người ta thành đá.
+0027	Súng không khí / Kem người sói	Đoàng một tiếng là bùng một phát. Còn mẹ thì lỡ bôi nhầm kem người sói.
+0028	Huy hiệu bốn mùa / Ông Row lập dị	Xuân hạ thu đông trong một buổi chiều, và cầu thủ dự bị tập luyện không ngừng nghỉ.
+0029	Miso khổ sở / Viên côn trùng	Nobita muốn thành ngọc quý nhờ gian khổ, rồi có sức mạnh của ong và bướm.
+0030	Robot huấn luyện / Thuốc giọng nói đông cứng	Lời nói hoá thành khối chữ bay ra khỏi miệng, dùng để đấu với Jaian.
+0031	Nhãn dán nam châm N S / Ốc sên trú ẩn	Dán N với S là hút nhau, và chiếc vỏ ốc không ai lôi Nobita ra được.
+0032	Shizuka trên núi tuyết / Urashima Tarō ở Long cung	Tập dài: cứu Shizuka giữa bão tuyết, rồi lặn xuống tìm Long cung thật.
+0033	Ngân hàng thời xưa / Nhà giấy dán tường	Gửi tiền lấy lãi theo giờ, và mở tiệc năm mới trong bức tường.
+0034	Lây cảm cho người khác / Suối nước nóng tại nhà	Chuyền cơn cảm lạnh đi khắp phố, rồi biến phòng khách thành khu nghỉ dưỡng.
+0035	Trồng lúa trong phòng / Rừng rậm Tarzan	Muốn ăn bánh mochi thì phải cày ruộng, cấy lúa, chống bão ngay trong phòng.
+0036	Sách tranh lấy đồ thật / Tạo ra Trái Đất	Lôi voi và khỉ ra khỏi trang sách, rồi quan sát một hành tinh từ lúc mới sinh.
+0037	Tia tiến hoá thoái hoá / Tổ tiên loài người	Radio thành ra máy tương lai, chuột thành ra khủng long, và chuyến đi tìm lại biển nguyên thuỷ.
+0038	Tivi giấc mơ / Dấu chân khủng long	Xem trộm giấc mơ người khác, và dấu chân chín nghìn năm kỳ lạ trên núi sau.
+0041	Tập bơi ở đảo phương Nam / Đảo hoang có quái vật	Hòn đảo vắng để học bơi hoá ra không vắng lắm.
+0042	Ngựa trời Pegasus / Vua thời đồ đá	Ghép thú thành ngựa có cánh, rồi về thời đồ đá làm vua nhờ que diêm.
+0044	Cháu của cháu / Tương lai cưới Jaiko	Cậu bé Sewashi chui ra từ ngăn bàn, và chuyện vì sao Doraemon đến với Nobita.
+0045	Đường hầm Gulliver / Nobita lớn, bố bé	Thị trấn đồ chơi vừa người chơi, và một ngày làm người lớn thật sự.
+0046	Mũ siêu năng lực / Cậu em từ nước Pháp	Nobita tập làm người có siêu năng lực, rồi đóng vai thiên tài cho người ta xem.
+0047	Vào bụng Shizuka / Pero sống lại	Tìm viên opal bị nuốt bằng tàu ngầm tí hon, và một đêm xoay ngược để cứu chú chó Pero.
+0048	Fan club của Tsubasa / Người bạn muốn làm quen	Huy hiệu biến cả phố thành fan, và cách tập cười để kết bạn.
+0049	Nhật ký của Nobita / Chiếc lá đọc sách	Đọc nhật ký của người khác, rồi trôi dạt vào truyện Hai năm nghỉ hè.
+0050	Jaiko đi lạc / Hiệp sĩ của Jaiko	Jaian mất dấu em gái, rồi làm trợ lý cho hoạ sĩ truyện tranh Jaiko.
+0051	Lịch ngày nghỉ / Chú mèo bị bỏ rơi	Thêm ngày nghỉ vào lịch theo ý mình, và Nobita giấu mẹ nuôi một chú mèo.
+0052	Đổi mẹ / Chuyện cũ của bố	Bốc thăm đổi mẹ cho nhau, và lần bố suýt trở thành họa sĩ.
+0053	Tia UFO / Thời gian biểu của Nobita	Lập thời gian biểu thì dễ, nhưng làm đúng theo nó mới khó.
+0054	Loa đổi giọng / Kỷ niệm về bà	Nobita ngược thời gian để gặp lại người bà đã mất.
+0055	Thuốc bơi khô / Khi Jaian là Doraemon	Tập bơi ngay trên mặt đất, rồi một vụ hoán đổi rối tinh.
+0056	Nobita Robinson / Kế hoạch chọc cười	Dong thuyền ra đảo hoang tìm thử thách, rồi về nhà gặp thêm rắc rối.
+0057	Thế giới trong gương mắt / Sư tử xổng chuồng	Nhìn thế giới bằng mắt loài vật, đúng lúc bản tin báo có sư tử trốn thoát.
+0058	Đêm thử gan / Tổ cho ve sầu	Một đêm dọa ma ở ngôi nhà tối om, và mùa hè đi cứu những chú ve.
+0059	Kho báu chưa rõ công dụng / Lâu đài bằng nước	Nhào nước thành tường, sàn và tàu ngầm để chơi cả buổi chiều.
+0060	Hoán đổi cuộc đời / Bánh lương tâm	Nobita ước được làm người khác, và một món ăn khiến ai cũng tốt bụng quá mức.
+0061	Ngủ mê cùng Jaian / Đổi mơ lấy thật	Ngày hôm nay tệ quá thì đổi nó với giấc mơ, miễn là ngủ được.
+0062	Dorami đến thay Doraemon	Em gái Dorami giỏi giang hơn hẳn, nên Doraemon quyết định về thế kỷ 22.
+0063	Dế mèn trong người Doraemon / Bật lửa kịch bản	Doraemon bỗng mê hát, và Nobita viết phim cao bồi sai chính tả từng dòng.
+0065	Nobita được 100 điểm / Thẻ Ác Quỷ	Cả nước ăn mừng điểm 100, còn mỗi 300 yên từ chiếc thẻ lấy đi một mi-li chiều cao.
+0066	Ăn kiêng sô-cô-la / Máy gọi UFO	Giúp mẹ gầy đi bằng mẹo, rồi lỡ gọi khách từ sao Haruka đến vì buồn chán.
+0067	Phép đánh lừa của lửng / Thần linh ba điều ước	Chú chó bị bắt nạt đổi vai với chủ, và ông thần rách rưới đi tìm người tốt bụng.
+0068	Chim thuế / Người tàng hình	Thu thuế tiền tiêu vặt để chia lại cho công bằng, rồi tàng hình đi đòi sách.
+0069	Ăng-ten mất tự tin / Kim cương vận rủi	Đeo vào là ai cũng nghi ngờ bản thân, và viên kim cương chuyển hết xui xẻo sang người khác.
+0070	Dây chính nghĩa / Khinh khí cầu của Dorami	Sợi dây trói mọi kẻ làm sai, dù lỗi bé tí. Rồi chuyến bay giao trâm cài cho Shizuka.
+0071	Khối gạch xây tầng / Sợi chỉ buộc	Nhà Nobita thành chung cư cao vút, và cuộc rượt đuổi để làm lành với Shizuka.
+0073	Hộ chiếu ác quỷ / Hòn đá thú cưng	Làm chuyện xấu gì cũng được tha, vậy mà Nobita vẫn quay lại trả tiền.
+0074	Nobitaman, người hùng ở hành tinh lạ	Tập dài: trên hành tinh trọng lực yếu, Nobita và Doraemon trở thành siêu nhân thật.
+0075	Tết không thả diều / Con trai của ai?	Bốt Giá như xoá sạch trò chơi ngày Tết, và chiếc tivi cho thấy một đứa trẻ giống hệt Dekisugi.
+0076	Doraemon cưới vợ / Tạp dề gia chánh	Mối tình với cô mèo đồ chơi, và trận đấu cơm rang giữa Nobita với Dekisugi.
+0077	Thế giới ngủ trưa / Hai người trên đảo hoang	Ngủ càng nhiều càng được kính nể, và Nobita lần đầu làm được việc ra hồn.
+0078	Loa thành thật sau / Mật mã của Suneo	Lời nói dối nào cũng thành sự thật, và bài 100 điểm mãi không ai tìm ra.
+0079	Đại hồng thủy lúc nửa đêm / Huy hiệu cô dâu	Đóng thuyền chờ ngày tận thế, rồi làm vợ chồng thử với nhầm người.
+0080	Bí mật thành phố dưới lòng đất (phần 1)	Dò kho báu bằng sợi dây thép, cả nhóm lạc về thời văn minh Maya.
+0081	Bí mật thành phố dưới lòng đất (phần 2)	Phải tìm được Báo Phỉ thúy trước buổi trưa để cứu Shizuka và chặn chiến tranh.
+0084	Hố đen trong bụng / Phim hoạt hình của Nobita	Thi ăn với Jaian nhờ một mẩu hố đen, rồi tự làm phim chiếu cho cả bọn.
+0086	Cá mập dưới lòng đất / Đôi giày của Non	Câu cá ở bãi đất trống lôi ra cả cá mập, và lời xin lỗi muộn với cô bé hàng xóm.
+0087	Đội thám hiểm núi sau trường	Thu nhỏ lại, ngọn núi quen thuộc thành rừng rậm đầy quái vật.
+0088	Vầng hào quang Arigatāya / Người ơn năm lớp 1	Nói gì cũng được nghe như lời vàng, và cuộc tìm kiếm người từng giúp Nobita đi lạc.
+0089	Phù thủy nhỏ Shizu / Món Shizuka thích nhất	Shizuka cưỡi chổi bay đi giúp người, và bí mật mà bạn ấy ngại nói ra nhất.
+0090	Áo choàng siêu nhân / Fukuroman	Làm người hùng vất vả hơn tưởng tượng, nhất là khi không có vụ án nào.
+0091	Chú mèo thần tài / Sinh nhật Jaian (phần 1)	Chú mèo giống hệt Doraemon tìm được nhà ở tiệm ramen, và Jaian tập kiềm chế cơn giận.
+0092	Sinh nhật Jaian (phần 2) / Jaian bảo vệ kẻ yếu	Jaian thà mất tiệc còn hơn bỏ mặc bạn, rồi quyết bảo vệ Nobita bằng mọi giá.
+0093	Mượn tiền của mình / Bình xịt dở hoá hay	Lấy trước số tiền sẽ để dành, và màn hợp tác của hai nghệ sĩ dở nhất phố.
+0095	Băng dính chân trời / Quả trứng in dấu	Chân trời vô tận ngay trong phòng, và quả trứng khiến ai nở ra cũng yêu người đầu tiên.
+0097	Công ty diệt chuột của mèo / Nhà thể thao	Mèo con tự đi làm nuôi thân, còn hai bà mẹ bị nhốt trong ngôi nhà bắt vận động.
+0098	Ngày sinh nhật với ngôi sao / Hồ bơi trên mây	Cả phố bỗng chú ý đến Nobita, và một hồ bơi riêng giữa trời xanh.
+0099	Con voi và người chú	Nobita và Doraemon trở về thời chiến để cứu chú voi Hanao.
+0101	Catalogue Yumemaboroshi / Vào bụng Doraemon	Đặt hàng từ cuốn catalogue lạ, rồi chui vào bên trong Doraemon đang ốm.
+0102	Sinh nhật Doraemon: Pawaemon và băng bắt cóc	Tập dài: băng bắt cóc robot lộng hành đúng dịp sinh nhật Doraemon.
+0103	Búp bê bỏ nhà đi / Công chúa Kaguya	Đi tìm con búp bê mất tích, và cô công chúa nhỏ đến từ mặt trăng.
+0104	Trứng nhân vật cổ tích / Tu tiên	Nhân vật trong truyện nở ra từ trứng để giúp việc, rồi Nobita ngồi thiền dưới thác.
+0105	Fuuko, bé bão	Quả trứng nở ra một cơn bão con quấn quýt Nobita, và ngày phải chia tay.
+0106	Hoa nói dối / Lãnh chúa đến thời nay	Nói dối là mũi dài ra, và một lãnh chúa ngày xưa lạc vào nhà Nobita.

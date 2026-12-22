@@ -291,6 +291,112 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.waitFor("!document.fullscreenElement && document.querySelector('#popup').parentElement === document.body", 'card back in the page');
   });
 
+  // ---------- home screen ----------
+  const vis = (sel) => cdp.eval(`(() => { const e = document.querySelector('${sel}'); return !!e && e.getClientRects().length > 0; })()`);
+
+  await t.test('home: opens without an episode in the address, shows the one in progress first', async () => {
+    await cdp.eval("localStorage.setItem('state', JSON.stringify({ progress: { 'Demo/0002': { t: 2, d: 5, max: 2, ts: Date.now() } } })); true");
+    await cdp.send('Page.navigate', { url: 'about:blank' });
+    await cdp.send('Page.navigate', { url: base });
+    await cdp.waitFor("document.querySelector('.hero h1')?.textContent === 'Đi câu cá'", 'hero');
+    assert.equal(await cdp.eval("document.querySelector('[data-hero=play]').textContent"), 'Xem tiếp');
+    assert.deepEqual([await vis('#home'), await vis('#main'), await vis('#side'), await vis('#empty')], [true, false, false, false]);
+    assert.deepEqual(await cdp.eval("[...document.querySelectorAll('.ep-row h2')].map((h) => h.textContent)"), ['Xem tiếp', 'Tất cả các tập']);
+    await cdp.waitFor("document.querySelector('.ep-card img')?.naturalWidth > 0", 'pictures from Demo.thumbs.json');
+  });
+
+  await t.test('home: a card opens the details, Play starts the video, Back returns home', async () => {
+    await cdp.eval("document.querySelector('.ep-row:last-child .ep-card[data-ep=\"0001\"]').click(); true");
+    await cdp.waitFor("!document.querySelector('#detail').hidden", 'details');
+    assert.deepEqual(await cdp.eval("[...document.querySelectorAll('#d-name span')].map((x) => x.textContent)"), ['Bài tập về nhà', 'Bữa tiệc sinh nhật']);
+    await cdp.eval("document.querySelector('#d-play').click(); true");
+    await cdp.waitFor("location.hash === '#Demo/0001' && !video.paused && video.currentTime > 0.2", 'playing');
+    assert.deepEqual([await vis('#home'), await vis('#main'), await vis('#btn-home')], [false, true, true]);
+    await cdp.eval("document.querySelector('#btn-home').click(); true");
+    await cdp.waitFor("location.hash === '' && document.body.classList.contains('view-home')", 'home again');
+    assert.equal(await cdp.eval('video.paused'), true);
+    await cdp.eval('history.forward(); true');          // the browser's own buttons work as well
+    await cdp.waitFor("document.body.classList.contains('view-watch') && location.hash === '#Demo/0001'", 'forward');
+    await cdp.eval('history.back(); true');
+    await cdp.waitFor("document.body.classList.contains('view-home')", 'back');
+  });
+
+  await t.test('leaving while the video still loads: nothing plays behind the home screen', async () => {
+    await cdp.eval("watch('Demo', '0002'); go('home'); true");
+    await cdp.waitFor("document.body.classList.contains('view-home') && video.readyState >= 1 && video.src.includes('0002')", 'loaded behind');
+    await sleep(500);
+    assert.equal(await cdp.eval('video.paused'), true);
+  });
+
+  await t.test('home: search ignores accents and finds numbers', async () => {
+    const find = async (q) => { await cdp.eval(`{ const i = document.querySelector('#search'); i.value = '${q}'; i.dispatchEvent(new Event('input')); } true`);
+      return cdp.eval("[...document.querySelectorAll('.found .ep-card')].map((c) => c.dataset.ep)"); };
+    assert.deepEqual(await find('bua tiec'), ['0001']);
+    assert.deepEqual(await find('2'), ['0002']);
+    assert.deepEqual(await find('khong co'), []);
+    await find('');
+    assert.ok(await vis('.hero'));
+  });
+
+  await t.test('notebook has its own page', async () => {
+    await cdp.eval("document.querySelector('.nav [data-view=notebook]').click(); true");
+    assert.equal(await cdp.eval('location.hash'), '#so-tay');
+    assert.deepEqual([await vis('#notebook'), await vis('#home'), await vis('#main'), await vis('#lines')], [true, false, false, false]);
+    await cdp.eval("document.querySelector('.nav [data-view=home]').click(); true");
+    assert.ok(await vis('.hero'));
+  });
+
+  await t.test('at the end of a video the next episode is offered and can be refused', async () => {
+    await cdp.eval("location.hash = '#Demo/0001'; true");
+    await cdp.waitFor("ep?.id === '0001' && video.readyState >= 1 && document.body.classList.contains('view-watch')", 'episode 1');
+    await cdp.eval('video.muted = true; video.currentTime = video.duration - 0.3; video.play(); true');
+    await cdp.waitFor("!document.querySelector('#nextup').hidden", 'offer');
+    assert.equal(await cdp.eval("document.querySelector('#nu-name').textContent"), '2. Đi câu cá');
+    await cdp.eval("document.querySelector('#nu-stop').click(); true");
+    assert.equal(await cdp.eval("document.querySelector('#nextup').hidden"), true);
+    await cdp.eval("video.dispatchEvent(new Event('ended')); document.querySelector('#nu-go').click(); true");
+    await cdp.waitFor("ep.id === '0002' && location.hash === '#Demo/0002'", 'next episode');
+  });
+
+  await t.test('home fits every screen: phone, phone sideways, tablet both ways', async () => {
+    await cdp.eval("location.hash = ''; true");
+    await cdp.waitFor("document.body.classList.contains('view-home')", 'home');
+    for (const [w, h] of [[360, 740], [390, 844], [844, 390], [768, 1024], [1180, 820], [1920, 1080]]) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 1300 });
+      await sleep(200);
+      const r = await cdp.eval(`(() => { const out = [...document.querySelectorAll('#topbar > *, .hero-in, .hero .btn')].filter((e) => e.getClientRects().length)
+        .map((e) => e.getBoundingClientRect()).filter((b) => b.right > innerWidth + 1 || b.left < -1).length;
+        const play = document.querySelector('[data-hero=play]').getBoundingClientRect();
+        return { page: document.documentElement.scrollWidth, home: document.querySelector('#home').scrollWidth - document.querySelector('#home').clientWidth, out, playBottom: play.bottom, h: innerHeight }; })()`);
+      assert.ok(r.page <= w && r.home <= 0 && r.out === 0, `${w}x${h}: ${JSON.stringify(r)}`);
+      assert.ok(r.playBottom < r.h, `${w}x${h}: play button below the fold`);
+    }
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+  });
+
+  await t.test('phone sideways: a back button over the picture leads home', async () => {
+    await cdp.eval("location.hash = '#Demo/0001'; true");
+    await cdp.waitFor("document.body.classList.contains('view-watch')", 'watch');
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: true });
+    await sleep(200);
+    assert.ok(await vis('#ovl-back')); assert.equal(await vis('#topbar'), false);
+    await cdp.eval("document.querySelector('#ovl-back').click(); true");
+    await cdp.waitFor("document.body.classList.contains('view-home')", 'home');
+    assert.ok(await vis('#topbar'));
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+  });
+
+  await t.test('Google session over: sign-in covers the page, then the wanted episode opens', async () => {
+    await cdp.eval(`Object.assign(drive, { json: (n) => local.json(n), list: () => local.list(), loadState: async () => null, saveState: async () => {}, configured: () => true,
+      ready: async () => true, videoURL: async (n) => { if (!drive.signedIn()) throw new Error('signin'); return local.videoURL(n); },
+      signIn: async () => { drive.token = 't'; drive.expires = Date.now() + 3600e3; } });
+      src = drive; drive.token = null; openEpisode('Demo', '0002'); true`);
+    await cdp.waitFor("!document.querySelector('#empty').hidden", 'sign-in screen');
+    assert.ok(await vis('#btn-signin'));
+    await cdp.eval("document.querySelector('#btn-signin').click(); true");
+    await cdp.waitFor("document.querySelector('#empty').hidden && ep.id === '0002' && video.readyState >= 1 && video.src.includes('0002')", 'episode after sign-in');
+  });
+
   await t.test('no errors in the console', () => {
     assert.deepEqual(errors, []);
   });

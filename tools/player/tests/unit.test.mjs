@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPage, loadServiceWorker, mockFetch, readFixture, MemoryCaches } from './harness.mjs';
 
-const PAGE = ['config.js', 'drive.js', 'app.js', 'practice.js'];
+const PAGE = ['config.js', 'drive.js', 'app.js', 'practice.js', 'home.js'];
 const ep1 = readFixture('Demo-0001.sub.json');
 
 // ---------- app.js ----------

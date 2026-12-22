@@ -104,6 +104,18 @@ def story_title(video_name):
     return m.group(1).replace('Story', 'Truyện') if m else ''
 
 
+def read_titles(path):
+    """titles TSV: id<TAB>name<TAB>one-sentence description; '#' lines are comments."""
+    out = {}
+    if os.path.exists(path):
+        with open(path, encoding='utf-8') as f:
+            for ln in f:
+                p = ln.rstrip('\n').split('\t')
+                if not ln.startswith('#') and len(p) >= 2:
+                    out[p[0]] = {'name': p[1], 'desc': p[2] if len(p) > 2 else ''}
+    return out
+
+
 def read_meanings(path):
     """meanings TSV: 'lemma|reading<TAB>Vietnamese meaning'; '#' lines are comments."""
     out = {}
@@ -128,6 +140,7 @@ def main(argv=None):
                    help='TSV of Vietnamese word meanings merged into the vocab (field m)')
     a = p.parse_args(argv)
     meanings = read_meanings(a.meanings)
+    titles = read_titles(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'titles', a.series + '.tsv'))
 
     report = {}
     if a.report and os.path.exists(a.report):
@@ -177,13 +190,15 @@ def main(argv=None):
                 if len(v['ex']) < a.examples and all(x[0] != ep_id for x in v['ex']):   # spread over episodes
                     v['ex'].append([ep_id, idx])
         video = next((os.path.basename(v) for v in glob.glob(os.path.join(glob.escape(a.media_dir), name + '.*'))
-                      if os.path.splitext(v)[1].lower() in ('.mp4', '.mkv', '.webm', '.m4v')), None)
+                      if os.path.splitext(v)[1].lower() in ('.mp4', '.mkv', '.webm', '.m4v')),
+                     name + '.mp4')     # not on this computer any more: it is still on Drive under this name
         rec = report.get(ep_id, {})
         out = {'series': a.series, 'id': ep_id, 'video': video, 'lines': lines}
         with open(os.path.join(a.media_dir, name + '.sub.json'), 'w', encoding='utf-8') as f:
             json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
         episodes.append({'id': ep_id, 'video': video, 'sub': name + '.sub.json',
-                         'title': story_title(rec.get('video')), 'lines': len(lines), 'vi': bool(vi)})
+                         'title': story_title(rec.get('video')), 'lines': len(lines), 'vi': bool(vi),
+                         'dur': round(ja[-1][1]) if ja else 0, **titles.get(ep_id, {})})
         print(name, len(lines), 'lines', '+vi' if vi else '', flush=True)
 
     with open(os.path.join(a.media_dir, f'{a.series}.index.json'), 'w', encoding='utf-8') as f:
