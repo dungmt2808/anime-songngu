@@ -1,0 +1,121 @@
+"""Tests for the data builder: JLPT levels, grammar patterns and where they sit in a line.
+Run from tools/player:  python3.11 -m unittest discover -s tests
+"""
+import os
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+
+import build_data  # noqa: E402
+import grammar  # noqa: E402
+
+JLPT = os.path.join(os.path.dirname(HERE), 'meanings', 'jlpt.tsv')
+
+
+class JlptLevel(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.j = build_data.read_jlpt(JLPT)
+
+    def lv(self, key, base):
+        return build_data.jlpt_level(self.j, key, base)
+
+    def test_words_on_the_lists(self):
+        self.assertEqual(self.lv('食べる|たべる', '食べる'), 5)
+        self.assertEqual(self.lv('手伝う|てつだう', '手伝う'), 4)
+        self.assertEqual(self.lv('宿題|しゅくだい', '宿題'), 5)
+
+    def test_unidic_writes_it_another_way(self):
+        self.assertEqual(self.lv('為る|する', 'する'), 5)            # lemma 為る, written する
+        self.assertEqual(self.lv('御前|おまえ', 'お前'), self.lv('お前|おまえ', 'お前'))
+        self.assertGreater(self.lv('終る|おわる', '終わる'), 0)       # same reading, same first kanji
+        self.assertEqual(self.lv('直ぐ|すぐ', 'すぐ'), 5)            # listed as すぐに
+
+    def test_same_kanji_other_reading_is_not_that_word(self):
+        self.assertEqual(self.lv('君|くん', '君'), 0)                # the suffix, not きみ
+
+    def test_not_on_the_lists(self):
+        self.assertEqual(self.lv('ドラえもん|どらえもん', 'ドラえもん'), 0)
+        self.assertEqual(self.lv('', ''), 0)
+
+    def test_listed_twice_keeps_the_easier_level(self):
+        with tempfile.NamedTemporaryFile('w', suffix='.tsv', delete=False, encoding='utf-8') as f:
+            f.write('# comment\n勉強\tべんきょう (する)\t3\n勉強\tべんきょう\t5\n心配\tしんぱいする\t4\n')
+        try:
+            j = build_data.read_jlpt(f.name)
+        finally:
+            os.unlink(f.name)
+        self.assertEqual(build_data.jlpt_level(j, '勉強|べんきょう', '勉強'), 5)
+        self.assertEqual(build_data.jlpt_level(j, '心配|しんぱい', '心配'), 4)   # する cut off the reading
+        self.assertEqual(build_data.read_jlpt(None)['r'], {})
+
+
+class Grammar(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tk = build_data.Tokenizer()
+
+    def line(self, text):
+        return self.tk.line(text)
+
+    def where(self, text, gid):
+        toks, ids, gs = self.line(text)
+        text_of = lambda a, b: ''.join(p[0] for t in toks[a:b] if 'p' in t for p in t['p'])
+        return [text_of(a, b) for g, a, b in gs if g == gid]
+
+    def test_every_pattern_has_a_level_a_short_meaning_and_an_explanation(self):
+        d = grammar.definitions()
+        self.assertEqual(len(d), len(grammar.PATTERNS))
+        for gid, x in d.items():
+            self.assertIn(x['level'], ('N5', 'N4', 'N3', 'N2', 'N1'), gid)
+            self.assertTrue(x['short'] and len(x['short']) <= 18, gid)          # fits under two words on a phone
+            self.assertTrue(x['vi'], gid)
+        self.assertEqual(len(set(d)), len(grammar.PATTERNS), 'two patterns with the same id')
+
+    def test_spans_point_at_the_words_of_the_pattern(self):
+        self.assertEqual(self.where('ドラ焼き食べよう！', 'volitional'), ['食べよう'])
+        self.assertEqual(self.where('宿題をやらなきゃ。', 'nakereba'), ['なきゃ'])     # the verb keeps its own meaning
+        self.assertTrue(any('ないで' in s for s in self.where('行かないで！', 'naide')))
+
+    def test_new_patterns(self):
+        for text, gid in [('勝つために練習する。', 'tame'), ('ご飯を食べてから遊ぶ。', 'te_kara'),
+                          ('寝る前に歯を磨く。', 'mae_ni'), ('百円しかない。', 'shika_nai'),
+                          ('早く寝たほうがいい。', 'hou_ga_ii'), ('泳げるようになった。', 'you_ni_naru'),
+                          ('行くかどうか分からない。', 'ka_douka'), ('雨が降っても行く。', 'temo'),
+                          ('のび太のくせに生意気だ。', 'kuse_ni'), ('君のせいだ。', 'sei'),
+                          ('明日は休みだっけ？', 'kke'), ('負けるもんか！', 'mono_ka'),
+                          ('出かけようとした。', 'you_to_suru'), ('嬉しくてたまらない。', 'tamaranai')]:
+            with self.subTest(text):
+                self.assertIn(gid, self.line(text)[1])
+
+    def test_a_longer_pattern_hides_the_one_inside(self):
+        ids = self.line('宿題をやらなきゃ。')[1]
+        self.assertIn('nakereba', ids)
+        self.assertNotIn('nai', ids)
+        ids = self.line('出かけようとした。')[1]
+        self.assertNotIn('volitional', ids)
+
+    def test_spans_and_find_agree(self):
+        toks = [('食べ', '食べる', '動詞', '連用形-一般'), ('て', 'て', '助詞', '*'), ('いる', '居る', '動詞', '終止形-一般')]
+        self.assertEqual(grammar.find(toks), list(dict.fromkeys(g for g, _, _ in grammar.spans(toks))))
+        self.assertIn(('te_iru', 1, 3), grammar.spans(toks))                  # ている, not the verb
+
+    def test_line_break_and_speaker_tokens_are_counted(self):
+        toks, ids, gs = self.line('（のび太）待って\nドラ焼き食べよう！')
+        self.assertTrue(toks[0].get('sp'))
+        br = next(i for i, t in enumerate(toks) if t.get('br'))
+        vol = [x for x in gs if x[0] == 'volitional'][0]
+        self.assertGreater(vol[1], br)
+        self.assertEqual(''.join(p[0] for t in toks[vol[1]:vol[2]] for p in t['p']), '食べよう')
+
+    def test_names_are_marked(self):
+        toks = self.line('ドラえもんとのび太。')[0]
+        self.assertTrue(all(t.get('pn') for t in toks if t.get('b') in ('ドラえもん', 'のび太')))
+        self.assertFalse(any(t.get('pn') for t in toks if t.get('c') == '助詞'))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -84,7 +84,7 @@
       <button id="ovl-back" class="ovl-back" title="Về trang chủ"><svg><use href="#i-back"/></svg></button>
       <div id="ovl-bar" class="ovl-bar">
         <button data-o="open" title="Mở thanh phụ đề">Aa</button>
-        <button data-o="ja" title="Tiếng Nhật">日</button><button data-o="furi" title="Furigana">ふ</button><button data-o="vi" title="Tiếng Việt">Vi</button>
+        <button data-o="ja" title="Tiếng Nhật">日</button><button data-o="furi" title="Furigana">ふ</button><button data-o="gloss" title="Nghĩa từng từ">Nghĩa</button><button data-o="vi" title="Tiếng Việt">Vi</button>
         <i></i><button data-o="up" title="Phụ đề lên">▲</button><button data-o="down" title="Phụ đề xuống">▼</button>
         <i></i><button data-o="smaller" title="Chữ nhỏ hơn">A−</button><button data-o="bigger" title="Chữ to hơn">A+</button>
         <i></i><button data-o="edit" title="Sửa tiếng Việt câu này"><svg><use href="#i-pen"/></svg></button>
@@ -157,6 +157,7 @@
       <div class="seg" title="Hiện phụ đề">
         <button class="toggle" id="btn-ja"><span class="lg">日本語</span><span class="sh">日</span></button>
         <button class="toggle" id="btn-furi" title="Furigana (F)"><span class="lg">ふりがな</span><span class="sh">ふ</span></button>
+        <button class="toggle" id="btn-gloss" title="Nghĩa dưới từng từ và ngữ pháp (G)"><span class="lg">Nghĩa từ</span><span class="sh">Nghĩa</span></button>
         <button class="toggle" id="btn-vi" title="Tiếng Việt (V)"><span class="lg">Tiếng Việt</span><span class="sh">Vi</span></button>
       </div>
       <select id="sel-rate" title="Tốc độ">
@@ -264,6 +265,16 @@
   </div>
 </div>
 
+<div id="gram" class="sheet" hidden>
+  <div class="card gram-card" role="dialog" aria-labelledby="g-name">
+    <header><div><b id="g-name" class="g-name"></b><span id="g-level" class="chip"></span></div>
+      <button id="g-close" class="ib" title="Đóng (Esc)"><svg><use href="#i-close"/></svg></button></header>
+    <p id="g-short" class="g-short"></p>
+    <p id="g-vi" class="g-vi"></p>
+    <p id="g-count" class="muted small"></p>
+  </div>
+</div>
+
 <div id="settings" class="sheet" hidden>
   <div class="card">
     <header><b class="card-title">Cài đặt</b><button id="s-close" class="ib"><svg><use href="#i-close"/></svg></button></header>
@@ -279,6 +290,9 @@
       <span>Viền chữ</span><div class="seg" id="s-outline"><button data-v="0">Không</button><button data-v="1">Có</button></div>
     </div>
     <button id="s-sub-reset" class="btn ghost small">Về mặc định</button>
+    <h4>Nghĩa dưới từng từ</h4>
+    <div class="set-grid"><span>Hiện từ cấp</span><div class="seg" id="s-level"><button data-v="N5">N5</button><button data-v="N4">N4</button><button data-v="N3">N3</button><button data-v="N2">N2</button><button data-v="N1">N1</button></div></div>
+    <p id="s-level-hint" class="muted small"></p>
     <h4>Chung</h4>
     <label class="row">Nguồn video
       <select id="s-source">
@@ -290,7 +304,7 @@
     <div class="row"><button id="s-signin" class="btn">Đăng nhập Google</button>
       <button id="s-signout" class="btn">Đăng xuất</button></div>
     <label class="row"><input type="checkbox" id="s-pause-popup"> Dừng video khi tra từ</label>
-    <p class="muted small">Phím: Space · A/D câu trước/sau · S nghe lại · F furigana · V tiếng Việt · E sửa câu</p>
+    <p class="muted small">Phím: Space · A/D câu trước/sau · S nghe lại · F furigana · V tiếng Việt · G nghĩa từ · E sửa câu</p>
   </div>
 </div>
 
@@ -301,6 +315,7 @@
 <script src="app.js"></script>
 <script src="practice.js"></script>
 <script src="edits.js"></script>
+<script src="gloss.js"></script>
 <script src="home.js"></script>
 </body>
 </html>

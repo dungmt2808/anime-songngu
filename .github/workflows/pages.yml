@@ -28,6 +28,10 @@ jobs:
         env:
           CHROME: google-chrome
           PYTHON: python3
+      # the data builder: JLPT levels and grammar patterns (needs the Japanese tokenizer)
+      - run: python3 -m pip install --quiet fugashi unidic-lite pysubs2
+      - run: python3 -m unittest discover -s tests
+        working-directory: tools/player
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

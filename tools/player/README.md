@@ -5,7 +5,10 @@
 Tính năng:
 - **Xem:** phụ đề Nhật có furigana và tiếng Việt (khi có `.vi.srt`), bấm vào từ để mở bảng từ, bấm vào câu để tua, nút dừng sau mỗi câu, chỉnh tốc độ.
 - **Chỉnh phụ đề sớm/muộn** bằng nút `−` `+` hoặc phím `[` `]`, mỗi lần 0.5 giây. Mỗi tập lưu một độ lệch riêng.
-- **Phân tích:** câu đang nói được tách thành từng từ (cách đọc, từ loại, dạng chia). Có thêm các mẫu ngữ pháp tìm tự động (khoảng 50 mẫu văn nói, xem `grammar.py`), kèm giải thích tiếng Việt và số câu trong cả bộ có mẫu đó.
+- **Nghĩa dưới từng từ:** bấm nút **Nghĩa** (phím `G`, hoặc nút *Nghĩa* trên thanh nhỏ khi xoay ngang điện thoại). Furigana nằm trên, nghĩa tiếng Việt ngắn nằm dưới từng từ.
+  - Mẫu ngữ pháp được gạch tím, có nghĩa ngắn ở dưới. Bấm vào để xem giải thích đầy đủ.
+  - Chọn cấp ở **⚙ → Nghĩa dưới từng từ**. Ví dụ chọn N4 thì từ và ngữ pháp N5 được ẩn, chỉ hiện từ N4 trở lên và từ không có trong danh sách JLPT. Tên riêng và câu cảm thán không có nghĩa ở dưới.
+- **Phân tích:** câu đang nói được tách thành từng từ (cách đọc, từ loại, dạng chia). Có thêm các mẫu ngữ pháp tìm tự động (95 mẫu văn nói từ N5 đến N2, xem `grammar.py`), kèm giải thích tiếng Việt và số câu trong cả bộ có mẫu đó.
 - **Sổ tay:**
   - *Đã lưu*: những từ cậu bấm ☆;
   - *Đã tra*: tự lưu mọi từ cậu đã bấm vào;
@@ -130,11 +133,14 @@ Chạy từ thư mục `anime/`. Cần Node 20 trở lên, `python3`, và Chrome
   - chấm chép chính tả;
   - phần Drive (API giả lập): phân trang, file trùng tên, id cũ, token hết hạn, lưu sổ tay;
   - service worker stream video (Range, `bytes=-N`, lỗi từ Drive).
+  - chế độ Nghĩa: nghĩa ngắn, lọc theo cấp, không hai mẫu ngữ pháp trên cùng một từ.
+- `tests/test_build_data.py` (chạy trong `tools/player`: `python3.11 -m unittest discover -s tests`): cấp JLPT của từ, các mẫu ngữ pháp và vị trí của chúng trong câu.
 - `tests/e2e.test.mjs`: chạy `serve.py` với bộ phim mẫu `tests/fixture/` (2 tập vài giây, dữ liệu tạo bằng `build_data.py`), mở Chrome headless rồi kiểm tra:
   - phụ đề hai thứ tiếng theo thời gian video, nút lệch phụ đề;
   - text track dùng khi phóng to riêng video;
   - thẻ từ có nghĩa, lưu vào sổ tay, xuất Anki;
   - tab Phân tích, chép chính tả, đổi tập bằng `#tập` trên URL;
+  - chế độ Nghĩa: nghĩa và ngữ pháp theo cấp, thẻ ngữ pháp, vừa màn hình điện thoại, xoay ngang, tablet và máy tính;
   - phát video, giao diện điện thoại, không có lỗi trong console.
 
 Trên GitHub, workflow `.github/workflows/pages.yml` chạy các test này mỗi lần push. Test hỏng thì không deploy lên Pages.
@@ -158,4 +164,5 @@ Mã đăng nhập không rời khỏi trình duyệt.
   ```
   Tuỳ chọn `+faststart` còn giúp video trên Drive bắt đầu phát nhanh hơn.
 - Tách từ dùng UniDic (`fugashi`). Đôi khi nó tách tên riêng hơi lạ, ví dụ `のび太` hay `ドラえも～ん`.
-- Nghĩa tiếng Việt của từ nằm ở `tools/player/meanings/vi.tsv` (dạng `lemma|reading<TAB>nghĩa`). `build_data.py` gộp file này vào `*.vocab.json` (trường `m`) mỗi lần build, nên build lại không mất nghĩa. Hiện có 2.643 từ (xuất hiện ≥ 5 lần), phủ khoảng 96% số từ trong phụ đề. Từ chưa có nghĩa vẫn bấm được để mở Mazii. Muốn thêm nghĩa: thêm dòng vào file TSV rồi build lại.
+- Nghĩa tiếng Việt của từ nằm ở `tools/player/meanings/vi.tsv` (dạng `lemma|reading<TAB>nghĩa`). `build_data.py` gộp file này vào `*.vocab.json` (trường `m`) mỗi lần build, nên build lại không mất nghĩa. Hiện có khoảng 6.700 từ: mọi từ xuất hiện ≥ 5 lần, cộng các từ N3–N1 và từ ngoài danh sách JLPT để chế độ *Nghĩa* có chữ dưới từ khó. Từ chưa có nghĩa vẫn bấm được để mở Mazii. Muốn thêm nghĩa: thêm dòng vào file TSV rồi build lại. Nghĩa đầu tiên (trước dấu phẩy hoặc chấm phẩy) là chữ hiện dưới từ, nên viết nghĩa hay dùng nhất lên đầu.
+- Cấp JLPT của từ lấy từ `tools/player/meanings/jlpt.tsv` (8.047 từ). File này lấy từ [open-anki-jlpt-decks](https://github.com/jamsinclair/open-anki-jlpt-decks) (giấy phép MIT), dựa trên danh sách của Jonathan Waller ([tanos.co.uk](http://www.tanos.co.uk/jlpt/)). `build_data.py` ghi cấp vào `*.vocab.json` (trường `lv`: 5 = N5 … 1 = N1). Từ trong phụ đề được so theo cách viết và cách đọc, nên 終る/終わる hay お前/御前 vẫn khớp.

@@ -63,6 +63,73 @@ test('saving to Drive first takes in what another device saved', async () => {
   assert.equal(ev('dirty'), true);                          // tried again later
 });
 
+test('Nghĩa mode: short meanings, only from the chosen level, names and easy words left clean', () => {
+  const { ctx, ev } = loadPage([...PAGE, 'gloss.js']);
+  const shortMeaning = ev('shortMeaning');
+  assert.equal(shortMeaning('bài tập về nhà'), 'bài tập về nhà');
+  assert.equal(shortMeaning('đói; (chỗ) vắng'), 'đói');
+  assert.equal(shortMeaning('cách làm (しょうがない: hết cách)'), 'cách làm');
+  assert.equal(shortMeaning('giúp đỡ, phụ giúp'), 'giúp đỡ');
+  assert.ok(shortMeaning('một nghĩa rất là dài dòng không vừa chỗ').length <= 19);
+  assert.equal(shortMeaning('(bụng) đói; (chỗ) vắng'), 'đói');
+  assert.equal(shortMeaning('(đuôi quá khứ)'), 'đuôi quá khứ');
+  assert.equal(shortMeaning('(かもしれない: có lẽ)'), 'có lẽ');
+  assert.equal(shortMeaning('(trong もったいない) phí, uổng'), 'phí');
+  assert.equal(shortMeaning(''), '');
+  ctx.__v = { 宿題: { m: 'bài tập về nhà', lv: 5 }, 手伝う: { m: 'giúp đỡ', lv: 4 }, 余計: { m: 'thừa', lv: 2 },
+    口出し: { m: 'xen vào' }, のび太: { m: 'Nobita' }, ああ: { m: 'à', lv: 5 } };
+  ev("ep = { series: 'Demo' }; vocab = { Demo: __v }");
+  const g = (l, c = '名詞', x = {}) => ev('wordGloss')({ l, c, p: [[l, '']], ...x });
+  ev("settings.level = 'N5'");
+  assert.deepEqual([g('宿題'), g('手伝う', '動詞'), g('余計')], ['bài tập về nhà', 'giúp đỡ', 'thừa']);
+  ev("settings.level = 'N4'");
+  assert.deepEqual([g('宿題'), g('手伝う', '動詞'), g('余計'), g('口出し')], ['', 'giúp đỡ', 'thừa', 'xen vào']);
+  ev("settings.level = 'N1'");
+  assert.deepEqual([g('手伝う', '動詞'), g('余計'), g('口出し')], ['', '', 'xen vào']);   // not on the lists = always shown
+  assert.equal(g('のび太', '名詞', { pn: 1 }), '');                    // a name
+  assert.equal(g('のび太', '名詞', { sp: 1 }), '');                    // speaker tag
+  assert.equal(g('ああ', '感動詞'), '');
+  assert.equal(g('を', '助詞'), '');
+  assert.equal(g('無い'), '');                                          // no meaning in the vocab
+});
+
+test('Nghĩa mode: grammar underlines from the level, never two on one word, inside one row', () => {
+  const { ctx, ev } = loadPage([...PAGE, 'gloss.js']);
+  ctx.__s = [{ series: 'Demo', grammar: {
+    te_iru: { name: '～ている', level: 'N5', short: 'đang…', vi: 'x' },
+    te_shimau: { name: '～てしまう', level: 'N4', short: '…mất rồi', vi: 'x' },
+    kuse_ni: { name: '～くせに', level: 'N3', short: 'vậy mà còn…', vi: 'x' },
+    ne: { name: '～ね', level: 'N5', short: '…nhỉ', vi: 'x' } } }];
+  ev("seriesList = __s; ep = { series: 'Demo' }; vocab = { Demo: {} }");
+  const tok = (s) => ({ p: [[s, '']], c: '助詞' });
+  ctx.__line = { t: ['食べ', 'て', 'しまっ', 'て', 'いる', 'くせ', 'に', { br: 1 }, 'ね', 'よ'].map((x) => (typeof x === 'string' ? tok(x) : x)),
+    gs: [['te_iru', 3, 5], ['te_shimau', 1, 3], ['kuse_ni', 4, 7], ['ne', 6, 9], ['nope', 0, 1]] };
+  const groups = () => JSON.parse(ev('JSON.stringify(glossGroups(__line).map((x) => [x.id, x.a, x.b]))'));
+  ev("settings.level = 'N5'");
+  // くせに (N3) beats ている (N5) on いる; ね crosses the line break: dropped; unknown id dropped
+  assert.deepEqual(groups(), [['te_shimau', 1, 3], ['kuse_ni', 4, 7]]);
+  ev("settings.level = 'N3'");
+  assert.deepEqual(groups(), [['kuse_ni', 4, 7]]);
+  ev("settings.level = 'N2'");
+  assert.deepEqual(groups(), []);
+  ev("settings.level = 'N5'");
+  const html = ev('glossHTML(__line, 0)');
+  assert.equal((html.match(/class="gg"/g) || []).length, 2);
+  assert.match(html, /<span class="ggm">vậy mà còn…<\/span>/);
+  assert.match(html, /<i class="gbr"><\/i>/);
+  assert.equal(ev('glossHTML({ t: [] }, 0)'), '');
+  // くせ in くせに is grammar: no "thói quen" under it; 食べよう keeps "ăn"
+  ctx.__v2 = { 癖: { m: 'thói quen', lv: 3 }, 食べる: { m: 'ăn', lv: 5 }, 子: { m: 'đứa trẻ', lv: 4 } };
+  ev('vocab = { Demo: __v2 }');
+  ctx.__l2 = { t: [{ p: [['子', 'こ']], c: '名詞', l: '子' }, { p: [['の', '']], c: '助詞' }, { p: [['くせ', '']], c: '名詞', l: '癖' }, { p: [['に', '']], c: '助詞' },
+    { p: [['食べよう', '']], c: '動詞', l: '食べる' }], gs: [['kuse_ni', 1, 4], ['volitional_x', 4, 5]] };
+  ev("seriesList[0].grammar.volitional_x = { name: '～よう', level: 'N4', short: '…nhé', vi: 'x' }");
+  const h2 = ev('glossHTML(__l2, 0)');
+  assert.match(h2, /đứa trẻ/);
+  assert.doesNotMatch(h2, /thói quen/);
+  assert.match(h2, /<span class="gm">ăn<\/span>/);
+});
+
 test('lineAt finds the line on screen, honouring the per-episode subtitle shift', () => {
   const { ctx, ev } = loadPage(PAGE);
   ctx.__ep = ep1;

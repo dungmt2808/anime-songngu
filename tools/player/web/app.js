@@ -27,7 +27,7 @@ const store = {
 const SUB_DEFAULTS = { subScale: 100, viScale: 100, jaColor: '#eef3fa', viColor: '#c9d6e8', subBox: 'none', subOutline: false, subPos: 10, barCollapsed: false };
 const JA_COLORS = ['#eef3fa', '#f5c84b', '#8cc8f5', '#ffb4c2', '#a8e6a1'];
 const VI_COLORS = ['#c9d6e8', '#eef3fa', '#f5c84b', '#8cc8f5', '#a8e6a1'];
-const settings = Object.assign({ ja: true, furi: true, vi: true, autopause: false, rate: 1, source: null,
+const settings = Object.assign({ ja: true, furi: true, vi: true, gloss: false, level: 'N4', autopause: false, rate: 1, source: null,
   pausePopup: true, mode: 'watch', nb: 'words', ...SUB_DEFAULTS }, store.get('settings', {}));
 const saveSettings = () => store.set('settings', settings);
 
@@ -151,6 +151,8 @@ function applyView() {
   b.classList.toggle('noja', !settings.ja);
   b.classList.toggle('nofuri', !settings.furi);
   b.classList.toggle('novi', !settings.vi);
+  b.classList.toggle('gloss', settings.gloss);
+  $('#btn-gloss').classList.toggle('on', settings.gloss);
   $('#btn-ja').classList.toggle('on', settings.ja);
   $('#btn-furi').classList.toggle('on', settings.furi);
   $('#btn-vi').classList.toggle('on', settings.vi);
@@ -163,7 +165,7 @@ function applyView() {
   root.setProperty('--sub-ja-color', settings.jaColor);
   root.setProperty('--sub-vi-color', settings.viColor);
   root.setProperty('--sub-pos', settings.subPos);
-  for (const k of ['ja', 'furi', 'vi']) $(`#ovl-bar [data-o=${k}]`).classList.toggle('on', settings[k]);
+  for (const k of ['ja', 'furi', 'gloss', 'vi']) $(`#ovl-bar [data-o=${k}]`).classList.toggle('on', settings[k]);
   $('#ovl-bar').classList.toggle('collapsed', !!settings.barCollapsed);
   b.classList.toggle('box-soft', settings.subBox === 'soft');
   b.classList.toggle('box-solid', settings.subBox === 'solid');
@@ -218,7 +220,7 @@ function renderLines() {
 
 function showLine(i, dim = false) {
   const l = ep?.lines[i];
-  $('#sub-ja').innerHTML = l ? lineHTML(l, i) : '';
+  $('#sub-ja').innerHTML = !l ? '' : settings.gloss ? glossHTML(l, i) : lineHTML(l, i);
   $('#sub-vi').textContent = l?.vi || '';
   $('#subs').classList.toggle('dim', dim);
 }
@@ -750,6 +752,7 @@ $('#btn-autopause').onclick = () => { toggle('autopause'); toast(settings.autopa
 $('#btn-ja').onclick = () => toggle('ja');
 $('#btn-furi').onclick = () => toggle('furi');
 $('#btn-vi').onclick = () => toggle('vi');
+$('#btn-gloss').onclick = () => { toggle('gloss'); shown = -2; if (ep) getVocab(ep.series).then(() => (shown = -2)); };
 $('#sel-rate').onchange = (e) => { settings.rate = +e.target.value; saveSettings(); applyView(); };
 $('#btn-full-ph').onclick = () => $('#btn-full').click();
 $('#btn-full').onclick = () => {
@@ -772,8 +775,8 @@ video.addEventListener('seeked', () => { pausedAt = -1; });
 
 document.addEventListener('keydown', (e) => {
   if (e.target.matches('input, select, textarea')) return;
-  if (!$('#popup').hidden || !$('#settings').hidden || !$('#detail').hidden || !$('#edit').hidden) {
-    if (e.key === 'Escape') { closePopup(); closeEdit(); $('#settings').hidden = true; $('#detail').hidden = true; }
+  if (!$('#popup').hidden || !$('#settings').hidden || !$('#detail').hidden || !$('#edit').hidden || !$('#gram').hidden) {
+    if (e.key === 'Escape') { closePopup(); closeEdit(); closeGrammar(); $('#settings').hidden = true; $('#detail').hidden = true; }
     return;
   }
   const k = e.key.toLowerCase(), watch = settings.mode === 'watch';
@@ -784,7 +787,7 @@ document.addEventListener('keydown', (e) => {
     d: () => $('#btn-next').click(), arrowright: () => $('#btn-next').click(),
     s: () => $('#btn-replay').click(), arrowdown: () => $('#btn-replay').click(),
     j: () => (video.currentTime -= 5), l: () => (video.currentTime += 5),
-    p: () => watch && toggle('autopause'), f: () => toggle('furi'), v: () => toggle('vi'),
+    p: () => watch && toggle('autopause'), f: () => toggle('furi'), v: () => toggle('vi'), g: () => $('#btn-gloss').click(),
     '[': () => nudgeShift(-0.5), ']': () => nudgeShift(0.5),
     r: () => settings.mode === 'shadow' && $('#sh-rec').click(),
   }[k];
@@ -808,6 +811,7 @@ $('#ovl-bar').addEventListener('click', (e) => {
   e.stopPropagation();
   const o = b.dataset.o;
   if (o === 'ja' || o === 'furi' || o === 'vi') toggle(o);
+  else if (o === 'gloss') $('#btn-gloss').click();
   else if (o === 'edit') openEdit(Math.max(0, cur));
   else if (o === 'hide' || o === 'open') { settings.barCollapsed = o === 'hide'; saveSettings(); applyView(); }
   else if (o === 'up' || o === 'down') setSub('subPos', clamp(settings.subPos + (o === 'up' ? 4 : -4), 0, 60));
@@ -836,7 +840,7 @@ video.addEventListener('loadedmetadata', syncPaused);   // a video that never pl
 // in fullscreen only the stage is visible: carry the word card, settings and toasts into it
 document.addEventListener('fullscreenchange', () => {
   const host = document.fullscreenElement || document.body;
-  for (const id of ['popup', 'settings', 'edit', 'toast']) host.appendChild(document.getElementById(id));
+  for (const id of ['popup', 'settings', 'edit', 'gram', 'toast']) host.appendChild(document.getElementById(id));
 });
 $('#s-ja-color').onclick = (e) => { const c = e.target.closest('[data-c]'); if (c) setSub('jaColor', c.dataset.c); };
 $('#s-vi-color').onclick = (e) => { const c = e.target.closest('[data-c]'); if (c) setSub('viColor', c.dataset.c); };
@@ -874,6 +878,7 @@ const local = new LocalSource();
 function renderSettings() {
   $('#s-source').value = src?.kind || settings.source || 'local';
   $('#s-pause-popup').checked = settings.pausePopup;
+  renderLevel();
   renderSubSettings();
   const st = $('#s-drive-status');
   if (!drive.configured()) st.textContent = 'Thiếu Google Client ID (config.js).';

@@ -29,300 +29,665 @@
 "name": "～ている / ～てる",
 "level": "N5",
 "vi": "Đang làm gì đó, hoặc trạng thái kéo dài sau khi việc đã xảy ra (đang mặc, đã đến rồi...). Văn nói hay rút gọn thành ～てる.",
+"short": "đang…",
 "n": 0
 },
 "te_shimau": {
 "name": "～てしまう / ～ちゃう",
 "level": "N4",
 "vi": "Làm xong hẳn, hoặc lỡ làm (tiếc nuối): \"...mất rồi\". Văn nói: ～ちゃう / ～じゃう.",
+"short": "…mất rồi",
 "n": 0
 },
 "te_kudasai": {
 "name": "～てください",
 "level": "N5",
 "vi": "Lịch sự nhờ/bảo ai làm gì: \"hãy... / làm ơn...\".",
+"short": "hãy…",
 "n": 0
 },
 "te_kureru": {
 "name": "～てくれる",
 "level": "N4",
 "vi": "Ai đó làm gì CHO MÌNH (mình được lợi). くれ / くれよ ở cuối câu = \"...cho tớ đi\".",
+"short": "làm cho mình",
 "n": 0
 },
 "te_ageru": {
 "name": "～てあげる",
 "level": "N4",
 "vi": "Mình làm gì CHO NGƯỜI KHÁC.",
+"short": "làm cho (ai)",
 "n": 0
 },
 "te_morau": {
 "name": "～てもらう",
 "level": "N4",
 "vi": "Được ai đó làm cho / nhờ ai đó làm.",
+"short": "được ai làm cho",
 "n": 0
 },
 "te_oku": {
 "name": "～ておく / ～とく",
 "level": "N4",
 "vi": "Làm sẵn, làm trước để chuẩn bị; hoặc để nguyên như vậy.",
+"short": "làm sẵn",
 "n": 0
 },
 "te_miru": {
 "name": "～てみる",
 "level": "N4",
 "vi": "Thử làm gì đó.",
+"short": "thử…",
 "n": 0
 },
 "te_iku": {
 "name": "～ていく",
 "level": "N4",
 "vi": "Làm rồi đi; hoặc thay đổi dần từ bây giờ về sau.",
+"short": "…dần, rồi đi",
 "n": 0
 },
 "te_kuru": {
 "name": "～てくる",
 "level": "N4",
 "vi": "Làm rồi quay lại; hoặc thay đổi dần cho tới bây giờ; hoặc hướng về phía người nói.",
+"short": "…dần, rồi đến",
 "n": 0
 },
 "te_mo_ii": {
 "name": "～てもいい",
 "level": "N4",
 "vi": "Được phép làm: \"...cũng được / ...được không?\".",
+"short": "…cũng được",
 "n": 0
 },
 "te_wa_dame": {
 "name": "～ては(ちゃ)だめ / いけない",
 "level": "N4",
 "vi": "Không được làm (cấm).",
+"short": "không được…",
 "n": 0
 },
 "nakereba": {
 "name": "～なければ / なきゃ / なくちゃ",
 "level": "N4",
 "vi": "Phải làm: \"...phải...\". (Gốc: ～なければならない; văn nói cắt còn なきゃ, なくちゃ.)",
+"short": "phải…",
 "n": 0
 },
 "naide": {
 "name": "～ないで",
 "level": "N4",
 "vi": "\"Đừng...\" (ở cuối câu), hoặc \"mà không...\".",
+"short": "đừng…",
 "n": 0
 },
 "tai": {
 "name": "～たい",
 "level": "N5",
 "vi": "Muốn làm gì.",
+"short": "muốn…",
 "n": 0
 },
 "nai": {
 "name": "～ない (phủ định)",
 "level": "N5",
 "vi": "Thể phủ định thân mật: \"không...\".",
+"short": "không…",
 "n": 0
 },
 "ta": {
 "name": "～た (quá khứ)",
 "level": "N5",
 "vi": "Thể quá khứ thân mật: \"đã...\".",
+"short": "đã…",
 "n": 1
 },
 "tara": {
 "name": "～たら",
 "level": "N4",
 "vi": "\"Nếu... thì\" / \"Khi... thì\". Cuối câu: ～たら？ = \"...thì sao? / ...đi\" (gợi ý).",
+"short": "nếu… thì",
 "n": 0
 },
 "ba": {
 "name": "～ば",
 "level": "N4",
 "vi": "Điều kiện: \"nếu... thì\".",
+"short": "nếu… thì",
 "n": 0
 },
 "volitional": {
 "name": "～う / ～よう / ～ましょう",
 "level": "N4",
 "vi": "Rủ rê \"...nhé / ...thôi\" hoặc ý định \"định...\".",
+"short": "…nhé, định…",
 "n": 1
 },
 "masu": {
 "name": "～ます (lịch sự)",
 "level": "N5",
 "vi": "Đuôi lịch sự của động từ.",
+"short": "(lịch sự)",
 "n": 0
 },
 "desu": {
 "name": "～です (lịch sự)",
 "level": "N5",
 "vi": "Đuôi lịch sự: \"là...\".",
+"short": "là (lịch sự)",
 "n": 0
 },
 "passive": {
 "name": "～れる / ～られる",
 "level": "N4",
 "vi": "Bị động (\"bị...\"), khả năng (\"có thể...\"), hoặc kính ngữ.",
+"short": "bị / được / có thể",
 "n": 0
 },
 "causative": {
 "name": "～せる / ～させる",
 "level": "N4",
 "vi": "Sai khiến / cho phép: \"bắt (ai) làm, cho (ai) làm\".",
+"short": "bắt / cho làm",
 "n": 0
 },
 "nasai": {
 "name": "～なさい",
 "level": "N5",
 "vi": "Mệnh lệnh nhẹ của người trên (bố mẹ, thầy cô): \"...đi!\".",
+"short": "…đi! (bảo)",
 "n": 0
 },
 "nagara": {
 "name": "～ながら",
 "level": "N4",
 "vi": "Vừa... vừa....",
+"short": "vừa… vừa",
 "n": 0
 },
 "sou_look": {
 "name": "～そう (trông có vẻ)",
 "level": "N4",
 "vi": "Trông có vẻ..., sắp....",
+"short": "trông có vẻ",
 "n": 0
 },
 "sou_hear": {
 "name": "～そうだ (nghe nói)",
 "level": "N4",
 "vi": "Nghe nói là....",
+"short": "nghe nói",
 "n": 0
 },
 "rashii": {
 "name": "～らしい",
 "level": "N4",
 "vi": "Hình như..., nghe nói...; hoặc \"đúng kiểu...\".",
+"short": "hình như",
 "n": 0
 },
 "mitai": {
 "name": "～みたい",
 "level": "N4",
 "vi": "Giống như..., hình như....",
+"short": "giống như",
 "n": 0
 },
 "kamoshirenai": {
 "name": "～かもしれない",
 "level": "N4",
 "vi": "Có lẽ..., không chừng....",
+"short": "có lẽ",
 "n": 0
 },
 "darou": {
 "name": "～だろう / ～でしょう",
 "level": "N4",
 "vi": "Phỏng đoán \"chắc là...\", hoặc hỏi lại \"...phải không?\".",
+"short": "chắc là",
 "n": 0
 },
 "noda": {
 "name": "～んだ / ～のだ",
 "level": "N4",
 "vi": "Giải thích, nêu lý do hoặc nhấn mạnh cảm xúc. ～んですか = hỏi để hiểu tình huống.",
+"short": "(giải thích)",
 "n": 0
 },
 "kara": {
 "name": "～から",
 "level": "N5",
 "vi": "Sau mệnh đề: \"vì...\" (lý do). Sau danh từ: \"từ...\".",
+"short": "vì / từ",
 "n": 0
 },
 "node": {
 "name": "～ので",
 "level": "N4",
 "vi": "Vì..., nên... (khách quan, lịch sự hơn から).",
+"short": "vì… nên",
 "n": 0
 },
 "kedo": {
 "name": "～けど / けれど",
 "level": "N4",
 "vi": "\"Nhưng...\"; cuối câu = nói lửng, mềm giọng.",
+"short": "nhưng",
 "n": 0
 },
 "noni": {
 "name": "～のに",
 "level": "N4",
 "vi": "\"Vậy mà..., thế mà...\" (trái ý, bực bội); hoặc \"để...\".",
+"short": "vậy mà",
 "n": 0
 },
 "bakari": {
 "name": "～ばかり / ばっかり",
 "level": "N4",
 "vi": "\"Toàn là..., chỉ toàn...\". Vた+ばかり = vừa mới....",
+"short": "toàn là",
 "n": 0
 },
 "sugiru": {
 "name": "～すぎる",
 "level": "N4",
 "vi": "Quá..., ...quá mức.",
+"short": "quá…",
 "n": 0
 },
 "koto_dekiru": {
 "name": "～ことができる",
 "level": "N4",
 "vi": "Có thể làm....",
+"short": "có thể…",
 "n": 0
 },
 "koto_aru": {
 "name": "～ことがある",
 "level": "N4",
 "vi": "Đã từng... (Vた) / thỉnh thoảng có khi... (Vる).",
+"short": "đã từng / có khi",
 "n": 0
 },
 "tsumori": {
 "name": "～つもり",
 "level": "N4",
 "vi": "Định..., có ý định....",
+"short": "định…",
 "n": 0
 },
 "hazu": {
 "name": "～はず",
 "level": "N4",
 "vi": "Chắc chắn là..., lẽ ra....",
+"short": "chắc chắn, lẽ ra",
 "n": 0
 },
 "tte": {
 "name": "～って",
 "level": "N4",
 "vi": "Văn nói: trích dẫn \"(nói) là...\"; \"nghe nói...\"; hoặc thay cho は: \"...thì\".",
+"short": "rằng / nghe nói",
 "n": 0
 },
 "ja_nai": {
 "name": "～じゃない",
 "level": "N5",
 "vi": "\"Không phải là...\"; lên giọng cuối câu = \"chẳng phải... sao!\".",
+"short": "không phải…",
 "n": 0
 },
 "ppanashi": {
 "name": "～っぱなし",
 "level": "N3",
 "vi": "Để nguyên (làm xong rồi bỏ đó, không dọn).",
+"short": "để nguyên",
 "n": 0
 },
 "yo": {
 "name": "よ (cuối câu)",
 "level": "N5",
 "vi": "Nhấn mạnh, báo cho người nghe điều họ chưa biết: \"...đấy!\".",
+"short": "…đấy",
 "n": 1
 },
 "ne": {
 "name": "ね (cuối câu)",
 "level": "N5",
 "vi": "Tìm sự đồng tình: \"...nhỉ / ...nhé\".",
+"short": "…nhỉ",
 "n": 1
 },
 "zo": {
 "name": "ぞ / ぜ (cuối câu)",
 "level": "N4",
 "vi": "Nhấn mạnh mạnh, giọng con trai: \"...đấy!\", \"...nào!\".",
+"short": "…đấy!",
 "n": 0
 },
 "kana": {
 "name": "かな (cuối câu)",
 "level": "N4",
 "vi": "Tự hỏi: \"không biết... nhỉ?\".",
+"short": "không biết… nhỉ",
+"n": 0
+},
+"tame": {
+"name": "～ために",
+"level": "N4",
+"vi": "Để... (mục đích); vì... (lý do).",
+"short": "để / vì",
+"n": 0
+},
+"te_hoshii": {
+"name": "～てほしい",
+"level": "N4",
+"vi": "Muốn người khác làm gì (cho mình).",
+"short": "muốn (ai) làm",
+"n": 0
+},
+"te_kara": {
+"name": "～てから",
+"level": "N5",
+"vi": "Sau khi... rồi mới....",
+"short": "sau khi…",
+"n": 0
+},
+"mae_ni": {
+"name": "～前に",
+"level": "N5",
+"vi": "Trước khi....",
+"short": "trước khi…",
+"n": 0
+},
+"dake": {
+"name": "～だけ",
+"level": "N5",
+"vi": "Chỉ..., chỉ có....",
+"short": "chỉ",
+"n": 0
+},
+"shika_nai": {
+"name": "～しか～ない",
+"level": "N4",
+"vi": "Chỉ... (mà thôi), luôn đi với thể phủ định.",
+"short": "chỉ…",
+"n": 0
+},
+"na_kinshi": {
+"name": "～な (cấm)",
+"level": "N4",
+"vi": "Cấm, ra lệnh mạnh: \"Đừng...!\", \"Không được...!\".",
+"short": "đừng…!",
+"n": 0
+},
+"nai_to": {
+"name": "～ないと (いけない)",
+"level": "N4",
+"vi": "\"Phải...\" (cắt ngắn của ～ないといけない); hoặc \"nếu không... thì\".",
+"short": "phải…",
+"n": 0
+},
+"hou_ga_ii": {
+"name": "～ほうがいい",
+"level": "N4",
+"vi": "Nên... thì hơn (khuyên).",
+"short": "nên…",
+"n": 0
+},
+"you_ni_naru": {
+"name": "～ようになる",
+"level": "N4",
+"vi": "Trở nên..., bắt đầu (làm được)....",
+"short": "trở nên…",
+"n": 0
+},
+"you_ni_suru": {
+"name": "～ようにする",
+"level": "N3",
+"vi": "Cố gắng (để)..., lo sao cho....",
+"short": "cố để…",
+"n": 0
+},
+"koto_ni_suru": {
+"name": "～ことにする / ことになる",
+"level": "N4",
+"vi": "ことにする: quyết định...; ことになる: được quyết định là..., hóa ra là....",
+"short": "quyết định…",
+"n": 0
+},
+"ka_douka": {
+"name": "～かどうか",
+"level": "N4",
+"vi": "\"...hay không\".",
+"short": "…hay không",
+"n": 0
+},
+"shi": {
+"name": "～し (nêu lý do)",
+"level": "N4",
+"vi": "\"...nữa, lại còn...\" (kể ra vài lý do).",
+"short": "…lại còn",
+"n": 0
+},
+"temo": {
+"name": "～ても / ～でも",
+"level": "N4",
+"vi": "\"Dù... cũng...\", \"...cũng được\".",
+"short": "dù… cũng",
+"n": 0
+},
+"ba_ii": {
+"name": "～ばいい / ～たらいい",
+"level": "N4",
+"vi": "Chỉ cần... là được; \"...thì sao?\" (hỏi cách). ～ばよかった = giá mà... (tiếc).",
+"short": "…là được",
+"n": 0
+},
+"yasui": {
+"name": "～やすい / ～にくい",
+"level": "N4",
+"vi": "Dễ... / khó... (làm).",
+"short": "dễ / khó…",
+"n": 0
+},
+"hajimeru": {
+"name": "～はじめる / おわる / つづける",
+"level": "N4",
+"vi": "Bắt đầu... / ...xong / ...tiếp. ～だす: bỗng bắt đầu....",
+"short": "bắt đầu / xong…",
+"n": 0
+},
+"te_aru": {
+"name": "～てある",
+"level": "N4",
+"vi": "Đã được... sẵn (ai đó làm, kết quả còn đó).",
+"short": "đã… sẵn",
+"n": 0
+},
+"you_to_suru": {
+"name": "～ようとする",
+"level": "N3",
+"vi": "Định..., sắp..., cố....",
+"short": "định…",
+"n": 0
+},
+"koto_wa_nai": {
+"name": "～ことはない",
+"level": "N3",
+"vi": "Không cần phải....",
+"short": "không cần…",
+"n": 0
+},
+"wake": {
+"name": "～わけ",
+"level": "N3",
+"vi": "わけがない: không thể nào...; わけじゃない: không hẳn là...; わけにはいかない: không thể (làm thế) được; わけだ: thảo nào, nghĩa là....",
+"short": "lẽ nào / nghĩa là",
+"n": 0
+},
+"zuni": {
+"name": "～ずに",
+"level": "N3",
+"vi": "Mà không..., không... mà... (= ～ないで).",
+"short": "mà không…",
+"n": 0
+},
+"kuse_ni": {
+"name": "～くせに",
+"level": "N3",
+"vi": "\"Vậy mà..., đã... lại còn...\" (trách móc, coi thường).",
+"short": "vậy mà còn…",
+"n": 0
+},
+"sei": {
+"name": "～せいで / せいだ",
+"level": "N3",
+"vi": "Tại..., do... (lý do dẫn tới chuyện xấu).",
+"short": "tại…",
+"n": 0
+},
+"okage": {
+"name": "～おかげで",
+"level": "N3",
+"vi": "Nhờ... (lý do dẫn tới chuyện tốt).",
+"short": "nhờ…",
+"n": 0
+},
+"ni_chigainai": {
+"name": "～に違いない",
+"level": "N3",
+"vi": "Chắc chắn là....",
+"short": "chắc chắn",
+"n": 0
+},
+"kke": {
+"name": "～っけ",
+"level": "N3",
+"vi": "\"...nhỉ?\", cố nhớ lại điều gì.",
+"short": "…nhỉ? (nhớ lại)",
+"n": 0
+},
+"sae": {
+"name": "～さえ",
+"level": "N3",
+"vi": "Ngay cả...; ～さえ～ば = chỉ cần... là....",
+"short": "ngay cả / chỉ cần",
+"n": 0
+},
+"nanka": {
+"name": "～なんか / ～なんて",
+"level": "N3",
+"vi": "\"...như là...\" (coi nhẹ, chê bai: \"cái thứ...\"); なんて ở cuối = \"...gì chứ!\", \"thật là...!\".",
+"short": "cái thứ…",
+"n": 0
+},
+"tokoro": {
+"name": "～ところ",
+"level": "N3",
+"vi": "Đúng lúc: Vる+ところ sắp..., Vている+ところ đang..., Vた+ところ vừa mới....",
+"short": "đúng lúc…",
+"n": 0
+},
+"tsuide": {
+"name": "～ついでに",
+"level": "N3",
+"vi": "Nhân tiện..., tiện thể....",
+"short": "nhân tiện",
+"n": 0
+},
+"tabi": {
+"name": "～たびに",
+"level": "N3",
+"vi": "Mỗi lần....",
+"short": "mỗi lần",
+"n": 0
+},
+"tamaranai": {
+"name": "～てたまらない / てしょうがない",
+"level": "N3",
+"vi": "\"...không chịu nổi\", \"...vô cùng\".",
+"short": "…vô cùng",
+"n": 0
+},
+"hodo": {
+"name": "～ほど",
+"level": "N3",
+"vi": "Đến mức...; ～ほど～ない = không... bằng.",
+"short": "đến mức",
+"n": 0
+},
+"gachi": {
+"name": "～がち / だらけ / っぽい",
+"level": "N3",
+"vi": "がち: hay bị...; だらけ: đầy, toàn là...; っぽい: trông như..., hơi....",
+"short": "hay / đầy / như",
+"n": 0
+},
+"furi": {
+"name": "～ふりをする",
+"level": "N3",
+"vi": "Giả vờ....",
+"short": "giả vờ",
+"n": 0
+},
+"totan": {
+"name": "～たとたん",
+"level": "N3",
+"vi": "Vừa... thì ngay lập tức....",
+"short": "vừa… thì",
+"n": 0
+},
+"kawari": {
+"name": "～かわりに",
+"level": "N3",
+"vi": "Thay vì..., thay cho...; bù lại....",
+"short": "thay vì",
+"n": 0
+},
+"beki": {
+"name": "～べき",
+"level": "N3",
+"vi": "Nên..., phải... (theo lẽ phải).",
+"short": "nên",
+"n": 0
+},
+"mon": {
+"name": "～もん / ～もの (cuối câu)",
+"level": "N3",
+"vi": "\"Vì... mà\" (biện hộ, nũng nịu).",
+"short": "vì… mà",
+"n": 0
+},
+"ni_tsuite": {
+"name": "～について",
+"level": "N3",
+"vi": "Về..., liên quan đến....",
+"short": "về…",
+"n": 0
+},
+"mono_ka": {
+"name": "～もんか / ～ものか",
+"level": "N2",
+"vi": "\"Đời nào...!\", quyết không làm.",
+"short": "đời nào…!",
+"n": 0
+},
+"kkonai": {
+"name": "～っこない",
+"level": "N2",
+"vi": "Không đời nào..., không thể nào....",
+"short": "không đời nào",
+"n": 0
+},
+"ni_kimatteru": {
+"name": "～に決まっている",
+"level": "N2",
+"vi": "Chắc chắn là..., đương nhiên là....",
+"short": "chắc chắn là",
 "n": 0
 }
 }

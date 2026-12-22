@@ -63,7 +63,7 @@ class Tokenizer:
     def line(self, text):
         """-> list of tokens. A token is {"p": pieces, "l": lemma, "c": pos} or {"br": 1}.
         Speaker names in （ ） get "sp": 1 so the player can colour them and skip them in the vocab."""
-        toks, gram = [], []
+        toks, gram, at = [], [], []          # at[k] = place in toks of gram[k]
         for k, row in enumerate(text.split('\n')):
             if k:
                 toks.append({'br': 1})
@@ -89,9 +89,14 @@ class Tokenizer:
                     tok['f'] = form                             # conjugation form, e.g. 連用形-促音便
                 if any(a <= start < b for a, b in spans):
                     tok['sp'] = 1
+                if getattr(f, 'pos2', '') == '固有名詞':
+                    tok['pn'] = 1                               # a name: the player shows no meaning under it
+                at.append(len(toks))
                 toks.append(tok)
                 gram.append((w.surface, (lemma or '*').split('-')[0], f.pos1, form or '*'))
-        return toks, grammar.find(gram)
+        found = grammar.spans(gram)
+        # where each grammar pattern sits: [id, first token, last token + 1] in toks
+        return toks, list(dict.fromkeys(g for g, _, _ in found)), [[g, at[a], at[b - 1] + 1] for g, a, b in found]
 
 
 def load_srt(path):
@@ -130,6 +135,48 @@ def read_meanings(path):
     return out
 
 
+def kana(s):
+    return hira(s).replace('〜', '～')
+
+
+def read_jlpt(path):
+    """jlpt TSV: word<TAB>readings ('; ' between them)<TAB>level (5 = N5 … 1 = N1).
+    -> {'w': {word: {reading: level}}, 'r': {reading: level}}; listed twice = the easier level."""
+    out = {'w': defaultdict(dict), 'r': {}, 'k': {}}
+    if path and os.path.exists(path):
+        with open(path, encoding='utf-8') as f:
+            for ln in f:
+                p = ln.rstrip('\n').split('\t')
+                if ln.startswith('#') or len(p) < 3:
+                    continue
+                w, n = (p[0] if KANJI.search(p[0]) else kana(p[0])), int(p[2])
+                for r in (kana(x.strip()) for x in p[1].split(';') if x.strip()):
+                    if not w.endswith('する'):                   # 勉強 べんきょう (する), 心配 しんぱいする
+                        r = re.sub(r'\s*[(（]?する[)）]?$', '', r) or r
+                    for ww, rr in {(w, r), (w[:-1], r[:-1]) if w.endswith('に') and r.endswith('に') else (w, r)}:   # すぐに -> すぐ
+                        out['w'][ww][rr] = max(out['w'][ww].get(rr, 0), n)
+                        out['r'][rr] = max(out['r'].get(rr, 0), n)
+                        if KANJI.search(ww):                   # 終る = 終わる: same reading, same first kanji
+                            kk = (rr, KANJI.search(ww).group())
+                            out['k'][kk] = max(out['k'].get(kk, 0), n)
+    return out
+
+
+def jlpt_level(jlpt, key, base):
+    """Level of a word (5 = N5 … 1 = N1), 0 when not on the lists.
+    key is UniDic's lemma|reading (為る|する), base the word as written in the subtitles (する).
+    The written form must match with the same reading; a word written in kana only matches by reading."""
+    lemma, reading = key.split('|')[0], kana(key.split('|', 1)[1]) if '|' in key else ''
+    found = []
+    for w in {lemma, base} - {''}:
+        rs = jlpt['w'].get(w if KANJI.search(w) else kana(w), {})
+        found += [n for r, n in rs.items() if r == reading or not reading]
+    if not found and reading:
+        k = KANJI.search(base or lemma)                   # written in kana: any word with this reading
+        found.append(jlpt['k'].get((reading, k.group()), 0) if k else jlpt['r'].get(reading, 0))
+    return max(found) if found else 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('media_dir')
@@ -138,8 +185,11 @@ def main(argv=None):
     p.add_argument('--examples', type=int, default=4, help='example lines kept per word')
     p.add_argument('--meanings', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'meanings', 'vi.tsv'),
                    help='TSV of Vietnamese word meanings merged into the vocab (field m)')
+    p.add_argument('--jlpt', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'meanings', 'jlpt.tsv'),
+                   help='TSV of JLPT word levels merged into the vocab (field lv: 5 = N5 … 1 = N1)')
     a = p.parse_args(argv)
     meanings = read_meanings(a.meanings)
+    jlpt = read_jlpt(a.jlpt)
     titles = read_titles(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'titles', a.series + '.tsv'))
 
     report = {}
@@ -162,10 +212,11 @@ def main(argv=None):
         vi = load_srt(vi_path) if os.path.exists(vi_path) else []
         lines = []
         for idx, (s, e, text) in enumerate(ja):
-            toks, gids = tk.line(text)
+            toks, gids, gspans = tk.line(text)
             line = {'s': round(s, 2), 'e': round(e, 2), 't': toks}
             if gids:
                 line['g'] = gids
+                line['gs'] = gspans
                 for g in gids:
                     gcount[g] += 1
             # Vietnamese line: the vi.srt cue that overlaps this line the most
@@ -209,6 +260,9 @@ def main(argv=None):
     for k, v in vocab.items():
         if k in meanings:
             v['m'] = meanings[k]
+        lv = jlpt_level(jlpt, k, v['b'])
+        if lv:
+            v['lv'] = lv
     with open(os.path.join(a.media_dir, f'{a.series}.vocab.json'), 'w', encoding='utf-8') as f:
         json.dump(vocab, f, ensure_ascii=False, separators=(',', ':'))
     print(f'{len(episodes)} episodes, {len(vocab)} words, {sum(1 for v in vocab.values() if "m" in v)} with meaning')

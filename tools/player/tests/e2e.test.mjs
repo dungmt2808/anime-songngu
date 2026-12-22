@@ -291,8 +291,68 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.waitFor("!document.fullscreenElement && document.querySelector('#popup').parentElement === document.body", 'card back in the page');
   });
 
-  // ---------- home screen ----------
   const vis = (sel) => cdp.eval(`(() => { const e = document.querySelector('${sel}'); return !!e && e.getClientRects().length > 0; })()`);
+
+  await t.test('Nghĩa mode: meanings under the words and grammar from the chosen level, on every screen', async () => {
+    await cdp.eval("openEpisode('Demo', '0002'); true");
+    await cdp.waitFor("ep.id === '0002' && loaded === 'Demo/0002' && video.readyState >= 1", 'episode 2');
+    const at = async (sec) => { await cdp.eval(`video.pause(); video.currentTime = ${sec}; shown = -2; true`); await sleep(300); };
+    const texts = (sel) => cdp.eval(`[...document.querySelectorAll('#subs ${sel}')].map((e) => e.textContent)`);
+    await cdp.eval("settings.level = 'N4'; saveSettings(); document.querySelector('#btn-gloss').click(); true");
+    await cdp.waitFor("document.body.classList.contains('gloss') && document.querySelector('#btn-gloss').classList.contains('on')", 'Nghĩa on');
+    await at(3.5);                                           // ドラ焼き食べよう！
+    await cdp.waitFor("document.querySelector('#subs .ggm')", 'grammar under the words');
+    assert.deepEqual(await texts('.gm'), []);                // 食べる is N5, ドラ a name: left clean at N4
+    assert.deepEqual(await texts('.ggm'), ['…nhé, định…']);
+    await at(1.0);                                           // おなかすいたね。
+    assert.deepEqual([await texts('.gm'), await texts('.ggm')], [['đói'], []]);   // 空く N4; お腹, た, ね N5
+    await at(3.5);
+    assert.ok(await cdp.eval("document.querySelectorAll('#subs .w').length >= 3"), 'words still open the word card');
+    // tap the grammar label: its explanation
+    await cdp.eval("video.play().catch(() => {}); true");
+    await sleep(200);
+    await cdp.eval("document.querySelector('#subs .ggm').click(); true");
+    await cdp.waitFor("!document.querySelector('#gram').hidden", 'grammar card');
+    assert.deepEqual(await cdp.eval("[document.querySelector('#g-level').textContent, document.querySelector('#g-short').textContent, !!document.querySelector('#g-vi').textContent, document.querySelector('#popup').hidden]"),
+      ['N4', '…nhé, định…', true, true]);
+    assert.equal(await cdp.eval('video.paused'), true);
+    await cdp.eval("document.querySelector('#g-close').click(); video.pause(); true");
+    assert.equal(await cdp.eval("document.querySelector('#gram').hidden"), true);
+    // level N5 in ⚙: every word, kept after a reload of the settings
+    await cdp.eval("document.querySelector('#s-level [data-v=N5]').click(); true");
+    await at(3.5);
+    assert.deepEqual(await texts('.gm'), ['ăn']);
+    assert.equal(await cdp.eval("JSON.parse(localStorage.getItem('settings')).level"), 'N5');
+    assert.match(await cdp.eval("document.querySelector('#s-level-hint').textContent"), /mọi từ/);
+    await at(1.0);                                           // おなかすいたね。 two N5 patterns, both shown at N5
+    assert.deepEqual([await texts('.gm'), await texts('.ggm')], [['bụng', 'đói'], ['đã…', '…nhỉ']]);
+    await cdp.eval("document.querySelector('#s-level [data-v=N2]').click(); true");
+    await at(1.0);
+    assert.deepEqual([await texts('.ggm'), await texts('.gm')], [[], []]);
+    await cdp.eval("document.querySelector('#s-level [data-v=N5]').click(); true");
+    // fits on a phone, a phone held sideways, a tablet and a computer
+    for (const [w, h] of [[375, 812], [844, 390], [820, 1180], [1280, 900]]) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 1200 });
+      await at(1.0);
+      const r = await cdp.eval(`(() => { const s = document.querySelector('#subs'), b = s.getBoundingClientRect();
+        const parts = [...s.querySelectorAll('.gt, .ggm')].map((e) => e.getBoundingClientRect());
+        return { wide: document.documentElement.scrollWidth - innerWidth, inside: parts.every((p) => p.left >= -1 && p.right <= innerWidth + 1),
+          h: b.height, shown: parts.length, gm: [...s.querySelectorAll('.gm')].every((e) => e.getClientRects().length > 0) }; })()`);
+      assert.deepEqual([r.wide <= 0, r.inside, r.gm], [true, true, true], `${w}x${h}: ${JSON.stringify(r)}`);
+      assert.ok(r.shown >= 4, `${w}x${h}: ${r.shown} parts`);
+      assert.ok(r.h < h * 0.5, `${w}x${h}: subtitles take ${r.h}px`);
+      if (w === 844) assert.ok(await vis('#ovl-bar [data-o=gloss]'), 'Nghĩa in the sideways mini bar');
+      else assert.ok(await vis('#btn-gloss'), `${w}x${h}: no Nghĩa button`);
+    }
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+    await cdp.eval("document.querySelector('#s-level [data-v=N4]').click(); true");
+    // off again: the plain line with furigana comes back
+    await cdp.eval("document.querySelector('#btn-gloss').click(); true");
+    await at(3.5);
+    assert.deepEqual([await cdp.eval("document.body.classList.contains('gloss')"), (await texts('.gm')).length, (await texts('.w')).length > 0], [false, 0, true]);
+  });
+
+  // ---------- home screen ----------
 
   await t.test('home: opens without an episode in the address, shows the one in progress first', async () => {
     await cdp.eval("localStorage.setItem('state', JSON.stringify({ progress: { 'Demo/0002': { t: 2, d: 5, max: 2, ts: Date.now() } } })); true");
