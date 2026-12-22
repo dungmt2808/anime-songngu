@@ -29,5 +29,15 @@ class ImportEdits(unittest.TestCase):
             self.assertTrue(os.path.exists(path + '.before-edits'))
 
 
+    def test_marks_the_player_hides_do_not_get_in_the_way(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, 'Show-0001'))
+            path = os.path.join(d, 'Show-0001', 'vi.tsv')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('0\t⚞Này! / Cậu kia →\n')
+            changed, left = import_rows([{'ep': 'Show-0001', 'line': '0', 'ja': '', 'old': 'Này! / Cậu kia', 'new': 'Ê! / Cậu kia'}], d)
+            self.assertEqual((changed, left), ([('Show-0001', 1)], []))
+
+
 if __name__ == '__main__':
     unittest.main()

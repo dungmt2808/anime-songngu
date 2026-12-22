@@ -15,6 +15,21 @@ import grammar  # noqa: E402
 JLPT = os.path.join(os.path.dirname(HERE), 'meanings', 'jlpt.tsv')
 
 
+class CaptionMarks(unittest.TestCase):
+    def test_marks_go_and_text_stays(self):
+        self.assertEqual(build_data.clean('⚞のび太！⚟→'), 'のび太！')
+        self.assertEqual(build_data.clean('≫ Này! →\nCậu kia ≪'), 'Này!\nCậu kia')
+        self.assertEqual(build_data.clean('♬～《夢》〈昔〉'), '♬～《夢》〈昔〉')      # these say something
+
+    def test_every_caption_keeps_its_place(self):
+        with tempfile.NamedTemporaryFile('w', suffix='.srt', delete=False, encoding='utf-8') as f:
+            f.write('1\n00:00:01,000 --> 00:00:02,000\n→\n\n2\n00:00:03,000 --> 00:00:04,000\nはい→\n')
+        try:
+            self.assertEqual(build_data.load_srt(f.name), [(1.0, 2.0, ''), (3.0, 4.0, 'はい')])
+        finally:
+            os.unlink(f.name)
+
+
 class JlptLevel(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -121,6 +136,15 @@ class Grammar(unittest.TestCase):
                            ('私の夫です', ('夫', 'おっと')), ('誕生日だ', ('誕生日', 'たんじょうび')), ('図書館へ', ('図書館', 'としょかん'))]:
             with self.subTest(text):
                 self.assertIn(want, self.furi(text))
+
+    def test_end_of_a_caption(self):
+        def last(text):
+            t = self.tk.line(text)[0][-1]
+            return t['l'], t['c']
+        self.assertEqual(last('みんなの大会で'), ('で|で', '助詞'))
+        words = lambda text: {''.join(p[0] for p in t['p']): t for t in self.tk.line(text)[0]}
+        self.assertEqual(words('人が大勢')['大勢']['r'], 'おおぜい')
+        self.assertEqual(words('帰～ろ！')['帰']['p'], [['帰', 'かえ']])
 
     def test_words_kept_whole(self):
         for text, key in [('お母さん', 'お母さん|おかあさん'), ('ドラ焼き', 'どら焼き|どらやき'), ('自転車', '自転車|じてんしゃ'),

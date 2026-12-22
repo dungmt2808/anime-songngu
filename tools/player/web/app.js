@@ -20,7 +20,7 @@ const FUNCTION_POS = new Set(['助詞', '助動詞', '接尾辞', '接頭辞']);
 // ---------- persistent state (localStorage, synced to Drive app-data when signed in) ----------
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set(k, v) { localStorage.setItem(k, JSON.stringify(v)); },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn('storage', e); } },   // full: keep going
 };
 // subtitle look (⚙ → Phụ đề). Sizes are % of the screen's own base size (smaller on phones).
 // subPos: height above the bottom of the picture, in %, when subtitles sit over the video (sideways / fullscreen)
@@ -281,7 +281,7 @@ function playSegment(i, cb, pad = 0.25) {
   if (!ep || i < 0) return;
   segment = { end: vEnd(i) + pad, cb };
   video.currentTime = Math.max(0, vStart(i) - 0.15);
-  video.play();
+  playSafe();
 }
 
 function seekLine(i, play = true) {
@@ -290,7 +290,7 @@ function seekLine(i, play = true) {
   video.currentTime = vStart(i);
   userScrolledAt = 0; setCurrent(i, true);
   shown = -2;
-  if (play) video.play();
+  if (play) playSafe();
 }
 function prevLine() {
   const i = lineAt(video.currentTime);
@@ -347,6 +347,7 @@ async function getEpisode(seriesName, id) {
 }
 
 let opening = 0;                // number of the newest openEpisode call
+let startAt = 0;                // where the episode in the player was asked to start
 async function openEpisode(seriesName, id, t = null, play = false) {
   const me = ++opening;           // Drive is slow: another episode picked meanwhile wins, this one must stop
   try {
@@ -375,7 +376,8 @@ async function openEpisode(seriesName, id, t = null, play = false) {
       video.src = url;
       loaded = epKey();
       const p = state.progress[epKey()];
-      const start = t ?? (p && p.d && p.t < p.d - 30 ? p.t : 0);
+      const start = startAt = t ?? (p && p.d && p.t < p.d - 30 ? p.t : 0);
+      recs.clear();                                              // recordings belong to the episode before
       video.addEventListener('loadedmetadata', () => {
         if (me !== opening) return;
         video.currentTime = start; video.playbackRate = settings.rate; if (play) playSafe();
@@ -391,7 +393,7 @@ async function openEpisode(seriesName, id, t = null, play = false) {
     store.set('last', [ep.series, ep.id]);
     applyShiftLabel(); renderSeries(); getVocab(ep.series);
     if ($('#tab-episodes').classList.contains('active')) switchTab('lines');
-    if (settings.mode !== 'watch') enterPractice();
+    if (settings.mode !== 'watch') enterPractice(same ? t ?? video.currentTime : startAt);
   } catch (e) {
     if (me !== opening) return;
     $('#stage').classList.remove('loading');
@@ -415,7 +417,8 @@ for (const ev of ['loadedmetadata', 'error']) video.addEventListener(ev, () => $
 // ---------- views: home, notebook, watch ----------
 function setView(v) {
   if (view === 'watch' && v !== 'watch') {
-    saveProgress(true); video.pause(); hideNextUp();
+    saveProgress(true); segment = null; video.pause(); hideNextUp();
+    $('#sh-auto').checked = false; stopRecording(); closeMic();
     if (document.fullscreenElement) document.exitFullscreen();
   }
   view = v;
@@ -443,11 +446,14 @@ window.addEventListener('hashchange', route);
 function handleError(e) {
   if (e.message === 'signin') { showSignIn(); return; }     // not an error: just not signed in yet
   console.error(e);
-  toast('Lỗi: ' + e.message, 6000);
+  // fetch() without a network: "Failed to fetch" (Chrome), "Load failed" (Safari)
+  toast(!navigator.onLine || /failed to fetch|load failed|networkerror/i.test(e.message)
+    ? 'Mất mạng. Kiểm tra Wi-Fi hoặc 4G rồi thử lại.' : 'Lỗi: ' + e.message, 6000);
 }
+window.addEventListener('online', () => { if (src && !seriesList.length) start(); });      // opened without a network
 
 function saveProgress(force) {
-  if (!ep || !video.duration || (video.paused && !force)) return;
+  if (!ep || loaded !== epKey() || !video.duration || (video.paused && !force)) return;      // not the last episode's time
   const k = epKey(), old = state.progress[k] || {};
   const t = Math.floor(video.currentTime), d = Math.floor(video.duration);
   if (old.t === t) return;
@@ -458,11 +464,31 @@ function saveProgress(force) {
 setInterval(saveProgress, 5000);
 setInterval(pushState, 60000);
 
+// Load the video again and go on at the same spot. Needed when the address in the player is stale: its token is
+// over an hour old, or the file on Drive was replaced (new id).
+async function reloadVideo(play) {
+  const me = opening, t = video.duration ? video.currentTime : startAt;
+  startAt = t;                       // a second try keeps the spot too
+  if (src.ids) delete src.ids[ep.video];
+  const url = await src.videoURL(ep.video);
+  if (me !== opening) return;
+  video.src = url;
+  video.addEventListener('loadedmetadata', () => {
+    if (me !== opening) return;
+    video.currentTime = t; video.playbackRate = settings.rate; if (play) playSafe();
+  }, { once: true });
+}
+let retriedAt = 0;
 video.addEventListener('error', () => {
   if (!ep || !video.src) return;
   if (src.kind === 'drive' && !src.signedIn()) { showSignIn(); return; }
-  toast('Không phát được video. ' + (video.error?.message || ''), 6000);
+  if (src.kind === 'drive' && Date.now() - retriedAt > 20e3) {
+    retriedAt = Date.now(); reloadVideo(!video.paused).catch(handleError); return;
+  }
+  toast(navigator.onLine ? 'Không phát được video. Bấm nút phát để thử lại.' : 'Mất mạng. Có mạng lại thì video tự tải tiếp.', 6000);
+  console.warn('video', video.error?.message);
 });
+window.addEventListener('online', () => { if (ep && view === 'watch' && video.error) reloadVideo(false).catch(handleError); });
 const syncPlayIcon = () => $('#btn-play use').setAttribute('href', video.paused ? '#i-play' : '#i-pause');
 video.addEventListener('play', syncPlayIcon);
 video.addEventListener('pause', syncPlayIcon);
@@ -548,8 +574,8 @@ async function openWord(lemma, info, ctx = null) {
   $('#w-word').innerHTML = esc(base) + (reading && reading !== base && hasKanji(base) ? `<rt>${esc(reading)}</rt>` : '');
   $('#w-pos').textContent = POS_VI[info.c] || info.c || '';
   $('#w-form').textContent = formVi(info.f);
-  $('#w-count').textContent = `${v.n} câu trong ${s}`;
-  $('#w-meaning').textContent = info.m || v.m || '';
+  $('#w-count').textContent = v.n ? `${v.n} câu trong ${s}` : ''; $('#w-count').hidden = !v.n;
+  $('#w-meaning').textContent = v.m || info.m || '';
   const root = lemma.split('|')[0], parts = [];
   if (info.surface && info.surface !== base) parts.push(`Trong câu: ${info.surface}`);
   if (root !== base) parts.push(`Gốc: ${root}`);
@@ -578,9 +604,13 @@ function updateStar() {
   $('#w-star').classList.toggle('on', !!on);
   $('#w-star use').setAttribute('href', on ? '#i-star-f' : '#i-star');
 }
+function vocabReady() {
+  if (settings.nb !== 'lines' && settings.nb !== 'edits') renderNotebook();
+  if (ep && $('#tab-analysis').classList.contains('active')) renderAnalysis();
+}
 async function getVocab(s) {
   if (!vocab[s]) {                // a failed download is not remembered: the next word tapped tries again
-    try { vocab[s] = await src.json(`${s}.vocab.json`); shown = -2; } catch (e) { console.warn(e); return {}; }
+    try { vocab[s] = await src.json(`${s}.vocab.json`); shown = -2; vocabReady(); } catch (e) { console.warn(e); return {}; }
   }
   return vocab[s];
 }
@@ -600,6 +630,8 @@ $('#w-star').addEventListener('click', () => {
 });
 
 // ---------- notebook (saved words, looked-up words, saved lines) + export ----------
+// meaning of a saved word: from the newest file, so a corrected meaning also reaches words saved before
+const meaningOf = (k, w) => vocab[w.s]?.[k]?.m || w.m || '';
 function nbItems(which = settings.nb) {
   return live(which).sort((a, b) => b[1].ts - a[1].ts);
 }
@@ -626,7 +658,7 @@ function renderNotebook() {
          <button class="del" data-del="${esc(k)}" title="Xoá"><svg><use href="#i-close"/></svg></button>
          <div class="ns">${w.vi ? `<div>${esc(w.vi)}</div>` : ''}<span class="src">${esc(w.s)} ${esc(w.ep)}, ${fmt(w.at || 0)}</span></div></li>`
     : `<li data-k="${esc(k)}"><div><span class="nw">${esc(w.b)}</span><span class="nr">${esc(w.r !== w.b ? w.r : '')}</span>
-         ${w.m ? `<span class="nr">${esc(w.m)}</span>` : ''}</div>
+         ${meaningOf(k, w) ? `<span class="nr">${esc(meaningOf(k, w))}</span>` : ''}</div>
          <button class="del" data-del="${esc(k)}" title="Xoá"><svg><use href="#i-close"/></svg></button>
          <div class="ns">${(w.ja || '').replace(/<\/?b>/g, '')} <span class="src">${esc(w.s)} ${esc(w.ep)}</span></div></li>`).join('');
   const watched = live('progress').filter(([, p]) => p.max > 0).length;
@@ -669,7 +701,7 @@ function exportList(kind, rows, cols, name) {
   toast(`Đã xuất ${rows.length} mục.`);
 }
 function exportCurrent(kind) {
-  const items = nbItems().map(([, v]) => v);
+  const items = nbItems().map(([k, v]) => (settings.nb === 'lines' ? v : { ...v, m: meaningOf(k, v) }));
   if (settings.nb === 'lines') exportList(kind, items.map(lineRow), LINE_COLS, 'cau-da-luu');
   else exportList(kind, items.map(wordRow), WORD_COLS, settings.nb === 'words' ? 'tu-da-luu' : 'tu-da-tra');
 }
@@ -750,9 +782,10 @@ $('#w-ex').addEventListener('click', (e) => {
 $('#w-close').addEventListener('click', closePopup);
 $('#popup').addEventListener('click', (e) => { if (e.target.id === 'popup') closePopup(); });
 
-$('#btn-play').onclick = () => (video.paused ? video.play() : video.pause());
-$('#btn-prev').onclick = () => (settings.mode === 'watch' ? prevLine() : practiceGoto(pi - 1));
-$('#btn-next').onclick = () => (settings.mode === 'watch' ? nextLine() : practiceGoto(pi + 1));
+const playPause = () => (video.error && ep ? reloadVideo(true).catch(handleError) : video.paused ? playSafe() : video.pause());
+$('#btn-play').onclick = playPause;
+$('#btn-prev').onclick = () => (settings.mode === 'watch' ? prevLine() : practiceStep(-1));
+$('#btn-next').onclick = () => (settings.mode === 'watch' ? nextLine() : practiceStep(1));
 $('#btn-replay').onclick = () => (settings.mode === 'watch' ? replayLine() : playSegment(pi));
 $('#off-earlier').onclick = () => nudgeShift(-0.5);
 $('#off-later').onclick = () => nudgeShift(0.5);
@@ -775,7 +808,7 @@ video.addEventListener('play', () => { if (settings.autopause && settings.mode =
 if ('mediaSession' in navigator) {
   const ms = navigator.mediaSession;
   const set = (action, fn) => { try { ms.setActionHandler(action, fn); } catch {} };
-  set('play', () => video.play());
+  set('play', playSafe);
   set('pause', () => video.pause());
   set('previoustrack', () => $('#btn-prev').click());
   set('nexttrack', () => $('#btn-next').click());
@@ -783,14 +816,14 @@ if ('mediaSession' in navigator) {
 video.addEventListener('seeked', () => { pausedAt = -1; });
 
 document.addEventListener('keydown', (e) => {
-  if (e.target.matches('input, select, textarea')) return;
+  if (e.target.matches('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;     // Ctrl+F is the browser's
   if (!$('#popup').hidden || !$('#settings').hidden || !$('#detail').hidden || !$('#edit').hidden || !$('#gram').hidden) {
     if (e.key === 'Escape') { closePopup(); closeEdit(); closeGrammar(); $('#settings').hidden = true; $('#detail').hidden = true; }
     return;
   }
   const k = e.key.toLowerCase(), watch = settings.mode === 'watch';
   const act = {
-    ' ': () => (video.paused ? video.play() : video.pause()),
+    ' ': playPause,
     a: () => $('#btn-prev').click(), arrowleft: () => $('#btn-prev').click(),
     e: () => watch && openEdit(Math.max(0, cur)),
     d: () => $('#btn-next').click(), arrowright: () => $('#btn-next').click(),
@@ -916,10 +949,8 @@ async function signIn() {
     updateRenew();
     if (watching) {
       $('#empty').hidden = true;
-      if (video.error) {                 // playback already stopped on the old token: reload at the same spot
-        const t = video.currentTime;
-        video.src = await src.videoURL(ep.video);
-        video.addEventListener('loadedmetadata', () => { video.currentTime = t; video.play(); }, { once: true });
+      if (video.error && !pending) {     // playback already stopped on the old token
+        await reloadVideo(true);
       }
       pullState();
       if (pending) { const p = pending; pending = null; openEpisode(...p); }

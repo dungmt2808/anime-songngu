@@ -16,7 +16,8 @@ import shutil
 
 
 def norm(s):
-    return re.sub(r'\s+', ' ', s.replace('/', ' ')).strip()
+    # the player does not show the marks of TV captions (build_data.py, MARKS)
+    return re.sub(r'\s+', ' ', re.sub(r'[/→⚞⚟≫≪]', ' ', s)).strip()
 
 
 def import_rows(rows, work):

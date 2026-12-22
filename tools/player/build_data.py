@@ -60,7 +60,7 @@ def ruby_pieces(surface, reading):
 # Names the tokenizer cuts up or takes for a common word (ハナ夫 = nose + husband, しずか = quiet).
 # しずかに / しずかな stay the ordinary word.
 NAMES = re.compile(r'ドラえ[ー～〜]*も[ー～〜]*ん|ドラ(?=え|ちゃ|たち)|のび(?:太|作|助|犬)|のび(?=ちゃ|選手)|スネ(?:夫|丸|太郎)|スネ(?=ちゃ)'
-                   r'|[ァ-ヶー]{1,8}夫|もて夫|はる夫|(?:しずか|シズカ)(?![にな])')
+                   r'|スネツグ|ハリマキシ|[ァ-ヶー]{1,8}夫|もて夫|はる夫|(?:しずか|シズカ)(?![にな])')
 # words UniDic cuts in two and the JLPT lists do not have
 COMPOUNDS = {'ドラ焼き': 'どらやき', 'どら焼き': 'どらやき', 'タイムマシン': 'たいむましん', 'タケコプター': 'たけこぷたー',
              'ザマス': 'ざます', '一昨年': 'おととし'}
@@ -163,6 +163,12 @@ def _reading(w, prev, nxt):
         w['lemma'] = w['lf'] = w['base'] = 'つまらない'
     elif s == 'だき' and w['lf'] == 'タキ':                                        # いっただきまーす
         w['lemma'], w['lf'], w['base'] = '頂く', 'イタダク', 'いただく'
+    elif s == 'で' and w['lemma'] == 'だ' and prev and prev['c'] in ('名詞', '代名詞') and not nxt:   # 大会で at the end of a caption
+        w['lemma'], w['lf'], w['c'], w['base'], w['form'] = 'で', 'デ', '助詞', 'で', '*'
+    elif s == '大勢':
+        w['kana'] = w['lf'] = 'オオゼイ'
+    elif s == '帰' and after[:1] in ('ッ', '～'):                                     # 帰ッテ, 帰～ろ
+        w['kana'] = 'カエ'
     elif s == '明日':
         w['kana'] = w['lf'] = 'アシタ'
     elif w['lf'] == 'ワタクシ' and s == '私':
@@ -175,9 +181,19 @@ def _reading(w, prev, nxt):
         w['kana'], w['lf'] = re.sub('^ヒラ', 'ア', w['kana']), 'アク'
 
 
+# Marks of TV captions: → "goes on in the next caption", ⚞⚟≫≪ "voice from off screen". Noise when reading.
+# ♬ (music), 《》 (thoughts) and 〈〉 (narrator) say something, so they stay.
+MARKS = re.compile(r'[→⚞⚟≫≪]')
+
+
+def clean(text):
+    return '\n'.join(MARKS.sub('', row).strip() for row in text.split('\n')).strip()
+
+
 def load_srt(path):
     subs = pysubs2.load(path, encoding='utf-8')
-    return [(e.start / 1000, e.end / 1000, e.plaintext.strip()) for e in subs if e.plaintext.strip()]
+    # every caption with text keeps its place, so line numbers stay the same as in vi.tsv
+    return [(e.start / 1000, e.end / 1000, clean(e.plaintext)) for e in subs if e.plaintext.strip()]
 
 
 def story_title(video_name):

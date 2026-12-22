@@ -503,6 +503,34 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.send('Emulation.clearDeviceMetricsOverride');
   });
 
+  await t.test('practice opened from an episode card starts where the person stopped', async () => {
+    await cdp.eval("src = local; state.progress['Demo/0001'] = { t: 4.5, d: 60, max: 5, ts: Date.now() }; openEpisode('Demo', '0002'); true");
+    await cdp.waitFor("loaded === 'Demo/0002' && video.readyState >= 1", 'episode 2');
+    await cdp.eval("recs.set(0, 'blob:x'); state.progress['Demo/0001'] = { t: 4.5, d: 60, max: 5, ts: Date.now() }; watch('Demo', '0001', { mode: 'shadow' }); true");
+    await cdp.waitFor("loaded === 'Demo/0001' && video.readyState >= 1 && pi === 2", 'line 3');
+    assert.equal(await cdp.eval('recs.size'), 0);                          // not the voice recorded for episode 2
+    await cdp.eval("setMode('watch'); true");
+  });
+
+  await t.test('a file replaced on Drive: the video is looked up again and goes on at the same spot', async () => {
+    await cdp.eval(`src = drive; drive.token = 't'; drive.expires = Date.now() + 3600e3; Object.assign(drive, { json: (n) => local.json(n), loadState: async () => null, saveState: async () => {} });
+      window.__asked = 0; drive.videoURL = async (n) => { __asked++; return drive.ids[n] ? 'media/gone.webm' : local.videoURL(n); };
+      drive.ids['Demo-0001.webm'] = { id: 'old' }; loaded = null; openEpisode('Demo', '0001', 3); true`);
+    await cdp.waitFor("__asked === 2 && video.readyState >= 1 && !video.error && Math.abs(video.currentTime - 3) < 0.5", 'second try');
+    // the network drops for longer: the play button loads it again, still at the same spot
+    await cdp.eval("retriedAt = Date.now(); video.currentTime = 4; drive.videoURL = async () => 'media/gone.webm'; reloadVideo(false); true");
+    await cdp.waitFor('video.error', 'second failure');
+    await cdp.eval("drive.videoURL = (n) => local.videoURL(n); document.querySelector('#btn-play').click(); true");
+    await cdp.waitFor('!video.error && video.readyState >= 1 && video.currentTime >= 3.9', 'play button tries again');
+    await cdp.eval("video.pause(); src = local; true");
+    for (let i = errors.length; i--;) if (errors[i].includes('gone.webm')) errors.splice(i, 1);      // the 404 of this test
+  });
+
+  await t.test('no network: said in plain words', async () => {
+    await cdp.eval("{ const e = console.error; console.error = () => {}; handleError(new TypeError('Failed to fetch')); console.error = e; } true");
+    assert.match(await cdp.eval("document.querySelector('#toast').textContent"), /^Mất mạng/);
+  });
+
   await t.test('picking another episode while one is loading: the last one picked wins', async () => {
     await cdp.eval(`{ epCache.clear(); const j = src.json.bind(src);
       src.json = async (n) => { if (n.includes('0001.sub')) await new Promise((r) => setTimeout(r, 700)); return j(n); };

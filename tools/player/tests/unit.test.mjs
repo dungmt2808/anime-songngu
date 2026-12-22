@@ -43,6 +43,41 @@ test('fixes to Vietnamese lines: laid over the file, follow a renumbered line, v
   assert.equal(ev("state.edits['Demo/0001/1'].del"), 1);
 });
 
+test('fixes made before the caption marks were removed still sit on their line', () => {
+  const { ctx, ev } = loadPage(PAGE);
+  ctx.__d = JSON.parse(JSON.stringify(ep1));
+  const ja = ev('plain(__d.lines[1])');
+  ctx.__fix = { v: '⚞Giúp với! →', o: 'x →', ja: `⚞${ja}→`, s: 'Demo', ep: '0001', i: 1, at: 2.2, ts: 1 };
+  ev("state.edits['Demo/0001/1'] = __fix; applyEdits(__d)");
+  assert.equal(ctx.__d.lines[1].vi, 'Giúp với!');
+  assert.equal(ev("noMarks('Này! →\\nCậu ≫ kia')"), 'Này!\nCậu kia');
+  ctx.__fix.v = `${ep1.lines[1].vi} →`;                     // only the mark differs: nothing left to fix
+  ev('applyEdits(__d)');
+  assert.equal(ev("state.edits['Demo/0001/1'].del"), 1);
+});
+
+test('practice skips lines without speech', () => {
+  const { ctx, ev } = loadPage(PAGE);
+  const w = (x, sp) => ({ p: [[x]], c: '名詞', ...(sp ? { sp: 1 } : {}) });
+  ctx.__e = { series: 'D', id: '1', lines: [{ t: [w('はい')] }, { t: [w('（ドアの音）', 1)] }, { t: [w('♬～')] }, { t: [w('うん')] }].map((l, i) => ({ ...l, s: i, e: i + 1 })) };
+  assert.deepEqual(ev('ep = __e; JSON.stringify([speechFrom(0, 1), speechFrom(3, -1), speechFrom(3, 1), ep.lines.map(hasSpeech)])'),
+    '[3,0,null,[true,false,false,true]]');
+});
+
+test('saved words show the newest meaning, or the saved one until the word list is there', () => {
+  const { ev } = loadPage(PAGE);
+  ev("var w = { s: 'D', m: 'cũ' }");
+  assert.equal(ev("meaningOf('x|x', w)"), 'cũ');
+  assert.equal(ev("vocab.D = { 'x|x': { m: 'mới' } }; meaningOf('x|x', w)"), 'mới');
+});
+
+test('full storage does not stop the player', () => {
+  const { ev } = loadPage(PAGE);
+  ev("console = { ...console, warn() {} }; localStorage.setItem = () => { throw new Error('QuotaExceededError'); }");
+  ev("put('words', 'a|a', { b: 'a' })");
+  assert.equal(ev("state.words['a|a'].b"), 'a');
+});
+
 test('list of fixes: one row each, line breaks written as " / "', () => {
   const { ev } = loadPage(PAGE);
   assert.equal(ev("editsTSV([{ s: 'Demo', ep: '0001', i: 1, ja: 'あ\\tい', o: 'a\\nb', v: 'c\\nd' }])"),

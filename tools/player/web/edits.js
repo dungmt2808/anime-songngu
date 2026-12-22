@@ -6,7 +6,9 @@ let edDrafts = {};               // line index -> text typed but not saved yet
 let edResume = null;             // {t, play}: where the video was when the sheet opened
 
 // The Japanese line as a key: a rebuilt file may mark speaker names or write ｽﾈ夫 as スネ夫, still the same line.
-const sameJa = (s) => String(s || '').normalize('NFKC').replace(/\([^()]{1,15}\)/g, '').replace(/\s+/g, '');
+// The marks of TV captions (→ ⚞ ≫) are gone from newer files too.
+const noMarks = (s) => String(s || '').replace(/[ \u3000]*[→⚞⚟≫≪]+/g, '').trim();
+const sameJa = (s) => noMarks(s).normalize('NFKC').replace(/\([^()]{1,15}\)/g, '').replace(/\s+/g, '');
 
 // Put the fixes on an episode's lines. line.vi0 = text from the file, line.vi = text to show, line.ek = key of its fix.
 function applyEdits(data) {
@@ -19,8 +21,8 @@ function applyEdits(data) {
     const ja = sameJa(e.ja);
     for (let d = 0; d <= 30 && i < 0; d++) for (const j of [e.i - d, e.i + d]) if (L[j] && sameJa(plain(L[j])) === ja) { i = j; break; }
     if (i < 0) continue;
-    if (L[i].vi0 === e.v) { del('edits', k); continue; }      // the file now says the same: nothing left to fix
-    L[i].vi = e.v; L[i].ek = k;
+    if (noMarks(L[i].vi0) === noMarks(e.v)) { del('edits', k); continue; }      // the file now says the same: nothing left to fix
+    L[i].vi = noMarks(e.v); L[i].ek = k;
   }
   return data;
 }

@@ -75,6 +75,8 @@ Upload **cả thư mục** `Doraemon-SongNgu`, gồm video `.mp4`, các file `.s
   ```
 
 Đổi tên file trên Drive là web không tìm thấy, nên giữ nguyên tên.
+`build_data.py` bỏ các ký hiệu của đài (`→ ⚞ ⚟ ≫ ≪`) khỏi chữ hiện trên web. File `.srt` và `vi.tsv` vẫn giữ nguyên.
+
 Khi chạy lại `build_data.py` (thêm vietsub, thêm nghĩa từ) thì chỉ cần upload lại các file `.json`, không phải upload lại video:
 ```bash
 rclone copy ../../Doraemon-SongNgu gdrive:SongNgu/Doraemon -P --include "*.json"
@@ -134,7 +136,7 @@ Chạy từ thư mục `anime/`. Cần Node 20 trở lên, `python3`, và Chrome
   - phần Drive (API giả lập): phân trang, file trùng tên, id cũ, token hết hạn, lưu sổ tay;
   - service worker stream video (Range, `bytes=-N`, lỗi từ Drive).
   - chế độ Nghĩa: nghĩa ngắn, lọc theo cấp, không hai mẫu ngữ pháp trên cùng một từ.
-- `tests/test_build_data.py` (chạy trong `tools/player`: `python3.11 -m unittest discover -s tests`): cấp JLPT của từ, các mẫu ngữ pháp và vị trí của chúng trong câu.
+- `tests/test_build_data.py` (chạy trong `tools/player`: `python3.11 -m unittest discover -s tests`): bỏ ký hiệu của đài, cấp JLPT của từ, các mẫu ngữ pháp và vị trí của chúng trong câu.
 - `tests/e2e.test.mjs`: chạy `serve.py` với bộ phim mẫu `tests/fixture/` (2 tập vài giây, dữ liệu tạo bằng `build_data.py`), mở Chrome headless rồi kiểm tra:
   - phụ đề hai thứ tiếng theo thời gian video, nút lệch phụ đề;
   - text track dùng khi phóng to riêng video;

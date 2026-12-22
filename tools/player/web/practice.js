@@ -10,19 +10,28 @@ function setMode(m, initial = false) {
   $$('.modes button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
   $('#btn-autopause').hidden = m !== 'watch';
   stopRecording();
+  if (m !== 'shadow') { $('#sh-auto').checked = false; closeMic(); }
   if (m === 'watch') { segment = null; shown = -2; return; }
   if (!initial && ep) enterPractice();
 }
 $('.modes').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); });
 
-function enterPractice() {
+function enterPractice(t = video.currentTime) {
   if (!ep) return;
   solved.clear();
   $$('#lines li.solved').forEach((li) => li.classList.remove('solved'));
-  const i = Math.max(0, cur, lineAt(video.currentTime));
+  let i = Math.max(0, cur, lineAt(t));
+  if (!hasSpeech(ep.lines[i])) i = speechFrom(i, 1) ?? i;
   video.pause();
   practiceGoto(i, false);
 }
+// previous / next line that has something to say: skips music and sounds, (ドアの音) or ♬～
+const hasSpeech = (line) => !!targets(line).surface;
+function speechFrom(i, dir) {
+  for (let k = i + dir; k >= 0 && k < ep.lines.length; k += dir) if (hasSpeech(ep.lines[k])) return k;
+  return null;
+}
+const practiceStep = (dir, play = true) => ep && practiceGoto(speechFrom(pi, dir) ?? pi, play);
 
 function practiceGoto(i, play = true) {
   if (!ep) return;
@@ -96,17 +105,17 @@ $('#dict-input').addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing) return;          // Enter inside the Japanese IME = confirm kanji, not submit
   e.preventDefault();
   if (e.ctrlKey || e.metaKey) { playSegment(pi); return; }
-  if (dictChecked) practiceGoto(pi + 1); else checkDictation();
+  if (dictChecked) practiceStep(1); else checkDictation();
 });
-$('#dict-check').onclick = () => (dictChecked ? practiceGoto(pi + 1) : checkDictation());
+$('#dict-check').onclick = () => (dictChecked ? practiceStep(1) : checkDictation());
 $('#dict-reveal').onclick = () => checkDictation(true);
 $('#dict-listen').onclick = () => { playSegment(pi); $('#dict-input').focus(); };
-$('#dict-prev').onclick = () => practiceGoto(pi - 1);
-$('#dict-next').onclick = () => practiceGoto(pi + 1);
+$('#dict-prev').onclick = () => practiceStep(-1);
+$('#dict-next').onclick = () => practiceStep(1);
 
 // ---------- shadowing ----------
 const recs = new Map();          // line index -> blob URL of the user's recording
-let mic = null, recorder = null, recTimer = null, levelRaf = null, analyser = null;
+let mic = null, micCtx = null, recorder = null, recTimer = null, levelRaf = null, analyser = null;
 
 function renderShadow() {
   const line = ep.lines[pi];
@@ -122,10 +131,14 @@ async function getMic() {
   if (mic) return mic;
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Trình duyệt không cho ghi âm.');
   mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const ctx = micCtx = new (window.AudioContext || window.webkitAudioContext)();
   analyser = ctx.createAnalyser(); analyser.fftSize = 512;
   ctx.createMediaStreamSource(mic).connect(analyser);
   return mic;
+}
+function closeMic() {              // otherwise the phone keeps showing "recording" after leaving
+  mic?.getTracks().forEach((x) => x.stop());
+  micCtx?.close(); mic = micCtx = analyser = null;
 }
 function meter(on) {
   cancelAnimationFrame(levelRaf);
@@ -144,7 +157,7 @@ function meter(on) {
 async function record(onDone) {
   try { await getMic(); } catch (e) { toast('Không mở được micro: ' + e.message, 6000); $('#sh-auto').checked = false; return; }
   stopRecording();
-  const i = pi, line = ep.lines[i];
+  const i = pi, line = ep.lines[i], k = epKey();
   const secs = (line.e - line.s) / (settings.rate || 1) + 1.3;
   const chunks = [];
   recorder = new MediaRecorder(mic);
@@ -152,7 +165,7 @@ async function record(onDone) {
   recorder.onstop = () => {
     meter(false);
     $('#sh-rec').classList.remove('rec'); $('#sh-rec span').textContent = 'Nói theo';
-    if (!chunks.length) return;
+    if (!chunks.length || epKey() !== k) return;      // another episode was opened meanwhile
     if (recs.has(i)) URL.revokeObjectURL(recs.get(i));
     recs.set(i, URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType })));
     if (i === pi) renderShadow();
@@ -184,18 +197,18 @@ $('#sh-model').onclick = () => playSegment(pi);
 $('#sh-rec').onclick = () => (recorder?.state === 'recording' ? stopRecording() : record());
 $('#sh-mine').onclick = () => playMine(pi, () => renderShadow());
 $('#sh-compare').onclick = () => playSegment(pi, () => setTimeout(() => playMine(pi, () => renderShadow()), 250));
-$('#sh-prev').onclick = () => practiceGoto(pi - 1);
-$('#sh-next').onclick = () => practiceGoto(pi + 1);
+$('#sh-prev').onclick = () => practiceStep(-1);
+$('#sh-next').onclick = () => practiceStep(1);
 
 // auto: model -> record -> play back -> next line, until unticked
 function autoStep() {
-  if (!$('#sh-auto').checked || settings.mode !== 'shadow' || !ep) return;
+  if (!$('#sh-auto').checked || settings.mode !== 'shadow' || view !== 'watch' || !ep) return;
   playSegment(pi, () => {
     if (!$('#sh-auto').checked) return;
     record((i) => playMine(i, () => {
       if (!$('#sh-auto').checked) return;
-      if (pi + 1 >= ep.lines.length) { $('#sh-auto').checked = false; return; }
-      practiceGoto(pi + 1, false);
+      if (speechFrom(pi, 1) === null) { $('#sh-auto').checked = false; return; }
+      practiceStep(1, false);
       setTimeout(autoStep, 400);
     }));
   });
