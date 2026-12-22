@@ -327,15 +327,14 @@ function nudgeShift(d) {
 // ---------- loading ----------
 async function loadSeriesList() {
   const names = await src.list();
-  seriesList = [];
-  for (const n of names) {
-    try { const idx = await src.json(n); idx.file = n; seriesList.push(idx); } catch (e) { console.warn(n, e); }
-  }
+  // all at once: with many series one after another is slow from Drive. An index without episodes has nothing to show
+  const got = await Promise.all(names.map((n) => src.json(n).then((x) => Object.assign(x, { file: n }), (e) => { console.warn(n, e); return null; })));
+  seriesList = got.filter((x) => x?.episodes?.length);
 }
 
 function renderSeries() {
   $('#series').innerHTML = seriesList.length > 1
-    ? seriesList.map((s) => `<button data-series="${esc(s.series)}" class="${s === series ? 'on' : ''}">${esc(s.series)}</button>`).join('') : '';
+    ? seriesList.map((s) => `<button data-series="${esc(s.series)}" class="${s === series ? 'on' : ''}">${esc(seriesTitle(s))}</button>`).join('') : '';
   const s = series || seriesList[0];
   if (!s) { $('#episodes').innerHTML = ''; return; }
   $('#ep-count').textContent = s.episodes.length;
@@ -345,7 +344,7 @@ function renderSeries() {
     const isCur = ep && ep.series === s.series && ep.id === e.id;
     return `<li data-ep="${e.id}" data-s="${esc(s.series)}" class="${isCur ? 'cur' : ''}">
       ${picHTML(s.series, e.id)}
-      <div class="info"><div class="nm"><span class="num">${+e.id}</span> ${esc(epName(s, e))}</div>
+      <div class="info"><div class="nm">${isMovies(s) ? '' : `<span class="num">${+e.id}</span> `}${esc(epName(s, e))}</div>
         <div class="muted small">${e.lines} câu${e.vi ? '' : ', chưa có tiếng Việt'}</div>
         ${pct ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div></li>`;
   }).join('');
@@ -449,7 +448,7 @@ function setView(v) {
   $$('.nav [data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
   if (v !== 'watch') document.title = 'Song Ngữ';
 }
-// the address decides the view: '' = home, #so-tay = notebook, #hoc… = learn.js, #Doraemon/0050 = that episode
+// the address decides the view: '' = home, #phim/Doraemon = all its episodes (home.js), #so-tay = notebook, #hoc… = learn.js, #Doraemon/0050 = that episode
 function route() {
   if (!seriesList.length) return;
   const h = decodeURIComponent(location.hash.slice(1)), [hs, hid] = h.split('/');

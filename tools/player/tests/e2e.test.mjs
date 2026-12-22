@@ -408,24 +408,33 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.waitFor("document.querySelector('.hero h1')?.textContent === 'Đi câu cá'", 'hero');
     assert.equal(await cdp.eval("document.querySelector('[data-hero=play]').textContent"), 'Xem tiếp');
     assert.deepEqual([await vis('#home'), await vis('#main'), await vis('#side'), await vis('#empty')], [true, false, false, false]);
-    assert.deepEqual(await cdp.eval("[...document.querySelectorAll('.ep-row h2')].map((h) => h.textContent)"), ['Xem tiếp', 'Tất cả các tập']);
+    assert.deepEqual(await cdp.eval("[...document.querySelectorAll('.ep-row h2')].map((h) => h.textContent)"), ['Xem tiếp', 'Chọn phim']);
     await cdp.waitFor("document.querySelector('.ep-card img')?.naturalWidth > 0", 'pictures from Demo.thumbs.json');
   });
 
-  await t.test('home: a card opens the details, Play starts the video, Back returns home', async () => {
-    await cdp.eval("document.querySelector('.ep-row:last-child .ep-card[data-ep=\"0001\"]').click(); true");
+  await t.test('home: a series, a card opens the details, Play starts the video, Back returns to the series, then home', async () => {
+    await cdp.eval("$('#home').scrollTop = 120; true");
+    await cdp.waitFor('pageTop.home > 0', 'place on the home screen');
+    const left = await cdp.eval('pageTop.home');
+    await cdp.eval("document.querySelector('.s-card').click(); true");
+    await cdp.waitFor("$('#home').scrollTop === 0 && document.querySelector('.s-page')", 'a series opens at its top');
+    await cdp.waitFor("location.hash === '#phim/Demo' && document.querySelectorAll('.s-page .ep-card').length === 2", 'the page of the series');
+    assert.match(await cdp.eval("document.querySelector('.s-head').textContent"), /Demo.*2 tập.*Xem tiếp tập 2/s);
+    await cdp.eval("document.querySelector('.s-page .ep-card[data-ep=\"0001\"]').click(); true");
     await cdp.waitFor("!document.querySelector('#detail').hidden", 'details');
     assert.deepEqual(await cdp.eval("[...document.querySelectorAll('#d-name span')].map((x) => x.textContent)"), ['Bài tập về nhà', 'Bữa tiệc sinh nhật']);
     await cdp.eval("document.querySelector('#d-play').click(); true");
     await cdp.waitFor("location.hash === '#Demo/0001' && !video.paused && video.currentTime > 0.2", 'playing');
     assert.deepEqual([await vis('#home'), await vis('#main'), await vis('#btn-home')], [false, true, true]);
     await cdp.eval("document.querySelector('#btn-home').click(); true");
-    await cdp.waitFor("location.hash === '' && document.body.classList.contains('view-home')", 'home again');
+    await cdp.waitFor("location.hash === '#phim/Demo' && document.body.classList.contains('view-home') && document.querySelector('.s-page')", 'the series again');
     assert.equal(await cdp.eval('video.paused'), true);
     await cdp.eval('history.forward(); true');          // the browser's own buttons work as well
     await cdp.waitFor("document.body.classList.contains('view-watch') && location.hash === '#Demo/0001'", 'forward');
     await cdp.eval('history.back(); true');
     await cdp.waitFor("document.body.classList.contains('view-home')", 'back');
+    await cdp.eval("document.querySelector('[data-shelf=back]').click(); true");
+    await cdp.waitFor(`location.hash === '' && document.querySelector('.hero') && $('#home').scrollTop === ${left}`, 'home, where it was left');
   });
 
   await t.test('leaving while the video still loads: nothing plays behind the home screen', async () => {
@@ -443,6 +452,17 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     assert.deepEqual(await find('khong co'), []);
     await find('');
     assert.ok(await vis('.hero'));
+  });
+
+  await t.test('several series: each on the shelf, found by name, and to choose from on the learning page', async () => {
+    await cdp.eval("thumbSets.Movie = Promise.resolve({}); seriesList.push({ series: 'Movie', name: 'Phim điện ảnh', kind: 'movie', grammar: {}, episodes: [{ id: '0001', name: 'Bữa tiệc', lines: 9, dur: 6000 }] }); renderHome(); true");
+    assert.deepEqual(await cdp.eval("[...document.querySelectorAll('.s-card b')].map((x) => x.textContent).filter((x) => !/^\\d+$/.test(x))"), ['Demo', 'Phim điện ảnh']);
+    await cdp.eval("document.querySelector('#search').value = 'dien anh'; renderHome(); true");
+    assert.equal(await cdp.eval("document.querySelectorAll('.s-card').length"), 1);
+    await cdp.eval("document.querySelector('#search').value = ''; go('study'); true");
+    await cdp.waitFor("document.querySelectorAll('#study .series-pick button').length === 2", 'choice of series');
+    assert.ok(await cdp.eval("document.querySelector('#study .ep-row').getBoundingClientRect().top < innerHeight / 2"), 'the rest of the page follows at once');
+    await cdp.eval("seriesList.pop(); go('home'); true");
   });
 
   await t.test('notebook has its own page', async () => {

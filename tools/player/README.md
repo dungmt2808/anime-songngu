@@ -57,6 +57,10 @@ Lệnh này ghi thêm vào **chính thư mục phim** các file sau:
 
 Chạy mất khoảng 6 giây cho 95 tập.
 
+Trang chủ có phim đang xem dở, hàng *Xem tiếp* gộp mọi phim, rồi *Chọn phim*. Phim xem gần nhất đứng trước. Trang của từng phim (`#phim/Doraemon`) có đủ các tập, chia theo số tập, và các nhóm *Chưa xem*, *Đã xem*, *Ít thoại*, *Tập dài*. Ô tìm kiếm tìm trong mọi phim.
+
+Thêm phim mới: tên hiện trên web khai trong `titles/series.tsv`. Thêm `movie` ở cột ba cho phim điện ảnh: mỗi file là một phim, không đánh số tập. Chạy `build_thumbs.py` trước `build_data.py` để có ảnh bìa trong `*.index.json`.
+
 Trang chủ dùng thêm hai thứ (thiếu cũng chạy được, chỉ không có tên và ảnh):
 
 - **Tên và mô tả tập**: `titles/<Series>.tsv` (`id<TAB>tên<TAB>mô tả`), `build_data.py` tự gộp vào `*.index.json`.

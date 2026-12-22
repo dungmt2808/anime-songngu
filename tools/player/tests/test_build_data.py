@@ -72,6 +72,19 @@ class StudyFields(unittest.TestCase):
         self.assertEqual(g['te_shimau']['ex'], [['0002', 1]])
 
 
+class SeriesFacts(unittest.TestCase):
+    def test_name_kind_and_cover(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(build_data.series_facts('Demo', d), {})
+            self.assertEqual(build_data.series_facts('Movie', d), {'name': 'Phim điện ảnh', 'kind': 'movie'})
+            with open(os.path.join(d, 'Maruko.thumbs.json'), 'w') as f:
+                json.dump({'0002': 'data:b', '0001': 'data:a'}, f)
+            self.assertEqual(build_data.series_facts('Maruko', d), {'name': 'Chibi Maruko-chan', 'cover': 'data:a'})
+            with open(os.path.join(d, 'Doraemon.thumbs.json'), 'w') as f:
+                json.dump({'0001': 'data:a', '0005': 'data:e'}, f)
+            self.assertEqual(build_data.series_facts('Doraemon', d)['cover'], 'data:e')       # the one chosen in series.tsv
+
+
 class HanViet(unittest.TestCase):
     def test_reading_of_a_word(self):
         path = os.path.join(os.path.dirname(JLPT), 'hanviet.tsv')

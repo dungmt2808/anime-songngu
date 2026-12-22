@@ -163,7 +163,7 @@ async function loadPool(s, [a, b]) {
   const S = seriesList.find((x) => x.series === a), e = S?.episodes.find((x) => x.id === b);
   if (!e) throw new Error(`Không có tập ${a} ${b}`);
   const [data] = await Promise.all([getEpisode(a, b), needVocab(a)]);
-  return { base: `/${a}/${b}`, title: `Tập ${+b || b}`, name: epName(S, e), items: episodePool(a, data), s: a, id: b };
+  return { base: `/${a}/${b}`, title: isMovies(S) ? seriesTitle(S) : `Tập ${+b || b}`, name: epName(S, e), items: episodePool(a, data), s: a, id: b };
 }
 
 function homePage(s, top) {
@@ -176,8 +176,9 @@ function homePage(s, top) {
   draw(`<div class="st">
     <section class="st-due ${due ? '' : 'none'}"><div><h1>${due ? `${due} thẻ cần ôn hôm nay` : 'Hôm nay không có thẻ cần ôn'}</h1>
       <p class="muted">${due > MANY ? 'Hôm nay nhiều thẻ, chỉ cần ôn thôi, từ mới để mai.' : due ? 'Ôn trước rồi hãy học từ mới.' : day ? `Lượt ôn tới: ${day - dayNo() === 1 ? 'ngày mai' : `${day - dayNo()} ngày nữa`}, ${next.filter((x) => x === day).length} thẻ.` : 'Chọn một tập để bắt đầu. Thẻ đã học sẽ tự quay lại đây để ôn.'}</p></div>
-      ${due ? '<button class="btn play" data-go="/on">Ôn ngay</button>' : ''}</section></div>
-    <section class="ep-row"><h2>Học theo tập</h2><div class="row-wrap"><div class="row-in">${S.episodes.slice(first, first + 24).map((e) => cardHTML(S, e)).join('')}</div></div></section>
+      ${due ? '<button class="btn play" data-go="/on">Ôn ngay</button>' : ''}</section>
+    ${seriesList.length > 1 ? `<div class="series-pick">${seriesList.map((x) => `<button data-series="${esc(x.series)}" class="${x === S ? 'on' : ''}">${esc(seriesTitle(x))}</button>`).join('')}</div>` : ''}</div>
+    <section class="ep-row"><h2>Học theo ${isMovies(S) ? 'phim' : 'tập'}</h2><div class="row-wrap"><div class="row-in">${S.episodes.slice(first, first + 24).map((e) => cardHTML(S, e)).join('')}</div></div></section>
     <div class="st"><p class="muted small st-tip">Tập khác: mở tập đó ở trang Phim rồi bấm “Học từ”.</p>
     <h2>Bộ từ riêng</h2><div class="st-decks">
       <button data-go="/luu"><b>☆</b><span>Từ đã lưu</span>${saved.length ? bar(saved) : '<small>Chưa có từ nào</small>'}</button>
@@ -386,6 +387,7 @@ async function poolToAnki(pool, btn) {
 study.addEventListener('click', (ev) => {
   const t = ev.target, card = t.closest('.ep-card');
   if (card) { goStudy(`/${card.dataset.s}/${card.dataset.ep}`); return; }
+  const of = t.closest('[data-series]'); if (of) { series = seriesList.find((x) => x.series === of.dataset.series); renderSeries(); route(); return; }
   const to = t.closest('[data-go]'); if (to) { goStudy(to.dataset.go); return; }
   const tile = t.closest('[data-pick]');
   if (tile) {

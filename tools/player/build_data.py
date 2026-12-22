@@ -214,6 +214,26 @@ def read_titles(path):
     return out
 
 
+def series_facts(series, media_dir):
+    """What the home screen says of a series (titles/series.tsv): full name, kind, and a cover: the picture of the
+    episode named there, else of the first one."""
+    out, cover = {}, ''
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'titles', 'series.tsv'), encoding='utf-8') as f:
+        for ln in f:
+            p = ln.rstrip('\n').split('\t') + [''] * 3
+            if p[0] == series:
+                out['name'], cover = p[1], p[3]
+                if p[2]:
+                    out['kind'] = p[2]
+    thumbs = os.path.join(media_dir, f'{series}.thumbs.json')
+    if os.path.exists(thumbs):
+        with open(thumbs, encoding='utf-8') as f:
+            pics = json.load(f)
+        if pics:
+            out['cover'] = pics.get(cover) or pics[min(pics)]
+    return out
+
+
 def read_meanings(path):
     """meanings TSV: 'lemma|reading<TAB>Vietnamese meaning'; '#' lines are comments."""
     out = {}
@@ -376,7 +396,7 @@ def main(argv=None):
         for g, d in defs.items():
             d['n'] = gcount.get(g, 0)
             d['ex'] = gex.get(g, [])
-        json.dump({'series': a.series, 'episodes': episodes, 'grammar': defs}, f, ensure_ascii=False, indent=0)
+        json.dump({'series': a.series, **series_facts(a.series, a.media_dir), 'episodes': episodes, 'grammar': defs}, f, ensure_ascii=False, indent=0)
     for k, v in vocab.items():
         v['b'] = bases[k].most_common(1)[0][0]             # as it is mostly written: すごい, not the すっごい of the first line
         if k in meanings:

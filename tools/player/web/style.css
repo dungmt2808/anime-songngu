@@ -406,7 +406,7 @@ body:not(.view-watch) .ep-title { visibility: hidden; }
 .hero .btn { padding: 12px 24px; font-size: 16.5px; border-radius: 6px; } .hero .btn svg { width: 21px; height: 21px; }
 .pbar { display: block; height: 4px; border-radius: 2px; background: rgba(160, 165, 180, .45); overflow: hidden; }
 .pbar > i { display: block; height: 100%; background: var(--accent); }
-.series-pick { display: flex; gap: 8px; padding: 0 var(--pad) 8px; }
+.series-pick { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 var(--pad) 8px; }
 .series-pick button { background: none; border: 1px solid var(--s3); border-radius: 6px; padding: 7px 14px; cursor: pointer; color: var(--muted); }
 .series-pick button.on { color: var(--text); border-color: #fff; }
 .ep-row { margin-top: 30px; }
@@ -642,3 +642,20 @@ body.gloss #sub-ja rt { font-size: .42em; }
 /* the scene fits between the sentence and the buttons on a low window, and is not left behind them when scrolled to */
 @media (min-height: 501px) { .fc-clip video { width: min(420px, 80vw, max(240px, calc((100dvh - 625px) * 16 / 9))); } }
 .fc-clip video { scroll-margin-bottom: 96px; }
+/* home: the series to choose from, and the page of one series */
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding: 6px var(--pad) 10px; }
+.s-card { position: relative; display: block; padding: 0; border: 0; border-radius: 10px; background: var(--s1); overflow: hidden; text-align: left; cursor: pointer; }
+.s-card .pic { display: block; aspect-ratio: 16 / 9; border-radius: 0; } .s-card .pic > b { display: none; }
+.s-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(0deg, rgba(8, 9, 12, .92) 4%, rgba(8, 9, 12, .45) 34%, rgba(8, 9, 12, 0) 60%); }
+.s-card:hover::after, .s-card:focus-visible::after { box-shadow: inset 0 0 0 2px #fff; }
+.s-cap { position: absolute; z-index: 1; left: 16px; right: 16px; bottom: 12px; } .s-cap b { display: block; font-size: 20px; font-weight: 700; line-height: 1.25; letter-spacing: -.015em; } .s-cap small { font-size: 13.5px; color: #dcdfe8; }
+.ep-row h2 { display: flex; align-items: baseline; gap: 14px; } .more { flex: none; padding: 0; background: none; border: 0; font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--blue); cursor: pointer; } .more:hover { text-decoration: underline; }
+.s-head { display: flex; align-items: center; gap: 12px; padding: 0 var(--pad) 14px; } .s-head > div { flex: 1; min-width: 0; } .s-head h1 { margin: 0; font-size: clamp(22px, 2.8vw, 34px); font-weight: 800; line-height: 1.2; letter-spacing: -.025em; } .s-head p { margin: 2px 0 0; }
+.s-head .ib { flex: none; margin-left: -8px; } .s-head .btn { flex: none; border-radius: 6px; padding: 10px 18px; }
+.parts { align-items: center; padding-block: 2px 10px; } .parts button { flex: none; padding: 7px 14px; border: 1px solid var(--s3); border-radius: 18px; background: none; color: var(--muted); font-size: 14px; cursor: pointer; }
+.parts button:hover { color: var(--text); } .parts button[aria-pressed=true] { background: #fff; border-color: #fff; color: #111; font-weight: 600; } .parts > i { flex: none; width: 1px; height: 20px; margin: 0 6px; background: var(--s3); }
+@media (max-width: 620px) {
+  .shelf { grid-template-columns: 1fr 1fr; gap: 8px; } .s-cap { left: 10px; right: 10px; bottom: 8px; } .s-cap b { font-size: 15.5px; } .s-cap small { font-size: 12.5px; }
+  .found.s-page { padding-top: 70px; } .s-head h1 { font-size: 20px; } .s-head { gap: 6px; } .s-head .btn { padding: 9px 12px; font-size: 14px; }
+}
+.st .series-pick { padding: 0; margin: 22px 0 -6px; }

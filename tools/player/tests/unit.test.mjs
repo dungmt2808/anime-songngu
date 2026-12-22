@@ -118,6 +118,23 @@ test('learning: what an episode offers, the most useful first', () => {
   ev("setLearn([['g:nn_da', { k: 1 }]])"); assert.equal(ev('glossGroups(__l).length'), 0);
 });
 
+test('home with many series: what is under way from all of them, the one watched last first', () => {
+  const { ctx, ev } = loadPage(PAGE);
+  const eps = (n, dur = 1300) => Array.from({ length: n }, (_, i) => ({ id: String(i + 1).padStart(4, '0'), name: `T${i + 1}`, lines: 300 - i, dur, vi: true }));
+  ctx.__s = [{ series: 'Doraemon', episodes: eps(121) }, { series: 'Maruko', name: 'Chibi Maruko-chan', episodes: eps(700) }, { series: 'Movie', name: 'Phim điện ảnh', kind: 'movie', episodes: eps(12, 6000) }];
+  ev("seriesList = __s; state.progress = { 'Doraemon/0003': { t: 100, d: 1300, max: 100, ts: 5 }, 'Maruko/0010': { t: 1290, d: 1300, max: 1290, ts: 9 }, 'Movie/0002': { t: 600, d: 6000, max: 600, ts: 7 } }");
+  const rows = () => JSON.parse(ev("JSON.stringify(homeRows(recentFirst()).map((r) => [r.title, r.list.slice(0, 2).map((x) => x.s.series + x.e.id)]))"));
+  assert.deepEqual(rows(), [['Xem tiếp', ['Movie0002', 'Doraemon0003']], ['Chibi Maruko-chan, chưa xem', ['Maruko0011', 'Maruko0012']],
+    ['Phim điện ảnh, chưa xem', ['Movie0003', 'Movie0004']], ['Doraemon, chưa xem', ['Doraemon0004', 'Doraemon0005']]]);
+  const parts = (i) => JSON.parse(ev(`JSON.stringify(partsOf(__s[${i}]).map((x) => x.title))`));
+  assert.deepEqual(parts(0), ['1–24', '25–48', '49–72', '73–96', '97–121', 'Chưa xem', 'Ít thoại, dễ nghe']);
+  assert.deepEqual(parts(1), ['1–100', '101–200', '201–300', '301–400', '401–500', '501–600', '601–700', 'Chưa xem', 'Đã xem', 'Ít thoại, dễ nghe']);
+  assert.deepEqual(parts(2), ['Tất cả', 'Chưa xem']);
+  assert.deepEqual([ev('epTitle(__s[0], __s[0].episodes[2])'), ev('epTitle(__s[2], __s[2].episodes[2])')], ['3. T3', 'T3']);      // a film has no number
+  assert.equal(ev("searchEpisodes(__s[2], '2').length"), 0);
+  ev('state.progress = {}'); assert.deepEqual(rows(), [['Doraemon, chưa xem', ['Doraemon0001', 'Doraemon0002']]]);
+});
+
 test('a word is said by its reading, by a Japanese voice only', async () => {
   const { ev } = loadPage(PAGE);
   const s = ev('sayable');

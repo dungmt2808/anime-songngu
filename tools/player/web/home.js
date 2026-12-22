@@ -1,5 +1,5 @@
-// Home screen: a big picture of what to watch now, rows of episodes to flick through, search,
-// the episode card, and the "next episode" card at the end of a video.
+// Home screen: a big picture of what to watch now, what is under way, the series to choose from; the page of a series
+// with all its episodes; search, the episode card, and the "next episode" card at the end of a video.
 // Uses globals from app.js. Names and descriptions come from <Series>.index.json (name, desc),
 // pictures from <Series>.thumbs.json (made by build_thumbs.py); both are optional.
 
@@ -34,6 +34,17 @@ function fillPics(root) {
   }
 }
 
+// ---------- series facts ----------
+// <Series>.index.json may say more than its short name: name ("Chibi Maruko-chan"), kind 'movie' (each "episode" is a film
+// of its own, without a number) and cover, a picture for the home screen: the thumbs file of a series weighs megabytes.
+const seriesTitle = (s) => s.name || s.series;
+const isMovies = (s) => s.kind === 'movie';
+const epNo = (s, e) => (isMovies(s) ? '' : `tập ${+e.id || e.id}`);
+const epTitle = (s, e) => (isMovies(s) ? epName(s, e) : `${+e.id || e.id}. ${epName(s, e)}`);
+const countOf = (s) => `${s.episodes.length} ${isMovies(s) ? 'phim' : 'tập'}`;
+const lastSeen = (s) => Math.max(0, ...s.episodes.map((e) => epProgress(s.series, e.id).ts));
+const recentFirst = () => seriesList.map((s) => [s, lastSeen(s)]).sort((a, b) => b[1] - a[1]).map(([s]) => s);
+
 // ---------- episode facts ----------
 const epName = (s, e) => e.name || e.title || `${s.series} ${e.id}`;
 const DONE = 0.92;               // the ending song is not worth finishing
@@ -55,50 +66,85 @@ function upNext(s) {
 }
 const nextOf = (s, id) => s.episodes[s.episodes.findIndex((e) => e.id === id) + 1] || null;
 
-function rowsOf(s) {
-  const eps = s.episodes, P = new Map(eps.map((e) => [e, epProgress(s.series, e.id)]));
-  const rows = [];
-  const add = (title, list, kind = '') => list.length && rows.push({ title, list, kind });
-  add('Xem tiếp', eps.filter((e) => started(P.get(e))).sort((a, b) => P.get(b).ts - P.get(a).ts).slice(0, 15), 'resume');
-  const first = eps.indexOf(upNext(s).e);
-  add('Chưa xem', eps.slice(first).filter((e) => !P.get(e).ts).slice(0, 12));
-  const SIZE = 24;
-  if (eps.length > 12) {
-    for (let i = 0; i < eps.length; i += SIZE) {
-      const part = eps.slice(i, i + SIZE);
-      add(`Tập ${+part[0].id} đến ${+part.at(-1).id}`, part);
-    }
-    add('Ít thoại, dễ nghe', eps.filter((e) => (e.dur || 0) < 2000).sort((a, b) => a.lines - b.lines).slice(0, 12));
-    add('Tập đặc biệt dài', eps.filter((e) => e.dur > 2000));
-  } else add('Tất cả các tập', eps);
-  add('Đã xem xong', eps.filter((e) => P.get(e).max >= DONE && !started(P.get(e))));
+const isDone = (p) => p.max >= DONE && !started(p);
+// the home screen: what is under way in any series, then the next episodes of the series watched lately
+function homeRows(order) {
+  const rows = [], going = seriesList.flatMap((s) => s.episodes.map((e) => ({ s, e, p: epProgress(s.series, e.id) }))).filter((x) => started(x.p));
+  if (going.length) rows.push({ title: 'Xem tiếp', kind: 'resume', list: going.sort((a, b) => b.p.ts - a.p.ts).slice(0, 15) });
+  const lately = order.filter(lastSeen).slice(0, 3);
+  for (const s of lately.length ? lately : order.slice(0, 1)) {
+    const list = s.episodes.slice(s.episodes.indexOf(upNext(s).e)).filter((e) => !epProgress(s.series, e.id).ts).slice(0, 12);
+    if (list.length) rows.push({ title: `${seriesTitle(s)}, chưa xem`, more: s, list: list.map((e) => ({ s, e })) });
+  }
   return rows;
+}
+// the page of a series: its episodes in parts of a size that suits their number, then a few picks
+function partsOf(s) {
+  const eps = s.episodes, n = eps.length, P = new Map(eps.map((e) => [e, epProgress(s.series, e.id)])), parts = [];
+  const add = (title, list, pick = true) => list.length && parts.push({ title, list, pick });
+  const size = n <= 30 || isMovies(s) ? n : n <= 150 ? 24 : n <= 500 ? 50 : 100;
+  for (let i = 0, to; i < n; i = to) {
+    to = n - i < size * 1.5 ? n : i + size;            // a few left over belong to the last part
+    const x = eps.slice(i, to); add(size === n ? 'Tất cả' : `${+x[0].id}–${+x.at(-1).id}`, x, false);
+  }
+  const left = eps.filter((e) => !P.get(e).ts), done = eps.filter((e) => isDone(P.get(e)));
+  if (left.length < n) add('Chưa xem', left);
+  add('Đã xem', done);
+  if (n > 12 && !isMovies(s)) {
+    const mid = eps.map((e) => e.dur || 0).sort((a, b) => a - b)[n >> 1] * 1.5;
+    add('Ít thoại, dễ nghe', eps.filter((e) => (e.dur || 0) <= mid).sort((a, b) => a.lines - b.lines).slice(0, 24));
+    add('Tập dài', eps.filter((e) => e.dur > mid));
+  }
+  return parts;
 }
 
 // ---------- drawing ----------
-function cardHTML(s, e, kind = '') {
+function cardHTML(s, e, kind = '', withSeries = false) {
   const p = epProgress(s.series, e.id), bar = started(p) ? p.at : p.max >= DONE ? 1 : 0;
-  const note = kind === 'resume' ? `Còn ${p.left} phút` : p.max >= DONE && !started(p) ? 'Đã xem' : minutes(e);
+  const note = kind === 'resume' ? `Còn ${p.left} phút` : isDone(p) ? 'Đã xem' : minutes(e);
   return `<button class="ep-card" data-s="${esc(s.series)}" data-ep="${esc(e.id)}"${kind ? ` data-kind="${kind}"` : ''}>
     <span class="pic-box">${picHTML(s.series, e.id)}${kind === 'resume' ? '<svg class="go"><use href="#i-play"/></svg>' : ''}
       ${bar ? `<i class="pbar"><i style="width:${Math.round(bar * 100)}%"></i></i>` : ''}</span>
-    <span class="cap"><b>${+e.id || esc(e.id)}. ${esc(epName(s, e))}</b><small>${note}</small></span></button>`;
+    <span class="cap"><b>${esc(epTitle(s, e))}</b><small>${withSeries && seriesList.length > 1 ? `${esc(seriesTitle(s))}, ${note.toLowerCase()}` : note}</small></span></button>`;
+}
+function seriesCard(s) {
+  const seen = s.episodes.filter((e) => epProgress(s.series, e.id).max >= DONE).length, first = s.episodes[0];
+  return `<button class="s-card" data-show="${esc(s.series)}">${s.cover ? `<span class="pic"><img alt="" src="${esc(s.cover)}"></span>` : first ? picHTML(s.series, first.id) : '<span class="pic"></span>'}
+    <span class="s-cap"><b>${esc(seriesTitle(s))}</b><small>${countOf(s)}${seen ? `, đã xem ${seen}` : ''}</small></span></button>`;
 }
 const storyLines = (name) => name.split(' / ').map((x) => `<span>${esc(x)}</span>`).join('');
 
+// #phim/<series>: the page of one series. It shares the home screen's place, search box and scrolling
+const shownSeries = () => { const [a, b] = decodeURIComponent(location.hash.slice(1)).split('/'); return (a === 'phim' && seriesList.find((s) => s.series === b)) || null; };
+function showSeries(name) { delete pageTop['phim/' + name]; history.pushState({ shelf: 1 }, '', `#phim/${name}`); route(); }
 function renderHome() {
-  const s = series || seriesList[0], box = $('#home');
-  if (!s) return;
-  const q = $('#search').value.trim();
-  if (q) { renderSearch(s, q); return; }
-  const top = box.dataset.series === s.series ? box.scrollTop : 0;      // redrawn after a sync: stay where we are
-  const offs = [...box.querySelectorAll('.row-in')].map((r) => r.scrollLeft);
-  const { e, resume } = upNext(s), p = epProgress(s.series, e.id);
-  box.innerHTML = `
+  if (!seriesList.length) return;
+  const q = $('#search').value.trim(), one = shownSeries();
+  if (q) renderSearch(q); else if (one) renderSeriesPage(one); else renderShelves();
+}
+// redrawn after a sync, or come back to: each page stays where it was left
+const pageTop = {};
+function drawHome(name, html) {
+  const box = $('#home'), same = box.dataset.page === name, top = pageTop[name] || 0;
+  const offs = same ? [...box.querySelectorAll('.row-in')].map((r) => r.scrollLeft) : [];
+  box.innerHTML = html;
+  box.dataset.page = name;
+  fillPics(box);
+  box.scrollTop = top;
+  box.querySelectorAll('.row-in').forEach((r, i) => { r.scrollLeft = offs[i] || 0; });
+}
+function renderShelves() {
+  const order = recentFirst(), s = order[0], { e, resume } = upNext(s), p = epProgress(s.series, e.id);
+  const row = (r) => `<section class="ep-row"><h2>${esc(r.title)}${r.more ? `<button class="more" data-show="${esc(r.more.series)}">Tất cả ${countOf(r.more)}</button>` : ''}</h2>
+      <div class="row-wrap"><button class="arrow prev" tabindex="-1" aria-hidden="true"><svg><use href="#i-back"/></svg></button>
+        <div class="row-in">${r.list.map((x) => cardHTML(x.s, x.e, r.kind, !r.more)).join('')}</div>
+        <button class="arrow next" tabindex="-1" aria-hidden="true"><svg><use href="#i-fwd"/></svg></button></div></section>`;
+  const rows = homeRows(order), going = rows.filter((r) => r.kind), next = rows.filter((r) => !r.kind);
+  drawHome('home', `
     <section class="hero" data-s="${esc(s.series)}" data-ep="${esc(e.id)}">
       <div class="hero-pic">${picHTML(s.series, e.id)}</div>
       <div class="hero-in">
-        <p class="hero-no">${esc(s.series)}, tập ${+e.id || esc(e.id)}</p>
+        <p class="hero-no">${esc([seriesTitle(s), epNo(s, e)].filter(Boolean).join(', '))}</p>
         <h1>${storyLines(epName(s, e))}</h1>
         ${e.desc ? `<p class="hero-desc">${esc(e.desc)}</p>` : ''}
         ${resume ? `<div class="hero-prog"><i class="pbar"><i style="width:${Math.round(p.at * 100)}%"></i></i><small>Còn ${p.left} phút</small></div>` : ''}
@@ -106,15 +152,20 @@ function renderHome() {
           <button class="btn soft" data-hero="info"><svg><use href="#i-info"/></svg>Chi tiết</button></div>
       </div>
     </section>
-    ${seriesList.length > 1 ? `<div class="series-pick">${seriesList.map((x) => `<button data-series="${esc(x.series)}" class="${x === s ? 'on' : ''}">${esc(x.series)}</button>`).join('')}</div>` : ''}
-    ${rowsOf(s).map((r) => `<section class="ep-row"><h2>${esc(r.title)}</h2>
-      <div class="row-wrap"><button class="arrow prev" tabindex="-1" aria-hidden="true"><svg><use href="#i-back"/></svg></button>
-        <div class="row-in">${r.list.map((x) => cardHTML(s, x, r.kind)).join('')}</div>
-        <button class="arrow next" tabindex="-1" aria-hidden="true"><svg><use href="#i-fwd"/></svg></button></div></section>`).join('')}`;
-  box.dataset.series = s.series;
-  fillPics(box);
-  box.scrollTop = top;
-  box.querySelectorAll('.row-in').forEach((r, i) => { r.scrollLeft = offs[i] || 0; });
+    ${going.map(row).join('')}
+    <section class="ep-row"><h2>Chọn phim</h2><div class="shelf">${order.map(seriesCard).join('')}</div></section>
+    ${next.map(row).join('')}`);
+}
+const partPicked = {};           // series -> title of the part looked at, until the page is closed
+function renderSeriesPage(s) {
+  const parts = partsOf(s), { e, resume } = upNext(s), seen = s.episodes.filter((x) => epProgress(s.series, x.id).max >= DONE).length;
+  const part = parts.find((x) => x.title === partPicked[s.series]) || parts.find((x) => !x.pick && x.list.includes(e)) || parts[0];
+  drawHome('phim/' + s.series, `<section class="found s-page">
+    <header class="s-head"><button class="ib" data-shelf="back" title="Mọi phim"><svg><use href="#i-back"/></svg></button>
+      <div><h1>${esc(seriesTitle(s))}</h1><p class="muted">${countOf(s)}${seen ? `, đã xem ${seen}` : ''}</p></div>
+      <button class="btn play" data-shelf="play" data-s="${esc(s.series)}" data-ep="${esc(e.id)}"><svg><use href="#i-play"/></svg>${resume ? 'Xem tiếp' : 'Xem'} ${epNo(s, e)}</button></header>
+    ${parts.length > 1 ? `<div class="row-in parts">${parts.map((x, i) => `${x.pick && !parts[i - 1]?.pick && i ? '<i></i>' : ''}<button data-part="${esc(x.title)}" aria-pressed="${x === part}">${esc(x.title)}</button>`).join('')}</div>` : ''}
+    <div class="grid">${part.list.map((x) => cardHTML(s, x)).join('')}</div></section>`);
 }
 
 // "bua tiec" finds "Bữa tiệc": compare without accents
@@ -122,19 +173,20 @@ const fold = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd
 function searchEpisodes(s, q) {
   const words = fold(q).split(/\s+/).filter(Boolean);
   if (words.length === 1 && /^\d+$/.test(words[0])) {
+    if (isMovies(s)) return [];
     const n = String(+words[0]);
     return s.episodes.filter((e) => String(+e.id).startsWith(n)).sort((a, b) => (+a.id === +n ? -1 : +b.id === +n ? 1 : +a.id - +b.id));
   }
   return s.episodes.filter((e) => { const t = fold(`${epName(s, e)} ${e.desc || ''}`); return words.every((w) => t.includes(w)); });
 }
-function renderSearch(s, q) {
-  const hits = searchEpisodes(s, q), box = $('#home');
-  box.innerHTML = `<section class="found"><h2>${hits.length ? `${hits.length} tập` : `Không có tập nào khớp “${esc(q)}”.`}</h2>
-    ${hits.length ? '' : '<p class="muted">Thử tên bảo bối, tên nhân vật hoặc số tập, ví dụ: khăn thời gian, Dorami, 62.</p>'}
-    <div class="grid">${hits.map((e) => cardHTML(s, e)).join('')}</div></section>`;
-  delete box.dataset.series;
-  fillPics(box);
-  box.scrollTop = 0;
+function renderSearch(q) {
+  const hits = recentFirst().flatMap((s) => searchEpisodes(s, q).map((e) => cardHTML(s, e, '', true)));
+  const named = seriesList.filter((s) => fold(`${seriesTitle(s)} ${s.series}`).includes(fold(q)));       // "maruko": the series itself
+  drawHome('search', `<section class="found"><h2>${hits.length ? `${hits.length} kết quả` : named.length ? 'Phim' : `Không có tập nào khớp “${esc(q)}”.`}</h2>
+    ${hits.length || named.length ? '' : '<p class="muted">Thử tên phim, tên bảo bối, tên nhân vật hoặc số tập, ví dụ: khăn thời gian, Dorami, 62.</p>'}
+    ${named.length ? `<div class="shelf">${named.map(seriesCard).join('')}</div>` : ''}
+    <div class="grid">${hits.join('')}</div></section>`);
+  $('#home').scrollTop = 0;
 }
 
 // ---------- episode card (details) ----------
@@ -151,7 +203,7 @@ function openDetail(sName, id) {
   $('#d-again').hidden = !going;
   $('#d-prog').hidden = !going;
   $('#d-prog i').style.width = `${Math.round(p.at * 100)}%`;
-  $('#d-meta').textContent = [`Tập ${+e.id || e.id}`, going ? `còn ${p.left} phút` : minutes(e), `${e.lines} câu thoại`,
+  $('#d-meta').textContent = [isMovies(s) ? '' : `Tập ${+e.id || e.id}`, going ? `còn ${p.left} phút` : minutes(e), `${e.lines} câu thoại`,
     e.vi ? 'có phụ đề Việt' : 'chưa có phụ đề Việt', p.max >= DONE ? 'đã xem' : ''].filter(Boolean).join(', ');
   $('#d-desc').textContent = e.desc || '';
   showLayer('detail');
@@ -194,15 +246,25 @@ $('#home').addEventListener('click', (ev) => {
     r.scrollBy({ left: (arrow.classList.contains('next') ? 1 : -1) * r.clientWidth * 0.85, behavior: 'smooth' });
     return;
   }
-  const pick = ev.target.closest('[data-series]');
-  if (pick) { series = seriesList.find((x) => x.series === pick.dataset.series); renderSeries(); renderHome(); }
+  const show = ev.target.closest('[data-show]');
+  if (show) { $('#search').value = ''; showSeries(show.dataset.show); return; }
+  const part = ev.target.closest('[data-part]');
+  if (part) { const { series: s } = shownSeries(); partPicked[s] = part.dataset.part; delete pageTop['phim/' + s]; renderHome(); return; }
+  const shelf = ev.target.closest('[data-shelf]');
+  if (!shelf) return;
+  if (shelf.dataset.shelf === 'play') watch(shelf.dataset.s, shelf.dataset.ep);
+  else if (history.state?.shelf) history.back(); else go('home');
 });
-$('#home').addEventListener('scroll', () => $('#topbar').classList.toggle('solid', $('#home').scrollTop > 40), { passive: true });
+$('#home').addEventListener('scroll', () => {
+  const box = $('#home');
+  $('#topbar').classList.toggle('solid', box.scrollTop > 40);
+  if (view === 'home' && box.dataset.page) pageTop[box.dataset.page] = box.scrollTop;
+}, { passive: true });
 $('#btn-home').onclick = () => go('home');
 // over the picture: leave fullscreen first when in it, else go home
 $('#ovl-back').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : go('home'));
-$('#brand').onclick = (ev) => { ev.preventDefault(); $('#search').value = ''; go('home'); $('#home').scrollTop = 0; };
-$('.nav').addEventListener('click', (ev) => { const b = ev.target.closest('[data-view]'); if (b && b.dataset.view !== view) go(b.dataset.view); });
+$('#brand').onclick = (ev) => { ev.preventDefault(); $('#search').value = ''; delete pageTop.home; go('home'); };
+$('.nav').addEventListener('click', (ev) => { const b = ev.target.closest('[data-view]'); if (b && (b.dataset.view !== view || shownSeries())) go(b.dataset.view); });
 $('#search').addEventListener('input', () => { if (view !== 'home') go('home'); else renderHome(); });
 $('#search').addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.target.value = ''; ev.target.blur(); renderHome(); } });
 
@@ -215,7 +277,7 @@ video.addEventListener('ended', () => {
   if (!e) return;
   hideNextUp();
   nuNext = [s.series, e.id];
-  $('#nu-name').textContent = `${+e.id || e.id}. ${epName(s, e)}`;
+  $('#nu-name').textContent = epTitle(s, e);
   $('#nu-pic').removeAttribute('src');
   thumbURL(s.series, e.id).then((u) => { if (u) $('#nu-pic').src = u; });
   let left = 10;
