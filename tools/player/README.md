@@ -7,6 +7,7 @@ Tính năng:
 - **Chỉnh phụ đề sớm/muộn** bằng nút `−` `+` hoặc phím `[` `]`, mỗi lần 0.5 giây. Mỗi tập lưu một độ lệch riêng.
 - **Nghĩa dưới từng từ:** bấm nút **Nghĩa** (phím `G`, hoặc nút *Nghĩa* trên thanh nhỏ khi xoay ngang điện thoại). Furigana nằm trên, nghĩa tiếng Việt ngắn nằm dưới từng từ.
   - Mẫu ngữ pháp được gạch tím, có nghĩa ngắn ở dưới. Bấm vào để xem giải thích đầy đủ.
+  - Hai kiểu hiện ngữ pháp, chọn ở **⚙ → Nghĩa dưới từng từ → Ngữ pháp**: *Nhãn dưới câu* (nghĩa luôn hiện) hoặc *Bong bóng* (chỉ gạch chân tím, bấm vào thì bong bóng hiện nghĩa).
   - Chọn cấp ở **⚙ → Nghĩa dưới từng từ**. Ví dụ chọn N4 thì từ và ngữ pháp N5 được ẩn, chỉ hiện từ N4 trở lên và từ không có trong danh sách JLPT. Tên riêng và câu cảm thán không có nghĩa ở dưới.
 - **Phân tích:** câu đang nói được tách thành từng từ (cách đọc, từ loại, dạng chia). Có thêm các mẫu ngữ pháp tìm tự động (96 mẫu văn nói từ N5 đến N2, xem `grammar.py`), kèm giải thích tiếng Việt và số câu trong cả bộ có mẫu đó.
 - **Sổ tay:**

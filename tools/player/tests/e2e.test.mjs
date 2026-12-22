@@ -137,6 +137,17 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     assert.equal(await cdp.eval("document.querySelector('#sub-vi').textContent.trim()"), 'Giúp tớ làm bài tập đi.');
   });
 
+  await t.test('a finished line stays dimmed in a short gap and goes after 3 s of silence', async () => {
+    const look = "(() => { const s = document.querySelector('#subs'); return [!!document.querySelector('#sub-ja').textContent, s.classList.contains('dim')].join(); })()";
+    await cdp.eval("ep.__l = ep.lines; ep.lines = ep.lines.slice(0, 2); ep.lines[1] = { ...ep.lines[1], e: 2.5 }; video.currentTime = 2.4; true");
+    await cdp.waitFor(`${look} === 'true,false'`, 'line on screen');
+    await cdp.eval('video.currentTime = 4; true');
+    await cdp.waitFor(`${look} === 'true,true'`, 'dimmed');
+    await cdp.eval('video.currentTime = 6; true');
+    await cdp.waitFor(`${look} === 'false,false'`, 'gone');
+    await cdp.eval('ep.lines = ep.__l; delete ep.__l; shown = -2; video.currentTime = 3; true');
+  });
+
   await t.test('subtitle shift moves the subtitles and the text track', async () => {
     await cdp.eval("document.querySelector('#off-later').click(); document.querySelector('#off-later').click(); true");
     assert.equal(await cdp.eval("document.querySelector('#off-label').textContent"), 'Phụ đề +1.0s');
@@ -341,11 +352,38 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
       assert.deepEqual([r.wide <= 0, r.inside, r.gm], [true, true, true], `${w}x${h}: ${JSON.stringify(r)}`);
       assert.ok(r.shown >= 4, `${w}x${h}: ${r.shown} parts`);
       assert.ok(r.h < h * 0.5, `${w}x${h}: subtitles take ${r.h}px`);
+      // labels longer than their word must not tear the Japanese apart, nor cover each other
+      const gap = await cdp.eval(`(() => { const box = (e) => { const g = document.createRange(); g.selectNodeContents(e.querySelector('.w') || e.lastChild); return g.getBoundingClientRect(); };
+        let most = 0; for (const p of document.querySelectorAll('#subs .gc')) { const t = [...p.querySelectorAll('.gt')].map(box); for (let k = 1; k < t.length; k++) most = Math.max(most, t[k].left - t[k - 1].right); }
+        return most / parseFloat(getComputedStyle(document.querySelector('#sub-ja')).fontSize); })()`);
+      assert.ok(gap < 0.35, `${w}x${h}: a hole of ${gap} letters inside a word`);
+      const clash = await cdp.eval(`(() => { const l = [...document.querySelectorAll('#subs :is(.gm, .ggm)')].map((e) => e.getBoundingClientRect());
+        return l.some((a, i) => l.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 2 && b.top < a.bottom - 2)); })()`);
+      assert.equal(clash, false, `${w}x${h}: labels overlap`);
       if (w === 844) assert.ok(await vis('#ovl-bar [data-o=gloss]'), 'Nghĩa in the sideways mini bar');
       else assert.ok(await vis('#btn-gloss'), `${w}x${h}: no Nghĩa button`);
     }
     await cdp.send('Emulation.clearDeviceMetricsOverride');
     await cdp.eval("document.querySelector('#s-level [data-v=N4]').click(); true");
+    // bubble style: only the underline, a tap shows the meaning and stops the video, a tap elsewhere goes on
+    await cdp.eval("document.querySelector('#s-gram [data-v=bubble]').click(); true");
+    for (const [w, h] of [[375, 812], [844, 390], [1280, 900]]) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 1200 });
+      await at(3.2);
+      assert.deepEqual([(await texts('.gg')).length, (await texts('.ggm')).length], [1, 0]);
+      await cdp.eval("video.play().catch(() => {}); true");
+      await cdp.eval("document.querySelector('#subs .gg .w, #subs .gg').click(); true");
+      const b = await cdp.eval(`(() => { const b = document.querySelector('#bubble').getBoundingClientRect(), g = document.querySelector('#subs .gg').getBoundingClientRect();
+        return { hidden: document.querySelector('#bubble').hidden, text: document.querySelector('#b-short').textContent, inside: b.left >= 0 && b.right <= innerWidth && b.top >= 0, above: b.bottom <= g.top + 2, paused: video.paused, card: document.querySelector('#popup').hidden }; })()`);
+      assert.deepEqual(b, { hidden: false, text: '…nhé, định…', inside: true, above: true, paused: true, card: true }, `${w}x${h}`);
+      await cdp.eval("document.querySelector('#sub-vi').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); true");
+      assert.deepEqual(await cdp.eval("[document.querySelector('#bubble').hidden, video.paused]"), [true, false]);
+    }
+    await at(3.2);
+    await cdp.eval("document.querySelector('#subs .gg').click(); document.querySelector('#b-word').click(); true");
+    await cdp.waitFor("!document.querySelector('#popup').hidden && document.querySelector('#bubble').hidden", 'word card from the bubble');
+    await cdp.eval("closePopup(); document.querySelector('#s-gram [data-v=label]').click(); true");
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
     // off again: the plain line with furigana comes back
     await cdp.eval("document.querySelector('#btn-gloss').click(); true");
     await at(3.5);

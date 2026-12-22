@@ -27,7 +27,7 @@ const store = {
 const SUB_DEFAULTS = { subScale: 100, viScale: 100, jaColor: '#eef3fa', viColor: '#c9d6e8', subBox: 'none', subOutline: false, subPos: 10, barCollapsed: false };
 const JA_COLORS = ['#eef3fa', '#f5c84b', '#8cc8f5', '#ffb4c2', '#a8e6a1'];
 const VI_COLORS = ['#c9d6e8', '#eef3fa', '#f5c84b', '#8cc8f5', '#a8e6a1'];
-const settings = Object.assign({ ja: true, furi: true, vi: true, gloss: false, level: 'N4', autopause: false, rate: 1, source: null,
+const settings = Object.assign({ ja: true, furi: true, vi: true, gloss: false, level: 'N4', gram: 'label', autopause: false, rate: 1, source: null,
   pausePopup: true, mode: 'watch', nb: 'words', ...SUB_DEFAULTS }, store.get('settings', {}));
 const saveSettings = () => store.set('settings', settings);
 
@@ -170,6 +170,7 @@ function applyView() {
   b.classList.toggle('box-soft', settings.subBox === 'soft');
   b.classList.toggle('box-solid', settings.subBox === 'solid');
   b.classList.toggle('sub-outline', !!settings.subOutline);
+  placeLabels();                 // the letters may have another size now
   buildTrack();
 }
 
@@ -209,7 +210,7 @@ function applyShiftLabel() {
 }
 
 function renderLines() {
-  const saved = new Set(live('lines').filter(([k]) => k.startsWith(epKey() + '/')).map(([k]) => +k.split('/').pop()));
+  const saved = favKeys();
   $('#lines').innerHTML = ep.lines.map((l, i) => `<li data-i="${i}" class="${l.ek ? 'edited' : ''}">
       <span class="t">${fmt(l.s)}</span>
       <div><div class="ja">${lineHTML(l, i)}</div><div class="vi">${esc(l.vi)}</div></div>
@@ -220,9 +221,11 @@ function renderLines() {
 
 function showLine(i, dim = false) {
   const l = ep?.lines[i];
+  closeBubble(false);                                          // it points at words that are going away
   $('#sub-ja').innerHTML = !l ? '' : settings.gloss ? glossHTML(l, i) : lineHTML(l, i);
   $('#sub-vi').textContent = l?.vi || '';
   $('#subs').classList.toggle('dim', dim);
+  if (l && settings.gloss) placeLabels();
 }
 
 let userScrolledAt = 0;
@@ -252,7 +255,7 @@ const vStart = (i) => ep.lines[i].s + shift();
 const vEnd = (i) => ep.lines[i].e + shift();
 
 // ---------- playback loop ----------
-let shown = -2, shownDim = null;
+let shown = -2, shownLook = '';
 function tick() {
   if (ep) {
     const t = video.currentTime;
@@ -263,10 +266,12 @@ function tick() {
       const i = lineAt(t);
       const active = i >= 0 && t < vEnd(i) + 0.3;
       if (i !== cur) setCurrent(i);
-      if (i !== shown || shownDim !== !active) {
-        // keep the last line on screen (dimmed) in short gaps; clear after 3 s of silence
-        if (i >= 0 && (active || t < vEnd(i) + 3)) showLine(i, !active); else showLine(-1);
-        shown = i; shownDim = !active;
+      // a short gap keeps the last line, dimmed; after 3 s of silence it goes
+      const look = active ? 'on' : i >= 0 && t < vEnd(i) + 3 ? 'dim' : 'off';
+      if (i !== shown || look !== shownLook) {
+        if (i === shown && look === 'dim' && shownLook === 'on') $('#subs').classList.add('dim');     // same words: nothing to draw again
+        else showLine(look === 'off' ? -1 : i, look === 'dim');
+        shown = i; shownLook = look;
       }
       if (settings.autopause && !video.paused && i >= 0 && pausedAt !== i && t >= vEnd(i) - 0.08 && t < vEnd(i) + 0.5) {
         pausedAt = i; video.pause();
@@ -337,6 +342,10 @@ function renderSeries() {
 async function getEpisode(seriesName, id) {
   const k = key(seriesName, id);
   if (epCache.has(k)) return epCache.get(k);
+  return (loadingJson[k] ||= loadEpisode(seriesName, id, k).finally(() => delete loadingJson[k]));
+}
+const loadingJson = {};         // downloads under way: a second caller waits for the same one
+async function loadEpisode(seriesName, id, k) {
   const s = seriesList.find((x) => x.series === seriesName);
   const e = s?.episodes.find((x) => x.id === id);
   if (!e) throw new Error(`Không có tập ${k}`);
@@ -588,15 +597,14 @@ async function openWord(lemma, info, ctx = null) {
   popupWasPlaying = !video.paused;
   if (settings.pausePopup) video.pause();
   showLayer('popup');
-  const items = [];
-  for (const [id, li] of v.ex) {
+  const items = await Promise.all(v.ex.map(async ([id, li]) => {      // all at once: one after another is slow from Drive
     try {
       const d = await getEpisode(s, id);
       const line = d.lines[li];
       const html = line.t.map((t) => (t.br ? ' ' : t.sp ? '' : t.l === lemma ? `<mark>${esc(surf(t))}</mark>` : esc(surf(t)))).join('');
-      items.push(`<li data-s="${esc(s)}" data-ep="${id}" data-time="${line.s}"><div>${html}</div>${line.vi ? `<div class="muted small">${esc(line.vi)}</div>` : ''}<div class="src">${esc(s)} ${id} · ${fmt(line.s)}</div></li>`);
-    } catch (e) { console.warn(e); }
-  }
+      return `<li data-s="${esc(s)}" data-ep="${id}" data-time="${line.s}"><div>${html}</div>${line.vi ? `<div class="muted small">${esc(line.vi)}</div>` : ''}<div class="src">${esc(s)} ${id} · ${fmt(line.s)}</div></li>`;
+    } catch (e) { console.warn(e); return ''; }
+  }));
   if (popupCtx?.lemma === lemma) ul.innerHTML = items.join('') || '<li class="muted">—</li>';
 }
 function updateStar() {
@@ -609,10 +617,11 @@ function vocabReady() {
   if (ep && $('#tab-analysis').classList.contains('active')) renderAnalysis();
 }
 async function getVocab(s) {
-  if (!vocab[s]) {                // a failed download is not remembered: the next word tapped tries again
-    try { vocab[s] = await src.json(`${s}.vocab.json`); shown = -2; vocabReady(); } catch (e) { console.warn(e); return {}; }
-  }
-  return vocab[s];
+  if (vocab[s]) return vocab[s];
+  const name = `${s}.vocab.json`;  // a failed download is not remembered: the next word tapped tries again
+  return (loadingJson[name] ||= src.json(name)
+    .then((v) => { vocab[s] = v; shown = -2; vocabReady(); return v; }, (e) => { console.warn(e); return {}; })
+    .finally(() => delete loadingJson[name]));
 }
 function closePopup() {
   if ($('#popup').hidden) return;
@@ -755,11 +764,13 @@ $('#shadow').addEventListener('click', wordClick);
 $('#lines').addEventListener('click', (e) => {
   const fav = e.target.closest('[data-fav]');
   if (fav) {
-    const i = +fav.dataset.fav, k = `${epKey()}/${i}`, line = ep.lines[i];
-    if (state.lines[k] && !state.lines[k].del) del('lines', k);
+    const i = +fav.dataset.fav, line = ep.lines[i], old = favKeys().get(i);
+    let k = `${epKey()}/${i}`;
+    if (!old && state.lines[k] && !state.lines[k].del) k += 'b';      // this number still belongs to a line that moved
+    if (old) del('lines', old);
     else put('lines', k, { s: ep.series, ep: ep.id, i, at: Math.round(vStart(i) * 10) / 10, text: plain(line),
       furi: ankiFuri(line), vi: line.vi || '', g: (line.g || []).map((g) => grammarDefs()[g]?.name).filter(Boolean).join('; ') });
-    const on = state.lines[k] && !state.lines[k].del;
+    const on = !old;
     fav.classList.toggle('on', on); fav.querySelector('use').setAttribute('href', on ? '#i-heart-f' : '#i-heart');
     renderNotebook();
     return;
@@ -821,6 +832,7 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { closePopup(); closeEdit(); closeGrammar(); $('#settings').hidden = true; $('#detail').hidden = true; }
     return;
   }
+  if (e.key === 'Escape') closeBubble();
   const k = e.key.toLowerCase(), watch = settings.mode === 'watch';
   const act = {
     ' ': playPause,

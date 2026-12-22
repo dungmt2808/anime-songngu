@@ -532,29 +532,38 @@ body.nb-edits :is(#nb-anki, #nb-csv, .nb-watched), body:not(.nb-edits) #nb-edits
 }
 
 /* ---------- "Nghĩa": furigana above, meaning below each word, grammar underlined ---------- */
-body.gloss #subs { height: auto; min-height: calc(var(--ja-size) * 2.9 * 2 + var(--vi-size) * 1.45 * 2 + 34px); }
-body.gloss.novi #subs { min-height: calc(var(--ja-size) * 2.9 * 2 + 30px); }
-body.gloss #sub-ja { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; row-gap: .3em; line-height: 1.2; }
-.gbr { flex-basis: 100%; height: 0; }
-.gt { display: inline-flex; flex-direction: column; align-items: center; }
-.gw { padding-top: .5em; }                 /* room for the furigana above */
-.gw ruby { ruby-position: over; }
+body.gloss #subs { height: auto; min-height: calc(var(--ja-size) * 2.65 * 2 + var(--vi-size) * 1.45 * 2 + 34px); }
+body.gloss.novi #subs { min-height: calc(var(--ja-size) * 2.65 * 2 + 30px); }
+body.gloss #sub-ja { --lab: max(var(--lab-min, 11px), .42em); line-height: 1.75; }
 body.gloss #sub-ja rt { font-size: .42em; }
-.gm { font-family: var(--font-ui); font-size: max(11px, calc(var(--ja-size) * .42)); font-weight: 500; line-height: 1.2; margin-top: .15em;
-  color: #7fd6b5; white-space: nowrap; max-width: 9em; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0; }
-.gt.gsp .gw { padding-top: 0; }
-.gg { display: inline-flex; flex-direction: column; align-items: stretch; }
-.ggt { display: flex; align-items: flex-start; }
-.ggm { margin: .2em 1px 0; padding-top: .1em; border-top: 2px solid #a99cf5; text-align: center; cursor: pointer;
-  font-family: var(--font-ui); font-size: max(11px, calc(var(--ja-size) * .42)); font-weight: 500; line-height: 1.25; color: #c3b9ff; white-space: nowrap; letter-spacing: 0; }
-.ggm:hover { color: #fff; }
-body.nofuri.gloss .gw { padding-top: 0; }
+.gc { display: inline-block; max-width: 100%; }      /* a word with its particles: the line is cut between these */
+/* the anchor has no width; its height keeps room under the row for the labels: --n = 0 first row, 1 or 2 further down */
+.an { --h: calc(.42em + var(--lab) * (1.3 + 1.4 * var(--n, 0))); display: inline-block; width: 0; height: var(--h); vertical-align: calc(var(--h) * -1);
+  position: relative; font-style: normal; }
+:is(.gm, .ggm) { position: absolute; bottom: 0; left: 0; font-family: var(--font-ui); font-size: var(--lab); font-weight: 500; line-height: 1.3;
+  white-space: nowrap; letter-spacing: 0; }
+.gm { color: #7fd6b5; max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+.ggm { color: #c3b9ff; cursor: pointer; } .ggm:hover { color: #fff; }
+.gg { margin-inline: 1px; text-decoration: underline 2px #a99cf5; text-underline-offset: .17em; text-decoration-skip-ink: none; }
+/* bubble style: a tap on the underline shows the meaning above the words */
+.gg:not(:has(> .an > .ggm)) { cursor: pointer; } .gg.open { background: rgba(169, 156, 245, .28); border-radius: 5px; }
+.bubble { position: absolute; z-index: 6; width: max-content; max-width: min(300px, calc(100% - 16px)); padding: 10px 14px 6px; border-radius: 14px;
+  background: #f4f1ff; color: #1d1836; box-shadow: 0 8px 28px rgba(0, 0, 0, .5); animation: bub .14s ease-out; }
+.bubble::after { content: ""; position: absolute; top: 100%; left: clamp(16px, var(--tip, 50%), calc(100% - 16px)); margin-left: -8px; border: 8px solid transparent; border-top-color: #f4f1ff; border-bottom: 0; }
+.bubble b { font-family: var(--font-ja); font-size: 15px; } .bubble .chip { margin-left: 8px; color: #5b4bc4; border-color: #b9aef5; background: none; }
+#s-level-hint { margin-bottom: 12px; }
+.bubble p { margin: 3px 0 2px; font-size: 18px; font-weight: 600; line-height: 1.35; color: #4a3ab0; }
+.b-acts { display: flex; gap: 16px; } .b-acts button { padding: 7px 0; background: none; border: 0; font-size: 13.5px; font-weight: 500; color: #5d567c; cursor: pointer; }
+.b-acts button:hover { color: #1d1836; text-decoration: underline; }
+@keyframes bub { from { opacity: 0; transform: translateY(5px); } }
+@media (prefers-reduced-motion: reduce) { .bubble { animation: none; } }
 /* over the picture (fullscreen, phone held sideways): a dark backing so small meanings stay readable on a bright scene */
 #stage:fullscreen :is(.gm, .ggm) { font-weight: 600; text-shadow: 0 0 3px #000, 0 0 2px #000; background: rgba(0, 0, 0, .55); border-radius: 3px; padding-inline: .3em; }
 @media (orientation: landscape) and (max-height: 500px) {
   body.gloss #subs { min-height: 0; }
-  .view-watch #subs :is(.gm, .ggm) { font-weight: 600; font-size: max(12px, calc(var(--ja-size) * .42)); text-shadow: 0 0 3px #000, 0 0 2px #000;
-    background: rgba(0, 0, 0, .55); border-radius: 3px; padding-inline: .3em; }
+  .view-watch #subs { --lab-min: 12px; }
+  #subs .vi { font-weight: 500; }
+  .view-watch #subs :is(.gm, .ggm) { font-weight: 600; text-shadow: 0 0 3px #000, 0 0 2px #000; background: rgba(0, 0, 0, .55); border-radius: 3px; padding-inline: .3em; }
 }
 .gram-card header { align-items: center; } .g-name { font-family: var(--font-ja); font-size: 22px; margin-right: 10px; }
 .g-short { font-size: 18px; font-weight: 600; margin: 12px 0 6px; color: #c3b9ff; } .g-vi { font-size: 15.5px; line-height: 1.6; margin: 0 0 10px; }

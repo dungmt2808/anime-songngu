@@ -10,16 +10,30 @@ let edResume = null;             // {t, play}: where the video was when the shee
 const noMarks = (s) => String(s || '').replace(/[ \u3000]*[→⚞⚟≫≪]+/g, '').trim();
 const sameJa = (s) => noMarks(s).normalize('NFKC').replace(/\([^()]{1,15}\)/g, '').replace(/\s+/g, '');
 
+// a rebuilt file can number its lines differently: look for the same Japanese line close by. -1 = gone
+function findLine(L, at, text) {
+  const ja = sameJa(text);
+  for (let d = 0; d <= 30; d++) for (const j of [at - d, at + d]) if (L[j] && sameJa(plain(L[j])) === ja) return j;
+  return -1;
+}
+// hearts of the open episode: line index -> key in state.lines
+function favKeys() {
+  const pre = epKey() + '/', out = new Map();
+  for (const [k, w] of live('lines')) {
+    if (!k.startsWith(pre)) continue;
+    const at = w.i ?? +k.slice(pre.length), i = w.text ? findLine(ep.lines, at, w.text) : at;
+    if (i >= 0) out.set(i, k);
+  }
+  return out;
+}
+
 // Put the fixes on an episode's lines. line.vi0 = text from the file, line.vi = text to show, line.ek = key of its fix.
 function applyEdits(data) {
   const pre = key(data.series, data.id) + '/', L = data.lines;
   for (const l of L) { if (!('vi0' in l)) l.vi0 = l.vi || ''; l.vi = l.vi0; delete l.ek; }
   for (const [k, e] of live('edits')) {
     if (!k.startsWith(pre)) continue;
-    // a rebuilt file can number its lines differently: look for the same Japanese line close by
-    let i = -1;
-    const ja = sameJa(e.ja);
-    for (let d = 0; d <= 30 && i < 0; d++) for (const j of [e.i - d, e.i + d]) if (L[j] && sameJa(plain(L[j])) === ja) { i = j; break; }
+    const i = findLine(L, e.i, e.ja);
     if (i < 0) continue;
     if (noMarks(L[i].vi0) === noMarks(e.v)) { del('edits', k); continue; }      // the file now says the same: nothing left to fix
     L[i].vi = noMarks(e.v); L[i].ek = k;
@@ -57,8 +71,8 @@ function saveEdit(i, text) {
   const k = l.ek || `${epKey()}/${i}`;
   if (v === l.vi0) del('edits', k);
   else put('edits', k, { v, o: l.vi0, ja: plain(l), s: ep.series, ep: ep.id, i, at: Math.round(l.s * 10) / 10 });
-  const fav = `${epKey()}/${i}`;                               // the same line saved in the notebook
-  if (state.lines[fav] && !state.lines[fav].del) state.lines[fav] = { ...state.lines[fav], vi: v, ts: Date.now() };
+  const fav = favKeys().get(i);                                // the same line saved in the notebook
+  if (fav) state.lines[fav] = { ...state.lines[fav], vi: v, ts: Date.now() };
   return true;
 }
 

@@ -90,6 +90,11 @@
         <i></i><button data-o="edit" title="Sửa tiếng Việt câu này"><svg><use href="#i-pen"/></svg></button>
         <i></i><button data-o="hide" title="Thu gọn">✕</button>
       </div>
+      <div id="bubble" class="bubble" role="dialog" aria-labelledby="b-name" hidden>
+        <div><b id="b-name"></b><span id="b-level" class="chip"></span></div>
+        <p id="b-short"></p>
+        <div class="b-acts"><button id="b-more">Giải thích</button><button id="b-word"></button></div>
+      </div>
       <section id="subs" class="panel-watch" aria-live="polite">
         <div id="sub-ja" class="ja"></div>
         <div id="sub-vi" class="vi"></div>
@@ -293,6 +298,8 @@
     <h4>Nghĩa dưới từng từ</h4>
     <div class="set-grid"><span>Hiện từ cấp</span><div class="seg" id="s-level"><button data-v="N5">N5</button><button data-v="N4">N4</button><button data-v="N3">N3</button><button data-v="N2">N2</button><button data-v="N1">N1</button></div></div>
     <p id="s-level-hint" class="muted small"></p>
+    <div class="set-grid"><span>Ngữ pháp</span><div class="seg" id="s-gram"><button data-v="label">Nhãn dưới câu</button><button data-v="bubble">Bong bóng</button></div></div>
+    <p id="s-gram-hint" class="muted small"></p>
     <h4>Chung</h4>
     <label class="row">Nguồn video
       <select id="s-source">

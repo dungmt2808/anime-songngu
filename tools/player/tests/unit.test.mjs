@@ -152,7 +152,7 @@ test('Nghĩa mode: grammar underlines from the level, never two on one word, ins
   const html = ev('glossHTML(__line, 0)');
   assert.equal((html.match(/class="gg"/g) || []).length, 2);
   assert.match(html, /<span class="ggm">vậy mà còn…<\/span>/);
-  assert.match(html, /<i class="gbr"><\/i>/);
+  assert.match(html, /<br>/);
   assert.equal(ev('glossHTML({ t: [] }, 0)'), '');
   // くせ in くせに is grammar: no "thói quen" under it; 食べよう keeps "ăn"
   ctx.__v2 = { 癖: { m: 'thói quen', lv: 3 }, 食べる: { m: 'ăn', lv: 5 }, 子: { m: 'đứa trẻ', lv: 4 } };
@@ -177,6 +177,66 @@ test('Nghĩa mode: helper words of a pattern stay clean even when the pattern is
   ev("settings.level = 'N4'");
   assert.deepEqual(gm({ t: [w('為さる')], gs: [['nasai', 0, 1]] }), []);
   assert.deepEqual(gm({ t: [{ p: [['しか', '']], c: '助詞' }, w('相手', '名詞'), w('無い', '形容詞')], gs: [['shika_nai', 0, 3]] }), ['đối phương']);
+});
+
+test('Nghĩa mode: labels never overlap, stay by their word, and open the line only when nothing else helps', () => {
+  const { ev } = loadPage([...PAGE, 'gloss.js']);
+  const arrange = ev('arrangeRow');
+  const it = (x0, x1, w, g = false) => ({ x0, x1, w, g });
+  const check = (items) => {
+    for (const a of items) assert.ok(a.left <= a.x1 && a.left + a.w >= a.x0, `off its word: ${JSON.stringify(a)}`);
+    for (const a of items) for (const b of items) if (a !== b && a.lane === b.lane) assert.ok(a.left + a.w <= b.left + 0.01 || b.left + b.w <= a.left + 0.01, 'overlap');
+  };
+  let r = [it(100, 120, 60, true)];                         // long label under a short word: centred, the word stays put
+  assert.equal(arrange(r, 0, 500, 4), null); assert.equal(r[0].left, 80);
+  r = [it(0, 20, 60)]; arrange(r, 0, 500, 4); assert.equal(r[0].left, 0);              // not past the edge
+  r = [it(100, 140, 50), it(140, 180, 50)];                 // a little too close: both slide
+  assert.equal(arrange(r, 0, 500, 4), null); check(r); assert.deepEqual(r.map((x) => x.lane), [0, 0]);
+  // at the left edge the first label cannot move away: a grammar label gives way downwards, whichever comes first
+  r = [it(100, 120, 60), it(120, 140, 80, true)];
+  assert.equal(arrange(r, 100, 500, 4), null); check(r); assert.deepEqual(r.map((x) => x.lane), [0, 1]);
+  r = [it(100, 120, 80, true), it(120, 140, 60)];
+  assert.equal(arrange(r, 100, 500, 4), null); check(r); assert.deepEqual(r.map((x) => x.lane), [1, 0]);
+  r = [it(100, 120, 60), it(120, 140, 60)];                 // two word meanings: the second word needs more room
+  const more = arrange(r, 100, 500, 4);
+  assert.ok(more.item === r[1] && more.by > 0);
+  r = [it(100, 120, 60), it(120 + more.by, 140 + more.by, 60)];
+  assert.equal(arrange(r, 100, 500, 4), null); check(r);
+});
+
+test('Nghĩa mode, bubble style: patterns are underlined, no grammar label on screen', () => {
+  const { ctx, ev } = loadPage([...PAGE, 'gloss.js']);
+  ctx.__s = [{ series: 'Demo', grammar: { te_kuru: { name: '～てくる', level: 'N4', short: '…đến', vi: 'x' } } }];
+  ctx.__l = { t: [{ p: [['て', '']], c: '助詞' }, { p: [['き', '']], c: '動詞' }], gs: [['te_kuru', 0, 2]] };
+  ev("seriesList = __s; ep = { series: 'Demo' }; vocab = { Demo: {} }; settings.level = 'N4'");
+  assert.match(ev('glossHTML(__l, 0)'), /class="ggm"/);
+  const html = ev("settings.gram = 'bubble'; glossHTML(__l, 0)");
+  assert.match(html, /class="gg" data-g="te_kuru"/); assert.doesNotMatch(html, /ggm/);
+});
+
+test('Nghĩa mode: a word stays in one piece with its particles and endings', () => {
+  const { ctx, ev } = loadPage([...PAGE, 'gloss.js']);
+  ctx.__s = [{ series: 'Demo', grammar: { te_kuru: { name: '～てくる', level: 'N4', short: '…đến / …dần', vi: 'x' } } }];
+  ev("seriesList = __s; ep = { series: 'Demo' }; vocab = { Demo: {} }; settings.level = 'N4'");
+  const w = (x, c) => ({ p: [[x, '']], c });
+  ctx.__l = { t: [w('どこ', '代名詞'), w('から', '助詞'), w('　', '空白'), w('入っ', '動詞'), w('て', '助詞'), w('き', '動詞'), w('た', '助動詞'), w('の', '助詞'), w('！', '補助記号'),
+    w('「', '補助記号'), w('家', '名詞'), w('」', '補助記号')], gs: [['te_kuru', 4, 6]] };
+  const text = ev('glossHTML(__l, 0)').replace(/<i class="an">.*?<\/i>/g, '').replace(/<span class="gc">/g, '|').replace(/<[^>]*>/g, '');
+  assert.equal(text, '|どこから　|入ってきたの！|「家」');
+});
+
+test('hearts follow their line when a rebuilt file numbers the lines differently', () => {
+  const { ctx, ev } = loadPage(PAGE);
+  ctx.__d = JSON.parse(JSON.stringify(ep1));
+  ev("ep = __d; state.lines['Demo/0001/3'] = { s: 'Demo', ep: '0001', i: 3, text: plain(ep.lines[1]), ts: 1 }; state.lines['Demo/0001/0'] = { i: 0, text: 'もうない', ts: 1 }");
+  assert.equal(ev('JSON.stringify([...favKeys()])'), '[[1,"Demo/0001/3"]]');
+});
+
+test('a file asked for twice at once is downloaded once', async () => {
+  const { ev } = loadPage(PAGE);
+  ev("var __c = []; src = { json: async (n) => { __c.push(n); return n.includes('vocab') ? { a: { m: 'x' } } : { series: 'D', id: '1', lines: [] }; } }; seriesList = [{ series: 'D', episodes: [{ id: '1', sub: 'D-1.sub.json' }] }]");
+  await ev("Promise.all([getVocab('D'), getVocab('D'), getEpisode('D', '1'), getEpisode('D', '1')])");
+  assert.equal(ev('JSON.stringify(__c)'), '["D.vocab.json","D-1.sub.json"]');
 });
 
 test('vocab: a failed download is tried again', async () => {
