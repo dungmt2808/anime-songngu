@@ -5,6 +5,7 @@ Only anchors are needed, not a full transcript, so transcribing ~22% of the audi
 """
 import json
 import os
+import re
 import subprocess
 
 import numpy as np
@@ -13,9 +14,51 @@ SR = 16000
 
 
 def read_audio(path):
-    pcm = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-vn', '-ac', '1', '-ar', str(SR),
-                          '-f', 's16le', '-'], capture_output=True, check=True).stdout
+    """Mono 16 kHz samples on the clock of the video. Damaged audio packets are common in these files and decode
+    to nothing: `aresample=async` puts silence there, otherwise everything after them comes seconds too early."""
+    pcm = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-vn', '-af', 'aresample=async=1:first_pts=0',
+                          '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True).stdout
     return np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768
+
+
+def audio_gaps(path):
+    """[(t, missing)]: from second t of the audio decoded without its gaps, `missing` seconds are lost so far."""
+    log = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', path, '-vn', '-af', 'ashowinfo', '-f', 'null', '-'],
+                         capture_output=True, text=True, errors='replace').stderr
+    t, missing, out = 0.0, 0.0, []
+    for m in re.finditer(r'pts_time:(\S+).*?rate:(\d+) nb_samples:(\d+)', log):
+        if abs(float(m[1]) - t - missing) > 0.02:
+            missing = float(m[1]) - t
+            out.append((t, missing))
+        t += int(m[3]) / int(m[2])
+    return out
+
+
+def to_video_clock(data, gaps):
+    """Move a transcript made before read_audio kept the gaps onto the clock of the video."""
+    def at(t):
+        return t + next((m for g, m in reversed(gaps) if g <= t), 0.0)
+    return {**data, 'clock': 'video', 'duration': at(data['duration']),
+            'segments': [(at(s), at(e), text) for s, e, text in data['segments']],
+            'heard': [round(at(t)) for t in data['heard']]}
+
+
+def fix_clock(video, cache_path, cfg):
+    """Correct one saved transcript in place, without listening again. Does nothing the second time."""
+    with open(cache_path, encoding='utf-8') as f:
+        data = json.load(f)
+    if data.get('clock') == 'video':
+        return 'already right'
+    gaps = audio_gaps(video)
+    save(to_video_clock({**data, 'heard': heard_windows(data, cfg)}, gaps), cache_path)
+    return f'{gaps[-1][1] if gaps else 0:.1f} s were missing'
+
+
+def save(data, cache_path):
+    tmp = cache_path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False)
+    os.replace(tmp, cache_path)
 
 
 def duration(path):
@@ -60,6 +103,7 @@ def transcribe_file(video, cache_path, cfg, extra=None):
     if os.path.exists(cache_path):
         if not extra:
             return 'cached'
+        fix_clock(video, cache_path, cfg)
         with open(cache_path, encoding='utf-8') as f:
             old = json.load(f)
         extra = [t for t in extra if t not in heard_windows(old, cfg)]
@@ -76,12 +120,9 @@ def transcribe_file(video, cache_path, cfg, extra=None):
     dur = len(audio) / SR
     starts = extra if old else window_starts(dur, win, w.get('every_s', 90))
     segs = transcribe_windows(_MODEL, audio, starts, win, cfg.get('language', 'ja'))
-    data = {'duration': dur, 'segments': segs, 'heard': starts}
+    data = {'duration': dur, 'segments': segs, 'heard': starts, 'clock': 'video'}
     if old:
         data['segments'] = sorted([tuple(x) for x in old['segments']] + segs)
         data['heard'] = sorted(heard_windows(old, cfg) + starts)
-    tmp = cache_path + '.tmp'
-    with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(data, f, ensure_ascii=False)
-    os.replace(tmp, cache_path)
+    save(data, cache_path)
     return f'{len(segs)} segments'

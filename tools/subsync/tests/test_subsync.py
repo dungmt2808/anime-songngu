@@ -180,6 +180,30 @@ class Listening(unittest.TestCase):
         self.assertEqual([s[0] for s in both['segments']], [6.0, 26.0, 96.0])
 
 
+    def test_lost_audio_does_not_shift_the_clock(self):
+        import subprocess
+        from unittest import mock
+        from subsync import asr
+        with tempfile.TemporaryDirectory() as d:
+            v, cache = os.path.join(d, 'v.mkv'), os.path.join(d, 'v.json')
+            subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=10:sample_rate=48000',
+                            '-af', "aselect='not(between(t,4,6))'", '-c:a', 'pcm_s16le', v], check=True)
+            self.assertAlmostEqual(len(asr.read_audio(v)) / asr.SR, 10, delta=0.1)
+            gaps = [g for g in asr.audio_gaps(v) if g[1] > 0.1]
+            self.assertEqual(len(gaps), 1)
+            self.assertAlmostEqual(gaps[0][0], 4, delta=0.1)
+            self.assertAlmostEqual(gaps[0][1], 2, delta=0.1)
+            with open(cache, 'w') as f:                     # a transcript made with the audio squeezed together
+                json.dump({'duration': 8.0, 'segments': [[1.0, 2.0, 'a'], [5.0, 6.0, 'b']], 'heard': [0, 5]}, f)
+            asr.fix_clock(v, cache, {'whisper': {}})
+            with open(cache) as f:
+                data = json.load(f)
+            self.assertEqual([round(s[0]) for s in data['segments']], [1, 7])
+            self.assertEqual((round(data['duration']), data['heard']), (10, [0, 7]))
+            with mock.patch.object(asr, 'audio_gaps', side_effect=AssertionError('corrected twice')):
+                asr.fix_clock(v, cache, {'whisper': {}})
+
+
 class Config(unittest.TestCase):
     def test_relative_paths_and_defaults(self):
         with tempfile.TemporaryDirectory() as d:

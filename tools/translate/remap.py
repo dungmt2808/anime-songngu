@@ -10,6 +10,8 @@ Translations of lines that went away are kept in .translate-work/<Name>/dropped.
 import argparse
 import difflib
 import os
+import re
+import unicodedata
 
 from apply import read_vi
 from prep import load_lines
@@ -20,16 +22,18 @@ def remap(old, new, vi, dropped=None):
     -> ({index in new: text}, [new indexes without a translation], {Japanese line: text} no longer used)"""
     dropped = dict(dropped or {})
     out, missing = {}, []
-    for op, a, b, c, d in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
-        if op == 'equal' or (op == 'replace' and [clean(x) for x in old[a:b]] == [clean(x) for x in new[c:d]]):
+    keys = [clean(x) for x in old], [clean(x) for x in new]
+    for op, a, b, c, d in difflib.SequenceMatcher(None, *keys, autojunk=False).get_opcodes():
+        if op == 'equal':
             for k in range(b - a):
                 out[c + k] = vi[a + k]
             continue
         for i in range(a, b):
             dropped[old[i]] = vi[i]
         for j in range(c, d):
-            if new[j] in dropped:
-                out[j] = dropped.pop(new[j])
+            known = next((k for k in dropped if clean(k) == keys[1][j]), None)
+            if known is not None:
+                out[j] = dropped.pop(known)
             else:
                 out[j] = ''
                 missing.append(j)
@@ -37,7 +41,9 @@ def remap(old, new, vi, dropped=None):
 
 
 def clean(s):
-    return ''.join(s.split())
+    """The words alone: the same episode from another source has other spaces, half-width 「｡･(」 and off-screen marks."""
+    s = unicodedata.normalize('NFKC', s)
+    return re.sub(r'[\s⚟⚞≪≫《》<>]', '', s) or s
 
 
 def read_tsv(path):

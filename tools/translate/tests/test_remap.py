@@ -26,6 +26,12 @@ class Remap(unittest.TestCase):
     def test_other_spaces_are_the_same_line(self):
         self.assertEqual(remap.remap(['a', 'b\u3000', 'c'], ['a', 'b', 'c'], VI)[:2], (VI, []))
 
+    def test_same_words_from_another_source(self):
+        old = ['（ママ）はい　そう。', '⚞（のび太・しずか）なんだ！？', 'c']
+        new = ['(ママ)はい そう｡', '≫(のび太･しずか)なんだ!?', 'c']
+        self.assertEqual(remap.remap(old, new, VI)[:2], (VI, []))
+        self.assertEqual(remap.remap(['c'], [new[0], 'c'], {0: 'ba'}, {old[0]: 'một'}), ({0: 'một', 1: 'ba'}, [], {}))
+
     def test_files(self):
         cue = '{}\n00:00:0{},000 --> 00:00:0{},500\n{}\n\n'
         with tempfile.TemporaryDirectory() as d:

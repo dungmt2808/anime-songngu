@@ -112,6 +112,12 @@ python3.11 -m subsync configs/doraemon-2005.json refine --only 0108 0114
 
 - **Video chỉ bị cắt bớt, nên độ lệch chỉ tăng.** Whisper hay nghe trễ các tiếng kêu ngắn ("うわー！"), trông như độ lệch giảm vài giây. `fit_segments` phạt nặng bước lùi từ 1,5 đến 60 giây (`BACK`). Bước lùi lớn hơn là đổi thứ tự truyện, vẫn cho phép.
 - **Sau một chỗ cắt ngắn (≤ 10 giây), câu trước có thể còn hiện khi câu sau đã bắt đầu.** `build` rút ngắn câu trước, không bỏ câu sau.
+- **Gói âm thanh hỏng làm đồng hồ chạy thiếu.** 219/279 video Doraemon có vài gói âm thanh hỏng. ffmpeg bỏ qua chúng, nên lời sau chỗ hỏng bị tính sớm 1–7 giây, trong khi báo cáo vẫn `ok` (các mốc vẫn khớp với nhau). `read_audio` nay chèn khoảng lặng vào đó (`aresample=async`).
+  Bản nghe cũ hơn 22/12/2026 thì sửa bằng lệnh dưới đây, không phải chạy lại Whisper, rồi chạy `align`, `remap.py` và `apply.py`:
+  ```bash
+  python3.11 -m subsync configs/doraemon-2005.json clock --only 0111 0128
+  ```
+  Dấu hiệu: khung hình (`prep.py`) trễ hơn lời khoảng một câu; hai lần nhảy độ lệch trong một tập mà chỉ có một đoạn quảng cáo.
 - Khớp lại một tập đã dịch có thể thêm hoặc bớt câu: chạy `tools/translate/remap.py` rồi `apply.py`.
 
 ## 5. Test

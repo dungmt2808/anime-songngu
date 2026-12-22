@@ -4,6 +4,7 @@
   python3.11 -m subsync CONFIG align  [--only ID ...]   # step 2: match + align + write (fast)
   python3.11 -m subsync CONFIG all    [--only ID ...]   # both
   python3.11 -m subsync CONFIG refine [--only ID ...]   # step 3: listen again to the doubtful parts, re-align
+  python3.11 -m subsync CONFIG clock  [--only ID ...]   # once, for transcripts older than 2026-12-22: correct their times
 """
 import argparse
 import json
@@ -34,6 +35,19 @@ def cmd_asr(cfg, ids, extra=None):
     print(f'{len(jobs)} videos, {len(jobs) - len(todo)} already transcribed', flush=True)
     with ProcessPoolExecutor(cfg['whisper']['workers']) as ex:
         for vid, msg in ex.map(_asr_one, todo):
+            print(vid, msg, flush=True)
+
+
+def _clock_one(args):
+    from .asr import fix_clock
+    return os.path.basename(args[1])[:-5], fix_clock(*args)
+
+
+def cmd_clock(cfg, ids):
+    vids = C.videos(cfg)
+    jobs = [(vids[i], os.path.join(cfg['work_dir'], 'asr', f'{i}.json'), cfg) for i in sorted(vids) if not ids or i in ids]
+    with ProcessPoolExecutor(4) as ex:
+        for vid, msg in ex.map(_clock_one, [j for j in jobs if os.path.exists(j[1])]):
             print(vid, msg, flush=True)
 
 
@@ -145,7 +159,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog='subsync', description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('config')
-    p.add_argument('step', choices=['asr', 'align', 'all', 'refine'])
+    p.add_argument('step', choices=['asr', 'align', 'all', 'refine', 'clock'])
     p.add_argument('--only', nargs='*', default=[], help='video ids, e.g. 0002 0084')
     a = p.parse_args(argv)
     cfg = C.load(a.config)
@@ -154,6 +168,8 @@ def main(argv=None):
         cmd_asr(cfg, ids)
     if a.step in ('align', 'all'):
         cmd_align(cfg, ids)
+    if a.step == 'clock':
+        cmd_clock(cfg, ids)
     if a.step == 'refine':
         cmd_refine(cfg, ids)
 
