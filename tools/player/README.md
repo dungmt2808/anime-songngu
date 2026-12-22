@@ -8,7 +8,7 @@ Tính năng:
 - **Nghĩa dưới từng từ:** bấm nút **Nghĩa** (phím `G`, hoặc nút *Nghĩa* trên thanh nhỏ khi xoay ngang điện thoại). Furigana nằm trên, nghĩa tiếng Việt ngắn nằm dưới từng từ.
   - Mẫu ngữ pháp được gạch tím, có nghĩa ngắn ở dưới. Bấm vào để xem giải thích đầy đủ.
   - Chọn cấp ở **⚙ → Nghĩa dưới từng từ**. Ví dụ chọn N4 thì từ và ngữ pháp N5 được ẩn, chỉ hiện từ N4 trở lên và từ không có trong danh sách JLPT. Tên riêng và câu cảm thán không có nghĩa ở dưới.
-- **Phân tích:** câu đang nói được tách thành từng từ (cách đọc, từ loại, dạng chia). Có thêm các mẫu ngữ pháp tìm tự động (95 mẫu văn nói từ N5 đến N2, xem `grammar.py`), kèm giải thích tiếng Việt và số câu trong cả bộ có mẫu đó.
+- **Phân tích:** câu đang nói được tách thành từng từ (cách đọc, từ loại, dạng chia). Có thêm các mẫu ngữ pháp tìm tự động (96 mẫu văn nói từ N5 đến N2, xem `grammar.py`), kèm giải thích tiếng Việt và số câu trong cả bộ có mẫu đó.
 - **Sổ tay:**
   - *Đã lưu*: những từ cậu bấm ☆;
   - *Đã tra*: tự lưu mọi từ cậu đã bấm vào;
@@ -164,5 +164,5 @@ Mã đăng nhập không rời khỏi trình duyệt.
   ```
   Tuỳ chọn `+faststart` còn giúp video trên Drive bắt đầu phát nhanh hơn.
 - Tách từ dùng UniDic (`fugashi`). Đôi khi nó tách tên riêng hơi lạ, ví dụ `のび太` hay `ドラえも～ん`.
-- Nghĩa tiếng Việt của từ nằm ở `tools/player/meanings/vi.tsv` (dạng `lemma|reading<TAB>nghĩa`). `build_data.py` gộp file này vào `*.vocab.json` (trường `m`) mỗi lần build, nên build lại không mất nghĩa. Hiện có khoảng 6.700 từ: mọi từ xuất hiện ≥ 5 lần, cộng các từ N3–N1 và từ ngoài danh sách JLPT để chế độ *Nghĩa* có chữ dưới từ khó. Từ chưa có nghĩa vẫn bấm được để mở Mazii. Muốn thêm nghĩa: thêm dòng vào file TSV rồi build lại. Nghĩa đầu tiên (trước dấu phẩy hoặc chấm phẩy) là chữ hiện dưới từ, nên viết nghĩa hay dùng nhất lên đầu.
+- Nghĩa tiếng Việt của từ nằm ở `tools/player/meanings/vi.tsv` (dạng `lemma|reading<TAB>nghĩa`). `build_data.py` gộp file này vào `*.vocab.json` (trường `m`) mỗi lần build, nên build lại không mất nghĩa. Hiện có khoảng 7.000 từ: mọi từ xuất hiện ≥ 5 lần, cộng các từ N3–N1 và từ ngoài danh sách JLPT để chế độ *Nghĩa* có chữ dưới từ khó. Từ chưa có nghĩa vẫn bấm được để mở Mazii. Muốn thêm nghĩa: thêm dòng vào file TSV rồi build lại. Nghĩa đầu tiên (trước dấu phẩy hoặc chấm phẩy) là chữ hiện dưới từ, nên viết nghĩa hay dùng nhất lên đầu.
 - Cấp JLPT của từ lấy từ `tools/player/meanings/jlpt.tsv` (8.047 từ). File này lấy từ [open-anki-jlpt-decks](https://github.com/jamsinclair/open-anki-jlpt-decks) (giấy phép MIT), dựa trên danh sách của Jonathan Waller ([tanos.co.uk](http://www.tanos.co.uk/jlpt/)). `build_data.py` ghi cấp vào `*.vocab.json` (trường `lv`: 5 = N5 … 1 = N1). Từ trong phụ đề được so theo cách viết và cách đọc, nên 終る/終わる hay お前/御前 vẫn khớp.

@@ -5,6 +5,9 @@ let edIdx = -1;                  // line in the sheet
 let edDrafts = {};               // line index -> text typed but not saved yet
 let edResume = null;             // {t, play}: where the video was when the sheet opened
 
+// The Japanese line as a key: a rebuilt file may mark speaker names or write ｽﾈ夫 as スネ夫, still the same line.
+const sameJa = (s) => String(s || '').normalize('NFKC').replace(/\([^()]{1,15}\)/g, '').replace(/\s+/g, '');
+
 // Put the fixes on an episode's lines. line.vi0 = text from the file, line.vi = text to show, line.ek = key of its fix.
 function applyEdits(data) {
   const pre = key(data.series, data.id) + '/', L = data.lines;
@@ -13,7 +16,8 @@ function applyEdits(data) {
     if (!k.startsWith(pre)) continue;
     // a rebuilt file can number its lines differently: look for the same Japanese line close by
     let i = -1;
-    for (let d = 0; d <= 30 && i < 0; d++) for (const j of [e.i - d, e.i + d]) if (L[j] && plain(L[j]) === e.ja) { i = j; break; }
+    const ja = sameJa(e.ja);
+    for (let d = 0; d <= 30 && i < 0; d++) for (const j of [e.i - d, e.i + d]) if (L[j] && sameJa(plain(L[j])) === ja) { i = j; break; }
     if (i < 0) continue;
     if (L[i].vi0 === e.v) { del('edits', k); continue; }      // the file now says the same: nothing left to fix
     L[i].vi = e.v; L[i].ek = k;

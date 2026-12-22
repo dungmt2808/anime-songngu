@@ -15,6 +15,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from collections import defaultdict
 
 import fugashi
@@ -23,7 +24,7 @@ import pysubs2
 import grammar
 
 KANJI = re.compile(r'[㐀-鿿々〆ヵヶ]')
-SPEAKER = re.compile(r'（[^（）]{1,15}）')
+SPEAKER = re.compile(r'（[^（）]{1,15}）|\([^()]{1,15}\)')
 SKIP_POS = {'補助記号', '空白', '記号'}
 
 
@@ -56,47 +57,122 @@ def ruby_pieces(surface, reading):
     return out
 
 
+# Names the tokenizer cuts up or takes for a common word (ハナ夫 = nose + husband, しずか = quiet).
+# しずかに / しずかな stay the ordinary word.
+NAMES = re.compile(r'ドラえ[ー～〜]*も[ー～〜]*ん|ドラ(?=え|ちゃ|たち)|のび(?:太|作|助|犬)|のび(?=ちゃ|選手)|スネ(?:夫|丸|太郎)|スネ(?=ちゃ)'
+                   r'|[ァ-ヶー]{1,8}夫|もて夫|はる夫|(?:しずか|シズカ)(?![にな])')
+# words UniDic cuts in two and the JLPT lists do not have
+COMPOUNDS = {'ドラ焼き': 'どらやき', 'どら焼き': 'どらやき', 'タイムマシン': 'たいむましん', 'タケコプター': 'たけこぷたー',
+             'ザマス': 'ざます', '一昨年': 'おととし'}
+HALF_KANA = re.compile(r'[\uff66-\uff9f]+')
+NOUNISH = {'名詞', '接尾辞', '接頭辞', '代名詞', '形状詞'}
+
+
 class Tokenizer:
-    def __init__(self):
+    def __init__(self, jlpt=None):
         self.t = fugashi.Tagger()
+        # word -> reading, for words of two or more tokens: 誕生|日 -> 誕生日 たんじょうび
+        self.compounds = dict(COMPOUNDS)
+        for w, rs in (jlpt or {}).get('w', {}).items():
+            if len(w) > 1 and len(rs) == 1 and KANJI.search(w):
+                self.compounds.setdefault(w, next(iter(rs)))
+
+    def words(self, row):
+        """UniDic's tokens for one row, as dicts, with its known mistakes for this kind of dialogue put right."""
+        out, pos = [], 0
+        for w in self.t(row):
+            f = w.feature
+            start = row.find(w.surface, pos)
+            start = pos if start < 0 else start
+            pos = start + len(w.surface)
+            get = lambda k: getattr(f, k, None) or '*'
+            out.append({'s': w.surface, 'at': start, 'ws': bool(w.white_space), 'kana': get('kana'), 'lemma': get('lemma').split('-')[0],
+                        'lf': get('lForm'), 'c': f.pos1, 'c2': get('pos2'), 'base': get('orthBase'), 'form': get('cForm')})
+        out = self._join(out)
+        for m in NAMES.finditer(row):
+            for w in out:
+                if m.start() <= w['at'] < m.end() and w['c'] not in SKIP_POS:
+                    w['c2'] = '固有名詞'
+                    if w['s'] == '夫':
+                        w['kana'] = w['lf'] = 'オ'
+        for i, w in enumerate(out):
+            _reading(w, out[i - 1] if i else None, out[i + 1] if i + 1 < len(out) else None)
+        return out
+
+    def _join(self, ws):
+        """誕生|日 -> 誕生日, ドラ|焼き -> ドラ焼き: one word with its own reading and meaning."""
+        out, i = [], 0
+        while i < len(ws):
+            for n in (4, 3, 2):
+                part = ws[i:i + n]
+                if len(part) < n or any(w['c'] not in NOUNISH or w['c2'] == '数詞' for w in part) or any(w['ws'] for w in part[1:]) \
+                        or (out and out[-1]['c2'] == '数詞'):              # 一|日|中 is not 日中
+                    continue
+                s = ''.join(w['s'] for w in part)
+                if s in self.compounds:
+                    r = self.compounds[s]
+                    lemma = 'どら焼き' if s == 'ドラ焼き' else s
+                    out.append({**part[0], 's': s, 'kana': r, 'lf': r, 'lemma': lemma, 'base': s, 'c': '名詞', 'c2': '普通名詞', 'form': '*'})
+                    i += n
+                    break
+            else:
+                out.append(ws[i])
+                i += 1
+        return out
 
     def line(self, text):
         """-> list of tokens. A token is {"p": pieces, "l": lemma, "c": pos} or {"br": 1}.
         Speaker names in （ ） get "sp": 1 so the player can colour them and skip them in the vocab."""
+        text = HALF_KANA.sub(lambda m: unicodedata.normalize('NFKC', m.group()), text)      # ｽﾈ夫 -> スネ夫
         toks, gram, at = [], [], []          # at[k] = place in toks of gram[k]
         for k, row in enumerate(text.split('\n')):
             if k:
                 toks.append({'br': 1})
             spans = [(m.start(), m.end()) for m in SPEAKER.finditer(row)]
-            pos = 0
-            for w in self.t(row):
-                if w.white_space:                          # half-width spaces are not tokens
+            for w in self.words(row):
+                if w['ws']:                                # half-width spaces are not tokens
                     toks.append({'p': [[' ', '']], 'c': '空白'})
-                start = row.find(w.surface, pos)
-                start = pos if start < 0 else start
-                pos = start + len(w.surface)
-                f = w.feature
-                tok = {'p': ruby_pieces(w.surface, getattr(f, 'kana', None)), 'c': f.pos1}
-                lemma = getattr(f, 'lemma', None)
-                if lemma and lemma != '*' and f.pos1 not in SKIP_POS:
-                    tok['r'] = hira(getattr(f, 'lForm', '') or '') if getattr(f, 'lForm', '*') != '*' else ''
+                tok = {'p': ruby_pieces(w['s'], w['kana']), 'c': w['c']}
+                if w['lemma'] != '*' and w['c'] not in SKIP_POS:
+                    tok['r'] = hira(w['lf']) if w['lf'] != '*' else ''
                     # word key = lemma|reading: 君 read キミ (you) and 君 read クン (suffix) are different words
-                    tok['l'] = lemma.split('-')[0] + '|' + tok['r']   # 'ドラえもん-固有名' -> 'ドラえもん|どらえもん'
-                    base = getattr(f, 'orthBase', None)          # dictionary form as written: する, not 為る
-                    tok['b'] = base if base and base != '*' else tok['l']
-                form = getattr(f, 'cForm', None)
-                if form and form != '*':
-                    tok['f'] = form                             # conjugation form, e.g. 連用形-促音便
-                if any(a <= start < b for a, b in spans):
+                    tok['l'] = w['lemma'] + '|' + tok['r']
+                    tok['b'] = w['base'] if w['base'] != '*' else tok['l']      # dictionary form as written: する, not 為る
+                if w['form'] != '*':
+                    tok['f'] = w['form']                    # conjugation form, e.g. 連用形-促音便
+                if any(a <= w['at'] < b for a, b in spans):
                     tok['sp'] = 1
-                if getattr(f, 'pos2', '') == '固有名詞':
-                    tok['pn'] = 1                               # a name: the player shows no meaning under it
+                if w['c2'] == '固有名詞':
+                    tok['pn'] = 1                           # a name: the player shows no meaning under it
                 at.append(len(toks))
                 toks.append(tok)
-                gram.append((w.surface, (lemma or '*').split('-')[0], f.pos1, form or '*'))
+                gram.append((w['s'], w['lemma'], w['c'], w['form']))
         found = grammar.spans(gram)
         # where each grammar pattern sits: [id, first token, last token + 1] in toks
         return toks, list(dict.fromkeys(g for g, _, _ in found)), [[g, at[a], at[b - 1] + 1] for g, a, b in found]
+
+
+def _reading(w, prev, nxt):
+    """Readings UniDic gets wrong in everyday speech (it prefers the bookish one). Changes w in place."""
+    s, after = w['s'], nxt['s'] if nxt and not nxt['ws'] else ''
+    if s == '何' and w['c'] == '代名詞':                      # 何だ 何で 何の 何と = なん, 何を 何が 何も 何か 何？ = なに
+        w['kana'] = 'ナン' if after[:1] and after[0] in 'だでとなのてたっ' else 'ナニ'
+    elif w['lf'] == 'アリ' and s == 'アリ' and after[:1] not in ('エ', 'え', '得'):       # アリの怪力: ants, not 有り
+        w['lemma'], w['base'] = '蟻', 'アリ'
+    elif s in ('つまら', 'つまん', '詰まら') and after[:1] == 'な':                      # つまらない, not つまる + ない
+        w['lemma'] = w['lf'] = w['base'] = 'つまらない'
+    elif s == 'だき' and w['lf'] == 'タキ':                                        # いっただきまーす
+        w['lemma'], w['lf'], w['base'] = '頂く', 'イタダク', 'いただく'
+    elif s == '明日':
+        w['kana'] = w['lf'] = 'アシタ'
+    elif w['lf'] == 'ワタクシ' and s == '私':
+        w['kana'] = w['lf'] = 'ワタシ'
+    elif w['lf'] == 'エガク' and s.startswith('描'):
+        w['kana'], w['lf'] = re.sub('^エガ', 'カ', w['kana']), 'カク'
+    elif w['lf'] == 'オビヤカス':
+        w['kana'], w['lf'] = re.sub('^オビヤカ', 'オドカ', w['kana']), 'オドカス'
+    elif s in ('開く', '開い') and w['lf'] == 'ヒラク' and prev and prev['s'] in ('が', 'の'):       # ドアが開く: opens by itself
+        w['kana'], w['lf'] = re.sub('^ヒラ', 'ア', w['kana']), 'アク'
 
 
 def load_srt(path):
@@ -197,7 +273,7 @@ def main(argv=None):
         with open(a.report, encoding='utf-8') as f:
             report = {r['id']: r for r in json.load(f)}
 
-    tk = Tokenizer()
+    tk = Tokenizer(jlpt)
     srts = sorted(glob.glob(os.path.join(glob.escape(a.media_dir), f'{a.series}-*.ja.srt')))
     if not srts:
         sys.exit(f'no {a.series}-*.ja.srt in {a.media_dir}')

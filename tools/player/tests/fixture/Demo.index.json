@@ -683,6 +683,13 @@
 "short": "không đời nào",
 "n": 0
 },
+"shouganai": {
+"name": "～(は)しょうがない",
+"level": "N3",
+"vi": "Hết cách, đành chịu, không làm gì khác được. しょうがないなあ = \"chịu cậu luôn\".",
+"short": "đành chịu",
+"n": 1
+},
 "ni_kimatteru": {
 "name": "～に決まっている",
 "level": "N2",

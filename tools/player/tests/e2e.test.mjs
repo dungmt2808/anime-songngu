@@ -302,12 +302,12 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.waitFor("document.body.classList.contains('gloss') && document.querySelector('#btn-gloss').classList.contains('on')", 'Nghĩa on');
     await at(3.5);                                           // ドラ焼き食べよう！
     await cdp.waitFor("document.querySelector('#subs .ggm')", 'grammar under the words');
-    assert.deepEqual(await texts('.gm'), []);                // 食べる is N5, ドラ a name: left clean at N4
+    assert.deepEqual(await texts('.gm'), ['bánh rán Dora']);  // ドラ焼き is one word; 食べる is N5: left clean at N4
     assert.deepEqual(await texts('.ggm'), ['…nhé, định…']);
     await at(1.0);                                           // おなかすいたね。
     assert.deepEqual([await texts('.gm'), await texts('.ggm')], [['đói'], []]);   // 空く N4; お腹, た, ね N5
     await at(3.5);
-    assert.ok(await cdp.eval("document.querySelectorAll('#subs .w').length >= 3"), 'words still open the word card');
+    assert.ok(await cdp.eval("document.querySelectorAll('#subs .w').length === 2"), 'words still open the word card');
     // tap the grammar label: its explanation
     await cdp.eval("video.play().catch(() => {}); true");
     await sleep(200);
@@ -321,7 +321,7 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     // level N5 in ⚙: every word, kept after a reload of the settings
     await cdp.eval("document.querySelector('#s-level [data-v=N5]').click(); true");
     await at(3.5);
-    assert.deepEqual(await texts('.gm'), ['ăn']);
+    assert.deepEqual(await texts('.gm'), ['bánh rán Dora', 'ăn']);
     assert.equal(await cdp.eval("JSON.parse(localStorage.getItem('settings')).level"), 'N5');
     assert.match(await cdp.eval("document.querySelector('#s-level-hint').textContent"), /mọi từ/);
     await at(1.0);                                           // おなかすいたね。 two N5 patterns, both shown at N5
@@ -501,6 +501,16 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.eval("document.querySelector('#notebook [data-del=\"Demo/0001/1\"]').click(); true");
     assert.equal(await cdp.eval('ep.lines[1].vi'), 'Giúp tớ làm bài tập đi.');
     await cdp.send('Emulation.clearDeviceMetricsOverride');
+  });
+
+  await t.test('picking another episode while one is loading: the last one picked wins', async () => {
+    await cdp.eval(`{ epCache.clear(); const j = src.json.bind(src);
+      src.json = async (n) => { if (n.includes('0001.sub')) await new Promise((r) => setTimeout(r, 700)); return j(n); };
+      openEpisode('Demo', '0001'); openEpisode('Demo', '0002'); } true`);
+    await sleep(1500);
+    assert.deepEqual(await cdp.eval("[ep.id, loaded, video.src.includes('0002'), location.hash, document.querySelector('#stage').classList.contains('loading')]"),
+      ['0002', 'Demo/0002', true, '#Demo/0002', false]);
+    await cdp.eval('delete src.json; true');
   });
 
   await t.test('no errors in the console', () => {

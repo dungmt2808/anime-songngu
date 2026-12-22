@@ -35,18 +35,32 @@ function glossGroups(line) {
   return out.sort((x, y) => x.a - y.a);
 }
 const LEXICAL = new Set(['動詞', '形容詞', '形状詞']);
+// words that are part of a grammar pattern (しまう in ～てしまう, なさい, くせ in くせに): their dictionary meaning
+// would mislead, whether or not the pattern itself is shown at this level. The verb or adjective a pattern
+// starts with keeps its meaning (食べよう), and so does what stands between しか and ない.
+function grammarWords(line) {
+  const out = new Set();
+  for (const [id, a, b] of line.gs || []) {
+    for (let k = a; k < b; k++) {
+      if (k === a && id !== 'nasai' && LEXICAL.has(line.t[k].c)) continue;
+      if (id === 'shika_nai' && k > a && k < b - 1) continue;
+      out.add(k);
+    }
+  }
+  return out;
+}
 function glossHTML(line, li) {
   const groups = glossGroups(line), start = new Map(groups.map((g) => [g.a, g])), ends = new Map(groups.map((g) => [g.b - 1, g]));
-  let out = '', inside = null;
+  const quiet = grammarWords(line);
+  let out = '';
   line.t.forEach((tok, ti) => {
     if (tok.br) { out += '<i class="gbr"></i>'; return; }
-    if (start.has(ti)) { inside = start.get(ti); out += `<span class="gg" data-g="${esc(inside.id)}"><span class="ggt">`; }
+    if (start.has(ti)) out += `<span class="gg" data-g="${esc(start.get(ti).id)}"><span class="ggt">`;
     const inner = tok.p.map(([txt, rb]) => (rb ? `<ruby>${esc(txt)}<rt>${esc(rb)}</rt></ruby>` : esc(txt))).join('');
     const word = tok.sp ? `<span class="sp">${inner}</span>` : tok.l ? `<span class="w" data-l="${li}" data-t="${ti}">${inner}</span>` : inner;
-    // inside a grammar pattern only the verb or adjective it starts with keeps its meaning (食べよう), not くせ in くせに
-    const m = inside && !(ti === inside.a && LEXICAL.has(tok.c)) ? '' : wordGloss(tok);
+    const m = quiet.has(ti) ? '' : wordGloss(tok);
     out += `<span class="gt${tok.sp ? ' gsp' : ''}"><span class="gw">${word}</span>${m ? `<span class="gm">${esc(m)}</span>` : ''}</span>`;
-    if (ends.has(ti)) { const g = ends.get(ti); out += `</span><span class="ggm">${esc(g.d.short || g.d.name)}</span></span>`; inside = null; }
+    if (ends.has(ti)) { const g = ends.get(ti); out += `</span><span class="ggm">${esc(g.d.short || g.d.name)}</span></span>`; }
   });
   return out;
 }

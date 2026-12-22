@@ -36,6 +36,7 @@ test('fixes to Vietnamese lines: laid over the file, follow a renumbered line, v
   assert.equal(d.lines[0].vi, ep1.lines[0].vi);
   fix.i = 3;                                                // the line has another number in a rebuilt file
   assert.equal(load().lines[1].vi, fix.v);
+  fix.ja = `(ﾏﾏ) ${ev('plain(__line)')}`; assert.equal(load().lines[1].vi, fix.v);   // written before the speaker names were marked
   fix.ja = 'もうない'; assert.equal(load().lines[1].vi, ep1.lines[1].vi);      // the line is gone: never put on another one
   fix.ja = ev('plain(__line)'); fix.v = ep1.lines[1].vi;    // the fix has been written into the file
   assert.equal(load().lines[1].ek, undefined);
@@ -128,6 +129,26 @@ test('Nghĩa mode: grammar underlines from the level, never two on one word, ins
   assert.match(h2, /đứa trẻ/);
   assert.doesNotMatch(h2, /thói quen/);
   assert.match(h2, /<span class="gm">ăn<\/span>/);
+});
+
+test('Nghĩa mode: helper words of a pattern stay clean even when the pattern is below the level', () => {
+  const { ctx, ev } = loadPage([...PAGE, 'gloss.js']);
+  ctx.__s = [{ series: 'Demo', grammar: { te_shimau: { name: 'x', level: 'N4', short: '…mất rồi', vi: 'x' }, nasai: { name: 'x', level: 'N5', short: '…đi!', vi: 'x' } } }];
+  ctx.__v = { 仕舞う: { m: 'cất' }, 為さる: { m: 'làm', lv: 4 }, 壊れる: { m: 'hỏng', lv: 2 }, 相手: { m: 'đối phương', lv: 3 } };
+  ev("seriesList = __s; ep = { series: 'Demo' }; vocab = { Demo: __v }; settings.level = 'N3'");
+  const w = (l, c = '動詞') => ({ p: [[l, '']], c, l });
+  const gm = (line) => { ctx.__l = line; return (ev('glossHTML(__l, 0)').match(/class="gm">[^<]*/g) || []).map((x) => x.slice(11)); };
+  assert.deepEqual(gm({ t: [w('壊れる'), { p: [['て', '']], c: '助詞' }, w('仕舞う')], gs: [['te_shimau', 1, 3]] }), ['hỏng']);
+  ev("settings.level = 'N4'");
+  assert.deepEqual(gm({ t: [w('為さる')], gs: [['nasai', 0, 1]] }), []);
+  assert.deepEqual(gm({ t: [{ p: [['しか', '']], c: '助詞' }, w('相手', '名詞'), w('無い', '形容詞')], gs: [['shika_nai', 0, 3]] }), ['đối phương']);
+});
+
+test('vocab: a failed download is tried again', async () => {
+  const { ev } = loadPage(PAGE);
+  ev("var __n = 0; src = { json: async () => { if (!__n++) throw new Error('offline'); return { a: { m: 'x' } }; } }; console = { ...console, warn() {} }");
+  assert.equal((await ev("getVocab('Demo')")).a, undefined);
+  assert.equal((await ev("getVocab('Demo')")).a.m, 'x');
 });
 
 test('lineAt finds the line on screen, honouring the per-episode subtitle shift', () => {

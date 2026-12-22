@@ -56,7 +56,7 @@ class JlptLevel(unittest.TestCase):
 class Grammar(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tk = build_data.Tokenizer()
+        cls.tk = build_data.Tokenizer(build_data.read_jlpt(JLPT))
 
     def line(self, text):
         return self.tk.line(text)
@@ -111,7 +111,46 @@ class Grammar(unittest.TestCase):
         self.assertGreater(vol[1], br)
         self.assertEqual(''.join(p[0] for t in toks[vol[1]:vol[2]] for p in t['p']), '食べよう')
 
+    def furi(self, text):
+        return [tuple(p) for t in self.line(text)[0] for p in t.get('p', []) if p[1]]
+
+    def test_everyday_readings(self):
+        for text, want in [('何をしてるの？', ('何', 'なに')), ('何だ？', ('何', 'なん')), ('何で？', ('何', 'なん')), ('何も', ('何', 'なに')),
+                           ('何回も', ('何', 'なん')), ('明日行く', ('明日', 'あした')), ('私は', ('私', 'わたし')), ('絵を描いた', ('描', 'か')),
+                           ('脅かすな', ('脅', 'おど')), ('ドアの開く音', ('開', 'あ')), ('口を開く', ('開', 'ひら')), ('ハナ夫！', ('夫', 'お')),
+                           ('私の夫です', ('夫', 'おっと')), ('誕生日だ', ('誕生日', 'たんじょうび')), ('図書館へ', ('図書館', 'としょかん'))]:
+            with self.subTest(text):
+                self.assertIn(want, self.furi(text))
+
+    def test_words_kept_whole(self):
+        for text, key in [('お母さん', 'お母さん|おかあさん'), ('ドラ焼き', 'どら焼き|どらやき'), ('自転車', '自転車|じてんしゃ'),
+                          ('つまらない', 'つまらない|つまらない'), ('アリの怪力', '蟻|あり')]:
+            with self.subTest(text):
+                self.assertIn(key, [t.get('l') for t in self.line(text)[0]])
+        self.assertNotIn('日中', [''.join(p[0] for p in t['p']) for t in self.line('一日中')[0]])
+
+    def test_speakers_in_plain_brackets_and_half_width_kana(self):
+        toks = self.line('(ｽﾈ夫)おい')[0]
+        self.assertEqual(''.join(p[0] for t in toks if t.get('sp') for p in t['p']), '(スネ夫)')
+        self.assertFalse(toks[-1].get('sp'))
+
+    def test_look_alikes_are_not_patterns(self):
+        for text, gid in [('そうだ そうだ！', 'sou_hear'), ('なんだ そうだったのか', 'sou_hear'), ('あら そうなの？', 'sou_look'), ('おいしそうだ', 'sou_hear'), ('そ～れ！', 'passive'), ('一度にたくさん', 'tabi'), ('目が前についている', 'ni_tsuite'),
+                          ('石のようにする', 'you_ni_suru'), ('ウッフ～ン', 'nai'), ('相談したい事がある', 'koto_aru'), ('こう暗くちゃしょうがない', 'tamaranai')]:
+            with self.subTest(text):
+                self.assertNotIn(gid, self.line(text)[1])
+        for text, gid in [('雨が降るそうだ', 'sou_hear'), ('悪いそうです', 'sou_hear'), ('元気だそうだ', 'sou_hear'), ('言ってられない', 'passive'), ('誰かにかわいがられる', 'passive'), ('会うたびに', 'tabi'), ('歴史について話す', 'ni_tsuite'),
+                          ('食べないようにする', 'you_ni_suru'), ('行ったことがある', 'koto_aru'), ('しょうがないなあ', 'shouganai')]:
+            with self.subTest(text):
+                self.assertIn(gid, self.line(text)[1])
+
+    def test_no_meaning_is_cut_to_nothing(self):
+        for k, m in build_data.read_meanings(os.path.join(os.path.dirname(HERE), 'meanings', 'vi.tsv')).items():
+            self.assertTrue(m.strip(), k)
+
     def test_names_are_marked(self):
+        toks = self.line('しずかちゃん、静かに')[0]
+        self.assertEqual([bool(t.get('pn')) for t in toks if t.get('r') == 'しずか'], [True, False])
         toks = self.line('ドラえもんとのび太。')[0]
         self.assertTrue(all(t.get('pn') for t in toks if t.get('b') in ('ドラえもん', 'のび太')))
         self.assertFalse(any(t.get('pn') for t in toks if t.get('c') == '助詞'))

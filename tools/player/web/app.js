@@ -346,7 +346,9 @@ async function getEpisode(seriesName, id) {
   return data;
 }
 
+let opening = 0;                // number of the newest openEpisode call
 async function openEpisode(seriesName, id, t = null, play = false) {
+  const me = ++opening;           // Drive is slow: another episode picked meanwhile wins, this one must stop
   try {
     saveProgress(true);
     hideNextUp();
@@ -360,6 +362,7 @@ async function openEpisode(seriesName, id, t = null, play = false) {
     if (changing) showLoading(seriesName, id);
     series = seriesList.find((x) => x.series === seriesName) || series;
     const data = await getEpisode(seriesName, id);
+    if (me !== opening) return;
     const same = loaded === key(seriesName, id);
     ep = data; cur = -1; shown = -2; pausedAt = -1; segment = null;
     if (!same) {
@@ -367,11 +370,14 @@ async function openEpisode(seriesName, id, t = null, play = false) {
       buildTrack();
       $('#empty').hidden = true;
       loaded = null;
-      video.src = await src.videoURL(ep.video);
+      const url = await src.videoURL(data.video);
+      if (me !== opening) return;
+      video.src = url;
       loaded = epKey();
       const p = state.progress[epKey()];
       const start = t ?? (p && p.d && p.t < p.d - 30 ? p.t : 0);
       video.addEventListener('loadedmetadata', () => {
+        if (me !== opening) return;
         video.currentTime = start; video.playbackRate = settings.rate; if (play) playSafe();
       }, { once: true });
     } else { if (t != null) video.currentTime = t; if (play) playSafe(); }
@@ -383,10 +389,11 @@ async function openEpisode(seriesName, id, t = null, play = false) {
         artwork: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml' }] });
     }
     store.set('last', [ep.series, ep.id]);
-    applyShiftLabel(); renderSeries();
+    applyShiftLabel(); renderSeries(); getVocab(ep.series);
     if ($('#tab-episodes').classList.contains('active')) switchTab('lines');
     if (settings.mode !== 'watch') enterPractice();
   } catch (e) {
+    if (me !== opening) return;
     $('#stage').classList.remove('loading');
     if (e.message === 'signin') pending = [seriesName, id, t, play];
     handleError(e);
@@ -572,14 +579,16 @@ function updateStar() {
   $('#w-star use').setAttribute('href', on ? '#i-star-f' : '#i-star');
 }
 async function getVocab(s) {
-  if (!vocab[s]) { try { vocab[s] = await src.json(`${s}.vocab.json`); } catch { vocab[s] = {}; } }
+  if (!vocab[s]) {                // a failed download is not remembered: the next word tapped tries again
+    try { vocab[s] = await src.json(`${s}.vocab.json`); shown = -2; } catch (e) { console.warn(e); return {}; }
+  }
   return vocab[s];
 }
 function closePopup() {
   if ($('#popup').hidden) return;
   $('#popup').hidden = true;
   $$('.w.sel').forEach((x) => x.classList.remove('sel'));
-  if (settings.pausePopup && popupWasPlaying) video.play();
+  if (settings.pausePopup && popupWasPlaying) playSafe();
 }
 $('#w-star').addEventListener('click', () => {
   const { lemma, info, ctx } = popupCtx;
@@ -752,7 +761,7 @@ $('#btn-autopause').onclick = () => { toggle('autopause'); toast(settings.autopa
 $('#btn-ja').onclick = () => toggle('ja');
 $('#btn-furi').onclick = () => toggle('furi');
 $('#btn-vi').onclick = () => toggle('vi');
-$('#btn-gloss').onclick = () => { toggle('gloss'); shown = -2; if (ep) getVocab(ep.series).then(() => (shown = -2)); };
+$('#btn-gloss').onclick = () => { toggle('gloss'); shown = -2; if (ep) getVocab(ep.series).then(() => (shown = -2)); };     // shown = -2: draw the line again
 $('#sel-rate').onchange = (e) => { settings.rate = +e.target.value; saveSettings(); applyView(); };
 $('#btn-full-ph').onclick = () => $('#btn-full').click();
 $('#btn-full').onclick = () => {

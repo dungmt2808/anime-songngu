@@ -74,7 +74,7 @@ PATTERNS = [
     ('sou_look', '～そう (trông có vẻ)', 'N4', 'Trông có vẻ..., sắp....',
      t(form='語幹' + ANY + '|連用形' + ANY) + t(lemma='そう', pos='形状詞')),
     ('sou_hear', '～そうだ (nghe nói)', 'N4', 'Nghe nói là....',
-     t(form='終止形' + ANY) + t(lemma='そう', pos='形状詞|名詞')),
+     t(form='終止形' + ANY + '|連体形' + ANY) + t(lemma='そう', pos='名詞')),
     ('rashii', '～らしい', 'N4', 'Hình như..., nghe nói...; hoặc "đúng kiểu...".',
      t(lemma='らしい', pos='助動詞|形容詞')),
     ('mitai', '～みたい', 'N4', 'Giống như..., hình như....',
@@ -208,6 +208,8 @@ PATTERNS = [
      t(surface='もん|もの', lemma='物') + t(lemma='か', pos='助詞') + END),
     ('kkonai', '～っこない', 'N2', 'Không đời nào..., không thể nào....',
      t(lemma='っこ', pos='接尾辞') + t(lemma='無い|ない')),
+    ('shouganai', '～(は)しょうがない', 'N3', 'Hết cách, đành chịu, không làm gì khác được. しょうがないなあ = "chịu cậu luôn".',
+     t(surface='しょう|しよう|しょー', lemma='仕様') + t(lemma='が') + t(lemma='無い|ない')),
     ('ni_kimatteru', '～に決まっている', 'N2', 'Chắc chắn là..., đương nhiên là....',
      t(lemma='に') + t(lemma='決まる')),
 ]
@@ -234,6 +236,40 @@ def _string(tokens):
     return ' '.join(parts), where
 
 
+def _fits(pid, tokens, a, b):
+    """Looks at the words around a match: what the pattern itself must not underline."""
+    real = lambda i: 0 <= i < len(tokens) and tokens[i][2] != '空白' and tokens[i][0].strip()
+    i, j = a - 1, b + 1
+    while 0 <= i and not real(i):
+        i -= 1
+    before = tokens[i] if i >= 0 else ('', '', '', '')              # the word before, past any space
+    after = tokens[j] if real(j) else ('', '', '', '')
+    if pid == 'sou_hear':                                          # not そうだ そうだ！ / なんだ そうだったのか
+        return all(real(k) for k in range(a, b + 1)) and before[0] not in ('そう', 'なん', '何') \
+            and after[1] in ('だ', 'です', 'よ', 'ね', 'な')
+    if pid == 'sou_look':                                          # あら そうなの？
+        return all(real(k) for k in range(a, b + 1)) and tokens[a][0] != 'あら'
+    if pid == 'passive':                                           # そ～れ！
+        return before[2] in ('動詞', '助動詞', '接尾辞') or before[1] == 'て'       # かわいがられる, 言ってられない
+    if pid == 'nai':                                               # ウッフ～ン
+        return before[2] in ('動詞', '助動詞', '形容詞')
+    if pid == 'tabi':                                              # 一度に、34度に
+        return before[2] in ('動詞', '助動詞') or before[0] == 'の'
+    if pid == 'ni_tsuite':                                         # 目が前についている
+        return after[1] not in ('居る', '上げる', '来る', '行く', '呉れる', 'は') or after[0] == 'は'
+    if pid == 'yasui':                                             # 自分でもにくい (憎い)
+        return before[2] in ('動詞', '助動詞')
+    if pid in ('you_ni_suru', 'you_ni_naru'):                      # 石のようにする
+        return before[2] in ('動詞', '助動詞')
+    if pid == 'koto_aru':                                          # 相談したい事がある
+        return before[2] in ('動詞', '助動詞') and before[1] != 'たい'
+    if pid == 'tamaranai':                                         # こう暗くちゃしょうがない
+        return tokens[a][0] in ('て', 'で')
+    if pid == 'tara':                                              # く～だらない
+        return before[2] in ('動詞', '助動詞', '形容詞')
+    return True
+
+
 def spans(tokens):
     """-> [(pattern id, first token, last token + 1)], every place a pattern is found, in pattern order.
     Token numbers count all the tokens given. A pattern inside a longer one that says more is left out."""
@@ -243,7 +279,7 @@ def spans(tokens):
         for m in rx.finditer(s):
             a = m.start() + (1 if s[m.start():m.start() + 1] == ' ' else 0)
             hit = [i for x, y, i in where if x < m.end() and y > a]
-            if hit:
+            if hit and _fits(pid, tokens, hit[0], hit[-1]):
                 out.append((pid, hit[0], hit[-1] + 1))
     found = {pid for pid, _, _ in out}
     hidden = {h for pid in found for h in IMPLIES.get(pid, ())}
@@ -257,13 +293,14 @@ def find(tokens):
 
 # a pattern that already contains another one hides it (なきゃ already says "phải", no need for "phủ định")
 IMPLIES = {'nakereba': ['nai'], 'naide': ['nai'], 'kamoshirenai': ['nai'], 'ja_nai': ['nai'],
-           'nai_to': ['nai'], 'zuni': ['nai'], 'tamaranai': ['nai', 'temo'], 'te_mo_ii': ['temo'],
+           'nai_to': ['nai'], 'zuni': ['nai'], 'tamaranai': ['nai', 'temo', 'shouganai'], 'te_mo_ii': ['temo'],
            'ba_ii': ['ba', 'tara'], 'you_to_suru': ['volitional'], 'shika_nai': [], 'ni_chigainai': [],
            'koto_wa_nai': [], 'kkonai': []}
 
 
 # a few words shown under the pattern in the subtitle (the full explanation is in vi)
 SHORT = {
+    'shouganai': 'đành chịu',
     'te_iru': 'đang…',
     'te_shimau': '…mất rồi',
     'te_kudasai': 'hãy…',
