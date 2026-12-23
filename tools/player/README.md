@@ -68,6 +68,14 @@ Trang chủ dùng thêm hai thứ (thiếu cũng chạy được, chỉ không c
 - **Tên và mô tả tập**: `titles/<Series>.tsv` (`id<TAB>tên<TAB>mô tả`), `build_data.py` tự gộp vào `*.index.json`.
 - **Ảnh tập**: `python3.11 build_thumbs.py ../../Doraemon-SongNgu --series Doraemon` tạo `Doraemon.thumbs.json` từ video. Tập đã có ảnh thì giữ nguyên, nên xoá video trên máy rồi vẫn chạy lại được. Đổi ảnh một tập: thêm `--at 0005=822` (giây).
 
+Video của torrent *Doraemon (2005) [JAPAN]* bị hỏng sẵn một đoạn (byte 50-51 MiB của mỗi file, tải lại cũng thế), Chrome phát tới đó là dừng hẳn. Có tập mới thì chạy lệnh này trước `build_data.py`:
+
+```bash
+python3.11 find_broken.py ../../Doraemon-SongNgu --series Doraemon
+```
+
+Lệnh ghi các đoạn hỏng vào `titles/Doraemon.broken.tsv` (`id<TAB>từ giây<TAB>đến giây`), `build_data.py` gộp vào `*.index.json` (`skip`), web tự nhảy qua. Tập không còn video trên máy thì giữ nguyên dòng cũ.
+
 ## 2. Xem ngay trên máy tính
 
 ```bash

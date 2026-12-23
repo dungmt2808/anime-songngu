@@ -29,8 +29,11 @@ The user asked to translate **in this session** (no API key, no paid API). Do no
    When a `.ja.srt` was re-timed later (`subsync refine` / `align`), run `python3.11 remap.py <ja.srt>` first: it renumbers `vi.tsv` and lists new lines to translate. Then `apply.py`. `prep.py` cuts frames again for lines that moved.
 6. After the batch, rebuild the player data from `tools/player`:
    ```
+   python3.11 find_broken.py ../../<Series>-SongNgu --series <Series>
    python3.11 build_data.py ../../<Series>-SongNgu --series <Series> --report <subsync report.json> --only-vi
    ```
+   `find_broken.py` first: the torrent videos have one part each that cannot be decoded, the player jumps over it.
+   Also write name + one-line description of each new episode in `titles/<Series>.tsv` (read the title card and the dialogue, check details against the lines).
    Then run `python3.11 collect_upload.py ../../<Series>-SongNgu ../../Upload-Drive --series <Series>`: it puts everything the user has to upload (videos too) into `Upload-Drive/`. Add `--new` only when the user has uploaded the previous batch: it empties the folder first. Tell them to upload the whole folder, choosing **Replace**.
 7. Spot-check: print 2 random JA/VI pairs per episode and confirm they match.
 

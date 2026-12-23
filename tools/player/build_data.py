@@ -23,6 +23,7 @@ import fugashi
 import pysubs2
 
 import grammar
+from find_broken import read_broken
 
 KANJI = re.compile(r'[㐀-鿿々〆ヵヶ]')
 SPEAKER = re.compile(r'（[^（）]{1,15}）|\([^()]{1,15}\)')
@@ -362,6 +363,7 @@ def main(argv=None):
     meanings, hanviet = read_meanings(a.meanings), read_meanings(a.hanviet)
     jlpt = read_jlpt(a.jlpt)
     titles = read_titles(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'titles', a.series + '.tsv'))
+    broken = read_broken(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'titles', a.series + '.broken.tsv'))
 
     report = {}
     if a.report and os.path.exists(a.report):
@@ -431,7 +433,8 @@ def main(argv=None):
             json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
         episodes.append({'id': ep_id, 'video': video, 'sub': name + '.sub.json',
                          'title': story_title(rec.get('video')), 'lines': len(lines), 'vi': bool(vi),
-                         'dur': round(ja[-1][1]) if ja else 0, **titles.get(ep_id, {})})
+                         'dur': round(ja[-1][1]) if ja else 0, **titles.get(ep_id, {}),
+                         **({'skip': broken[ep_id]} if ep_id in broken else {})})
         print(name, len(lines), 'lines', '+vi' if vi else '', flush=True)
 
     pool.shutdown()

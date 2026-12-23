@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 import build_data  # noqa: E402
+import find_broken  # noqa: E402
 import grammar  # noqa: E402
 
 JLPT = os.path.join(os.path.dirname(HERE), 'meanings', 'jlpt.tsv')
@@ -117,6 +118,25 @@ class Pitch(unittest.TestCase):
         self.assertGreater(len(rows), 70000)
         bad = [r for r in rows if max(map(int, r[2].split(','))) > sum(c not in small for c in r[1])]
         self.assertLess(len(bad), 20, bad[:5])
+
+
+class BrokenParts(unittest.TestCase):
+    # one second of picture = 100 bytes, its sound right behind it; a keyframe every 4 s
+    video = [(float(t), t * 120, 100, t % 4 == 0) for t in range(20)]
+    audio = [(float(t), t * 120 + 100, 20, True) for t in range(20)]
+
+    def test_from_the_first_damage_to_the_next_clean_keyframe(self):
+        f = lambda *seconds: find_broken.parts(self.video, self.audio, {t * 120 for t in seconds})
+        self.assertEqual(f(), [])
+        self.assertEqual(f(5, 6), [(4.0, 8.0)])                  # the sound between the last good picture and the damage is not sure
+        self.assertEqual(f(2, 13), [(1.0, 4.0), (12.0, 16.0)])
+        self.assertEqual(f(5, 7, 9), [(4.0, 12.0)])              # one jump, not two in a row
+        self.assertEqual(f(18), [])                              # no clean picture after it
+
+    def test_nal_units_must_fill_the_packet(self):
+        good, bad = b'\0\0\0\3abc\0\0\0\1d', b'\0\0\0\3abc\0\0\1\1d'
+        self.assertTrue(find_broken.whole(io.BytesIO(b'xx' + good), 2, len(good)))
+        self.assertFalse(find_broken.whole(io.BytesIO(bad), 0, len(bad)))
 
 
 class JlptLevel(unittest.TestCase):

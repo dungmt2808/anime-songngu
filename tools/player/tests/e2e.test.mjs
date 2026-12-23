@@ -237,6 +237,19 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.eval("settings.autopause = false; applyView(); seekLine(0, false); true");
   });
 
+  await t.test('a part of the file that cannot be decoded is jumped over, also backwards and when opened inside it', async () => {
+    const r = await cdp.eval(`(async () => { const wait = (f) => new Promise((ok) => { const t0 = Date.now(); (function look() { f() || Date.now() - t0 > 5000 ? ok() : setTimeout(look, 20); })(); });
+      const out = {}, base = shift(), from = 3 + base, to = 5.4 + base; ep.skip = [[from, to]]; seekLine(0); const seen = [];
+      const note = () => seen.push(video.currentTime); video.addEventListener('timeupdate', note);
+      await wait(() => video.currentTime > to + 0.3); video.pause(); video.removeEventListener('timeupdate', note);
+      out.inside = seen.filter((x) => x > from && x < to).length; out.toast = document.querySelector('#toast').textContent; out.after = cur;
+      video.currentTime = to + 0.1; await wait(() => !video.seeking); prevLine(); video.pause(); out.back = cur;           // line 2 begins in the broken part
+      out.start = pastBroken(from + 1) - to; out.error = video.error;
+      delete ep.skip; seekLine(0, false); return out; })()`);
+    assert.deepEqual([r.inside, r.after, r.back, r.error], [0, 1, 0, null], JSON.stringify(r));
+    assert.ok(r.start > 0 && r.start < 0.1 && /nhảy qua \d giây/.test(r.toast), JSON.stringify(r));
+  });
+
   await t.test('a caption of three rows is made smaller, not cut off; the next one has its size again', async () => {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await sleep(300);

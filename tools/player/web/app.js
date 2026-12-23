@@ -321,11 +321,24 @@ function lineEnded(from, to) {
   return -1;
 }
 
+// ---------- broken parts of the file ----------
+// ep.skip: [[from, to]] seconds that cannot be decoded (find_broken.py). Chrome stops there for good, so they are jumped over,
+// a little before: sound and picture are decoded ahead of what is seen.
+const pastBroken = (t, skip = ep?.skip) => { for (const [a, b] of skip || []) if (t > a - 0.7 && t < b) return b + 0.02; return t; };
+function jumpBroken() {
+  const t = video.currentTime, to = ep && loaded === epKey() ? pastBroken(t) : t;
+  if (to === t || video.error) return t;
+  video.currentTime = to;
+  toast(`Video gốc hỏng ở đoạn này, nhảy qua ${Math.max(1, Math.round(to - t))} giây.`);
+  return to;
+}
+for (const ev of ['timeupdate', 'seeking']) video.addEventListener(ev, jumpBroken);       // timeupdate: also with the screen off
+
 // ---------- playback loop ----------
 let shown = -2, shownLook = '';
 function tick() {
   if (ep) {
-    let t = video.currentTime;
+    let t = jumpBroken();
     if (segment && t >= segment.end) {
       const cb = segment.cb; segment = null; video.pause(); cb?.();
     }
@@ -369,8 +382,10 @@ function seekLine(i, play = true) {
   if (play) playSafe();
 }
 function prevLine() {
-  const i = lineAt(video.currentTime);
-  seekLine(i >= 0 && video.currentTime - vStart(i) > 1.2 ? i : i - 1);
+  let i = lineAt(video.currentTime);
+  i = i >= 0 && video.currentTime - vStart(i) > 1.2 ? i : i - 1;
+  while (i > 0 && pastBroken(vStart(i)) !== vStart(i)) i--;        // it would only land behind the broken part again
+  seekLine(i);
 }
 const nextLine = () => seekLine(lineAt(video.currentTime) + 1);
 const replayLine = () => seekLine(Math.max(0, lineAt(video.currentTime)));
@@ -424,6 +439,7 @@ async function loadEpisode(seriesName, id, k) {
   raw.lines.forEach(joinRows);
   const data = applyEdits(raw);
   data.hasVi = data.lines.some((l) => l.vi);
+  data.skip = e.skip;
   epCache.set(k, data);
   return data;
 }
@@ -464,7 +480,7 @@ async function openEpisode(seriesName, id, t = null, play = false) {
       video.src = url;
       loaded = epKey();
       const p = state.progress[epKey()];
-      const start = startAt = t ?? (p && p.d && p.t < p.d - 30 ? p.t : 0);
+      const start = startAt = pastBroken(t ?? (p && p.d && p.t < p.d - 30 ? p.t : 0));
       recs.clear();                                              // recordings belong to the episode before
       video.addEventListener('loadedmetadata', () => {
         if (me !== opening) return;
@@ -561,7 +577,7 @@ setInterval(pushState, 60000);
 // Load the video again and go on at the same spot. Needed when the address in the player is stale: its token is
 // over an hour old, or the file on Drive was replaced (new id).
 async function reloadVideo(play) {
-  const me = opening, t = video.duration ? video.currentTime : startAt;
+  const me = opening, t = pastBroken(video.duration ? video.currentTime : startAt);
   startAt = t;                       // a second try keeps the spot too
   if (src.ids) delete src.ids[ep.video];
   const url = await src.videoURL(ep.video);
@@ -576,6 +592,9 @@ let retriedAt = 0;
 video.addEventListener('error', () => {
   if (!ep || !video.src) return;
   if (src.kind === 'drive' && !src.signedIn()) { showSignIn(); return; }
+  if (video.error?.code === 3 && pastBroken(video.currentTime) !== video.currentTime) {       // moved into a broken part by hand: go on behind it
+    reloadVideo(!video.paused).catch(handleError); return;
+  }
   if (src.kind === 'drive' && Date.now() - retriedAt > 20e3) {
     retriedAt = Date.now(); reloadVideo(!video.paused).catch(handleError); return;
   }

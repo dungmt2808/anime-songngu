@@ -341,6 +341,10 @@ async function loadClip(quiet) {
     if (page !== p || p.queue[0] !== it) return false;
     if (clipOf !== of) { clipOf = of; clip.src = url; }
   }
+  if (pastBroken(line.s + sh, d.skip) !== line.s + sh || pastBroken(line.e + sh, d.skip) !== line.e + sh) {      // this scene is lost in the file
+    clipOf = ''; clip.remove(); if (!quiet) toast('Cảnh này bị hỏng trong video gốc.');
+    return false;
+  }
   clipEnd = line.e + sh + 0.25;
   clip.currentTime = Math.max(0, line.s + sh - 0.15);
   return true;
