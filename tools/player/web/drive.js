@@ -30,6 +30,7 @@ class DriveSource {
     this.folder = cfg.driveFolderId;
     this.token = null;
     this.expires = 0;
+    this.old = false;               // the last list() came from this device, not from Drive
     this.ids = JSON.parse(localStorage.getItem('driveIds') || '{}');   // file name -> {id, size}
     // Google gives a 1-hour access token. Keep it in localStorage (not sessionStorage) so closing and
     // reopening the app within that hour does not ask to sign in again.
@@ -45,14 +46,15 @@ class DriveSource {
     navigator.serviceWorker?.controller?.postMessage({ token: this.token });
   }
 
+  // called early too: the sign-in window must open right in the tap, not after a download
   _loadGis() {
     if (window.google?.accounts?.oauth2) return Promise.resolve();
-    return new Promise((ok, fail) => {
+    return (this.gis ||= new Promise((ok, fail) => {
       const s = document.createElement('script');
       s.src = 'https://accounts.google.com/gsi/client';
-      s.onload = ok; s.onerror = () => fail(new Error('Không tải được Google Sign-In'));
+      s.onload = ok; s.onerror = () => { this.gis = null; fail(new Error('Không tải được Google Sign-In')); };
       document.head.appendChild(s);
-    });
+    }));
   }
   // Must be called from a click (browsers block the sign-in popup otherwise).
   // prompt '' = only show Google's screens when needed: after the first consent the popup closes by
@@ -84,8 +86,12 @@ class DriveSource {
     this.token = null; this.expires = 0;
     localStorage.removeItem('driveToken'); localStorage.removeItem('driveUsed');
   }
+  _indexes() { return Object.keys(this.ids).filter((n) => n.endsWith('.index.json')).sort(); }
+  // Google's hour is over, but this device has the lists, words and pictures of the last visit: enough to
+  // look around, learn and write in the notebook. Only a video, or an episode never opened here, needs Google.
+  canBrowse() { return this.usedBefore() && this._indexes().length > 0; }
   async ready() {
-    if (!this.signedIn()) throw new Error('signin');
+    if (!this.signedIn() && !this.canBrowse()) throw new Error('signin');
     if ('serviceWorker' in navigator) {
       await navigator.serviceWorker.register('sw.js');
       await navigator.serviceWorker.ready;
@@ -94,6 +100,7 @@ class DriveSource {
     return true;
   }
   async _api(path, params = {}) {
+    if (!this.signedIn()) throw new Error('signin');
     const u = new URL('https://www.googleapis.com/drive/v3/' + path);
     for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
     const r = await fetch(u, { headers: { Authorization: 'Bearer ' + this.token } });
@@ -108,6 +115,14 @@ class DriveSource {
   // Drive's "name contains" only matches word prefixes, so filter by type and check names here.
   // Newest first: if a file was uploaded twice ("keep both"), the newer copy wins.
   async list() {
+    this.old = !this.signedIn();
+    if (this.old) return this._indexes();
+    try { return await this._list(); } catch (e) {
+      if (!this.canBrowse() || /^Drive \d/.test(e.message)) throw e;
+      this.old = true; return this._indexes();        // no network, or Google ended the session early
+    }
+  }
+  async _list() {
     const json = {};
     let pageToken = '';
     do {
@@ -125,7 +140,7 @@ class DriveSource {
     for (const n of Object.keys(this.ids)) if (n.endsWith('.json') && !json[n]) delete this.ids[n];
     Object.assign(this.ids, json);
     this._save();
-    return Object.keys(json).filter((n) => n.endsWith('.index.json')).sort();
+    return this._indexes();
   }
   async find(name) {
     if (this.ids[name]) return this.ids[name];
@@ -176,7 +191,7 @@ class DriveSource {
     try {
       data = await (await this._api('files/' + f.id, { alt: 'media' })).json();
     } catch (e) {                    // file was re-uploaded -> stale id; look it up again once
-      if (e.message === 'signin') throw e;
+      if (!/^Drive \d/.test(e.message)) throw e;       // not signed in, no network: the id is still good
       delete this.ids[name];
       f = await this.find(name);
       data = await (await this._api('files/' + f.id, { alt: 'media' })).json();
@@ -204,6 +219,7 @@ class DriveSource {
     } catch { /* storage full or unavailable: just don't cache */ }
   }
   async videoURL(name) {
+    if (!this.signedIn()) throw new Error('signin');
     const f = await this.find(name);
     if (navigator.serviceWorker?.controller) {
       return `gdrive/${f.id}?t=${encodeURIComponent(this.token)}&size=${f.size}`;

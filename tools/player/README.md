@@ -23,11 +23,13 @@ Tính năng:
 - **Sổ tay:**
   - *Đã lưu*: những từ cậu bấm ☆;
   - *Đã tra*: tự lưu mọi từ cậu đã bấm vào;
-  - *Câu*: những câu cậu bấm ♡.
+  - *Câu*: những câu cậu bấm ♡. Bấm vào thì mở đúng câu đó, kể cả khi phụ đề của tập đã được khớp lại.
+
+  Nút **Học thẻ** đưa các từ đã lưu sang trang Học.
 
   Mỗi danh sách xuất được ra **Anki** (`.txt`, có câu ví dụ, furigana kiểu Anki và từ được in đậm) hoặc **CSV**. Có thêm nút xuất **toàn bộ từ trong phần đã xem** để nhập vào Anki một lần.
 - **Chép chính tả:** nghe một câu, gõ lại (hiragana hoặc kanji), rồi web chấm điểm và tô đỏ chữ sai. Câu trong danh sách bị làm mờ để không lộ đáp án.
-- **Shadowing:** nghe mẫu, ghi âm giọng mình, rồi nghe lại hoặc so sánh với bản gốc. Có chế độ tự chạy cả tập.
+- **Shadowing:** nghe mẫu, ghi âm giọng mình, rồi nghe lại hoặc so sánh với bản gốc. Lúc ghi âm phim tự dừng để không lẫn tiếng. Có chế độ tự chạy cả tập; bấm sang câu khác thì chạy tiếp từ câu đó.
 - **Sửa phụ đề Việt:** bấm bút chì cạnh phụ đề (phím `E`), sửa rồi bấm **Lưu**. File trên Drive giữ nguyên, câu sửa được lưu riêng và đồng bộ giữa các máy.
   - Xem lại và quay về bản gốc: **Sổ tay → Đã sửa**.
   - Muốn ghi hẳn vào file phụ đề: bấm **Tải danh sách**, rồi chạy `tools/translate/import_edits.py <file>`, `apply.py`, `build_data.py`. Khi file mới lên Drive, web tự bỏ các câu sửa đã trùng.
@@ -128,7 +130,7 @@ Không cần chia sẻ công khai: web đọc bằng quyền của chính cậu 
    Client ID không phải mật khẩu, nên để trong code là bình thường.
 
 Lần đầu đăng nhập, Google sẽ báo *"Google hasn't verified this app"*. App này là của cậu, nên chọn **Continue**.
-Cảnh báo này chỉ hiện ở lần cấp quyền đầu tiên. Mỗi lần đăng nhập Google cho dùng 1 giờ; đóng rồi mở lại app trong giờ đó thì không phải đăng nhập. Hết giờ thì bấm **Tiếp tục với Google** (không phải chọn lại quyền). Khi đang xem mà sắp hết giờ, góc trên video hiện nút **Gia hạn Google**: bấm vào thì video chạy tiếp, không bị dừng.
+Cảnh báo này chỉ hiện ở lần cấp quyền đầu tiên. Mỗi lần đăng nhập Google cho dùng 1 giờ; đóng rồi mở lại app trong giờ đó thì không phải đăng nhập. Hết giờ thì web vẫn mở thẳng vào trang chủ bằng bản lưu trên máy: xem danh sách tập, học thẻ, sổ tay đều dùng được, kể cả khi không có mạng (câu ví dụ thì chỉ có ở những tập đã từng mở trên máy đó). Bấm xem một tập thì cửa sổ Google hiện ngay ở lần bấm đó (không phải chọn lại quyền), xong là phim chạy. Nút **Nối Google để đồng bộ** ở trang chủ lấy về chỗ đang xem và sổ tay từ máy khác. Khi đang xem mà sắp hết giờ, góc trên video hiện nút **Gia hạn Google**: bấm vào thì video chạy tiếp, không bị dừng.
 
 ### 3c. Đưa web lên mạng để dùng trên điện thoại
 
@@ -159,7 +161,7 @@ Chạy từ thư mục `anime/`. Cần Node 20 trở lên, `python3`, và Chrome
   - tìm câu theo thời gian, có tính độ lệch phụ đề;
   - furigana kiểu Anki, xuất Anki/CSV;
   - chấm chép chính tả;
-  - phần Drive (API giả lập): phân trang, file trùng tên, id cũ, token hết hạn, lưu sổ tay;
+  - phần Drive (API giả lập): phân trang, file trùng tên, id cũ, token hết hạn, lưu sổ tay, mở web khi hết phiên Google hoặc mất mạng;
   - service worker stream video (Range, `bytes=-N`, lỗi từ Drive).
   - chế độ Nghĩa: nghĩa ngắn, lọc theo cấp, không hai mẫu ngữ pháp trên cùng một từ.
 - `tests/test_build_data.py` (chạy trong `tools/player`: `python3.11 -m unittest discover -s tests`): bỏ ký hiệu của đài, cấp JLPT của từ, các mẫu ngữ pháp và vị trí của chúng trong câu.
@@ -169,6 +171,7 @@ Chạy từ thư mục `anime/`. Cần Node 20 trở lên, `python3`, và Chrome
   - thẻ từ có nghĩa, lưu vào sổ tay, xuất Anki;
   - tab Phân tích, chép chính tả, đổi tập bằng `#tập` trên URL;
   - chế độ Nghĩa: nghĩa và ngữ pháp theo cấp, thẻ ngữ pháp, vừa màn hình điện thoại, xoay ngang, tablet và máy tính;
+  - mở web khi hết phiên Google, thu âm không lẫn tiếng phim, nút Back của Android đóng thẻ đang mở;
   - phát video, giao diện điện thoại, không có lỗi trong console.
 
 Trên GitHub, workflow `.github/workflows/pages.yml` chạy các test này mỗi lần push. Test hỏng thì không deploy lên Pages.

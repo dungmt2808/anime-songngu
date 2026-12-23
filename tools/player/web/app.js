@@ -122,7 +122,17 @@ const grammarDefs = (name = ep?.series) => seriesList.find((s) => s.series === n
 function showLayer(id) {
   const el = document.getElementById(id), host = document.fullscreenElement || document.body;
   if (el.parentElement !== host) host.appendChild(el);
+  if (el.hidden && CLOSE[id]) catchBack(el, CLOSE[id]);
   el.hidden = false;
+}
+// Android's Back closes the card on top; without this it leaves the episode behind the card
+const CLOSE = { popup: () => closePopup(), edit: () => closeEdit(), gram: () => closeGrammar(), detail: () => closeDetail(), settings: () => { $('#settings').hidden = true; } };
+function catchBack(el, close) {
+  if (!('CloseWatcher' in window)) return;
+  const w = new CloseWatcher();
+  w.oncancel = (e) => { if (el.id === 'edit' && edChanged().length) { e.preventDefault(); toast('Bấm Lưu, hoặc ✕ để bỏ chữ vừa gõ.'); } };
+  w.onclose = () => { if (!el.hidden) close(); };
+  new MutationObserver((_, o) => { if (el.hidden) { o.disconnect(); w.destroy(); } }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
 }
 function toast(msg, ms = 3500) {
   const t = $('#toast'); t.textContent = msg; showLayer('toast');
@@ -368,7 +378,8 @@ async function loadSeriesList() {
   const names = await src.list();
   // all at once: with many series one after another is slow from Drive. An index without episodes has nothing to show
   const got = await Promise.all(names.map((n) => src.json(n).then((x) => Object.assign(x, { file: n }), (e) => { console.warn(n, e); return null; })));
-  seriesList = got.filter((x) => x?.episodes?.length);
+  const list = got.filter((x) => x?.episodes?.length);
+  if (list.length || !seriesList.length) seriesList = list;          // read again and nothing came: keep what is on screen
 }
 
 function renderSeries() {
@@ -410,8 +421,13 @@ async function loadEpisode(seriesName, id, k) {
 
 let opening = 0;                // number of the newest openEpisode call
 let startAt = 0;                // where the episode in the player was asked to start
+// The time of a line, asked once its file is here: matching an episode again moves its lines, so a time noted down
+// earlier (`at`) is only the last resort. ja: the Japanese of the line, when it was noted
+const timeOfLine = (i, ja, at = 0) => () => { const n = ja ? findLine(ep.lines, i, ja) : i; return ep.lines[n] ? Math.max(0, vStart(n)) : at; };
+// t: seconds, or what timeOfLine() gives; null = where the person stopped
 async function openEpisode(seriesName, id, t = null, play = false) {
   const me = ++opening;           // Drive is slow: another episode picked meanwhile wins, this one must stop
+  askGoogle();
   try {
     saveProgress(true);
     hideNextUp();
@@ -426,8 +442,9 @@ async function openEpisode(seriesName, id, t = null, play = false) {
     series = seriesList.find((x) => x.series === seriesName) || series;
     const data = await getEpisode(seriesName, id);
     if (me !== opening) return;
-    const same = loaded === key(seriesName, id);
+    const same = loaded === key(seriesName, id) && ep === data;             // not the same: its file was replaced on Drive meanwhile
     ep = data; cur = -1; shown = -2; lastT = null; segment = null;
+    if (typeof t === 'function') t = t();
     if (!same) {
       renderLines();
       buildTrack();
@@ -482,12 +499,15 @@ function setView(v) {
     saveProgress(true); segment = null; video.pause(); hideNextUp();
     $('#sh-auto').checked = false; stopRecording(); closeMic();
     if (document.fullscreenElement) document.exitFullscreen();
+    hushMine(); pending = null;
   }
+  if (v !== view && seriesList.length) $('#empty').hidden = true;       // left instead of signing in: the other pages work without
   if (view === 'study' && v !== 'study') leaveStudy();
   view = v;
   for (const x of ['home', 'study', 'notebook', 'watch']) document.body.classList.toggle('view-' + x, x === v);
   $$('.nav [data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
   if (v !== 'watch') document.title = 'Song Ngữ';
+  showConnect();
 }
 // the address decides the view: '' = home, #phim/Doraemon = all its episodes (home.js), #so-tay = notebook, #hoc… = learn.js, #Doraemon/0050 = that episode
 function route() {
@@ -509,12 +529,13 @@ window.addEventListener('hashchange', route);
 
 function handleError(e) {
   if (e.message === 'signin') { showSignIn(); return; }     // not an error: just not signed in yet
+  if (/popup/i.test(e.message)) { console.warn(e); toast('Cửa sổ Google đã đóng nên chưa nối được. Bấm lại để thử.', 4500); return; }
   console.error(e);
   // fetch() without a network: "Failed to fetch" (Chrome), "Load failed" (Safari)
   toast(!navigator.onLine || /failed to fetch|load failed|networkerror/i.test(e.message)
     ? 'Mất mạng. Kiểm tra Wi-Fi hoặc 4G rồi thử lại.' : 'Lỗi: ' + e.message, 6000);
 }
-window.addEventListener('online', () => { if (src && !seriesList.length) start(); });      // opened without a network
+window.addEventListener('online', () => { if (src && !seriesList.length) start(); else if (src?.old && drive.signedIn()) freshList().then(pullState); });      // opened without a network
 
 function saveProgress(force) {
   if (!ep || loaded !== epKey() || !video.duration || (video.paused && !force)) return;      // not the last episode's time
@@ -660,9 +681,27 @@ $('#w-say').onclick = async () => {
 };
 function noVoice() { if (!tts?.getVoices().some(isJa)) toast('Máy này chưa có giọng đọc tiếng Nhật.'); }
 async function openWord(lemma, info, ctx = null) {
-  popupCtx = { lemma, info, ctx };
-  const s = info.s || ep?.series;
-  const v = (await getVocab(s))[lemma] || { n: 0, ex: [] };
+  const mine = popupCtx = { lemma, info, ctx }, s = info.s || ep?.series;
+  popupWasPlaying = !video.paused;
+  if (settings.pausePopup) video.pause();
+  $('#w-ex').innerHTML = '<li class="muted">Đang tải…</li>';
+  fillWord(vocab[s]?.[lemma]);              // at once with what is known: the first word of a visit waits for the list of words
+  showLayer('popup');
+  const v = (await getVocab(s))[lemma] || { ex: [] };
+  if (popupCtx !== mine || $('#popup').hidden) return;
+  fillWord(v);
+  const items = await Promise.all(v.ex.map(async ([id, li]) => {      // all at once: one after another is slow from Drive
+    try {
+      const d = await getEpisode(s, id);
+      const line = d.lines[li];
+      const html = line.t.map((t) => (t.br ? ' ' : t.sp ? '' : t.l === lemma ? `<mark>${esc(surf(t))}</mark>` : esc(surf(t)))).join('');
+      return `<li data-s="${esc(s)}" data-ep="${id}" data-line="${li}"><div>${html}</div>${line.vi ? `<div class="muted small">${esc(line.vi)}</div>` : ''}<div class="src">${esc(s)} ${id} · ${fmt(line.s)}</div></li>`;
+    } catch (e) { console.warn(e); return ''; }
+  }));
+  if (popupCtx === mine) $('#w-ex').innerHTML = items.join('') || `<li class="muted">${v.ex.length && src.kind === 'drive' && !drive.signedIn() ? 'Nối Google để tải câu ví dụ.' : '—'}</li>`;
+}
+function fillWord(v = {}) {
+  const { lemma, info } = popupCtx, s = info.s || ep?.series;
   const base = info.b || v.b || lemma.split('|')[0];
   const reading = info.r || v.r || '';
   $('#w-word').innerHTML = esc(base) + (reading && reading !== base && hasKanji(base) ? `<rt>${esc(reading)}</rt>` : '');
@@ -679,19 +718,6 @@ async function openWord(lemma, info, ctx = null) {
   $('#w-mazii').href = `https://mazii.net/vi-VN/search/word/javi/${encodeURIComponent(base)}`;
   $('#w-jisho').href = `https://jisho.org/search/${encodeURIComponent(base)}`;
   updateStar();
-  const ul = $('#w-ex'); ul.innerHTML = '<li class="muted">Đang tải…</li>';
-  popupWasPlaying = !video.paused;
-  if (settings.pausePopup) video.pause();
-  showLayer('popup');
-  const items = await Promise.all(v.ex.map(async ([id, li]) => {      // all at once: one after another is slow from Drive
-    try {
-      const d = await getEpisode(s, id);
-      const line = d.lines[li];
-      const html = line.t.map((t) => (t.br ? ' ' : t.sp ? '' : t.l === lemma ? `<mark>${esc(surf(t))}</mark>` : esc(surf(t)))).join('');
-      return `<li data-s="${esc(s)}" data-ep="${id}" data-time="${line.s}"><div>${html}</div>${line.vi ? `<div class="muted small">${esc(line.vi)}</div>` : ''}<div class="src">${esc(s)} ${id} · ${fmt(line.s)}</div></li>`;
-    } catch (e) { console.warn(e); return ''; }
-  }));
-  if (popupCtx?.lemma === lemma) ul.innerHTML = items.join('') || '<li class="muted">—</li>';
 }
 function updateStar() {
   const on = popupCtx && state.words[popupCtx.lemma] && !state.words[popupCtx.lemma].del;
@@ -743,6 +769,8 @@ function renderNotebook() {
   document.body.classList.toggle('nb-edits', settings.nb === 'edits');
   $('#nb-count').textContent = live('words').length + live('lines').length || '';
   $$('[data-nb]').forEach((b) => b.classList.toggle('on', b.dataset.nb === settings.nb));
+  $('#nb-learn').hidden = settings.nb !== 'words' || !live('words').length;
+  if (!$('#tab-notebook').classList.contains('active')) return;       // every word looked up comes by here: no list of thousands nobody sees
   const items = nbItems();
   const ul = $('#notebook');
   if (!items.length) {
@@ -769,7 +797,7 @@ $('#notebook').addEventListener('click', (e) => {
   if (d) { del(settings.nb, d.dataset.del); refreshEdits(); renderNotebook(); if (settings.nb === 'lines' && ep) renderLines(); return; }
   const li = e.target.closest('li[data-k]'); if (!li) return;
   const w = state[settings.nb][li.dataset.k];
-  if (settings.nb === 'lines' || settings.nb === 'edits') openEpisode(w.s, w.ep, w.at, true);
+  if (settings.nb === 'lines' || settings.nb === 'edits') openEpisode(w.s, w.ep, timeOfLine(w.i ?? parseInt(li.dataset.k.split('/')[2], 10), w.text || w.ja, w.at), true);
   else openWord(li.dataset.k, w);
 });
 $$('[data-nb]').forEach((b) => (b.onclick = () => { settings.nb = b.dataset.nb; saveSettings(); renderNotebook(); }));
@@ -782,7 +810,7 @@ function download(name, text, type) {
 }
 const tsvCell = (s) => String(s ?? '').replace(/[\t\n\r]+/g, ' ');
 const csvCell = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);     // the date here, not in London
 const WORD_COLS = ['Từ', 'Cách đọc', 'Nghĩa', 'Từ loại', 'Câu ví dụ', 'Câu (furigana)', 'Dịch câu', 'Nguồn', 'Hán Việt'];       // new columns go last: Anki decks made before keep their fields
 const wordRow = (w) => [w.b, w.r, w.m, POS_VI[w.c] || w.c || '', w.ja, w.furi, w.vi, `${w.s} ${w.ep} ${fmt(w.at || 0)}`, hanViet(w.hv)];
 const LINE_COLS = ['Câu', 'Câu (furigana)', 'Dịch', 'Ngữ pháp', 'Nguồn'];
@@ -807,6 +835,7 @@ function exportCurrent(kind) {
 }
 $('#nb-anki').onclick = () => exportCurrent('anki');
 $('#nb-csv').onclick = () => exportCurrent('csv');
+$('#nb-learn').onclick = () => goStudy('/luu');
 
 // every content word in the parts of episodes already watched, one example sentence each
 $('#nb-watched').onclick = async () => {
@@ -879,16 +908,16 @@ $('#series').addEventListener('click', (e) => {
 $('#w-ex').addEventListener('click', (e) => {
   const li = e.target.closest('li[data-ep]'); if (!li) return;
   popupWasPlaying = false; closePopup();
-  openEpisode(li.dataset.s, li.dataset.ep, +li.dataset.time - 0.3, true);
+  openEpisode(li.dataset.s, li.dataset.ep, timeOfLine(+li.dataset.line), true);
 });
 $('#w-close').addEventListener('click', closePopup);
 $('#popup').addEventListener('click', (e) => { if (e.target.id === 'popup') closePopup(); });
 
-const playPause = () => (video.error && ep ? reloadVideo(true).catch(handleError) : video.paused ? playSafe() : video.pause());
+const playPause = () => (video.error && ep ? (askGoogle(), reloadVideo(true)).catch(handleError) : video.paused ? playSafe() : video.pause());
 $('#btn-play').onclick = playPause;
 $('#btn-prev').onclick = () => (settings.mode === 'watch' ? prevLine() : practiceStep(-1));
 $('#btn-next').onclick = () => (settings.mode === 'watch' ? nextLine() : practiceStep(1));
-$('#btn-replay').onclick = () => (settings.mode === 'watch' ? replayLine() : playSegment(pi));
+$('#btn-replay').onclick = () => (settings.mode === 'watch' ? replayLine() : practicePlay());
 $('#off-earlier').onclick = () => nudgeShift(-0.5);
 $('#off-later').onclick = () => nudgeShift(0.5);
 const toggle = (k) => { settings[k] = !settings[k]; saveSettings(); applyView(); };
@@ -1005,13 +1034,25 @@ $('#s-source').onchange = (e) => { settings.source = e.target.value; saveSetting
 $('#s-signin').onclick = () => signIn();
 $('#btn-signin').onclick = () => signIn();
 $('#renew').onclick = () => signIn();
+$('#connect').onclick = () => signIn();
+// on the home screen, when it shows what this device remembers: what was watched on another one is not here yet
+const showConnect = () => { $('#connect').hidden = !(view === 'home' && src?.kind === 'drive' && seriesList.length && !drive.signedIn() && navigator.onLine !== false); };
+for (const ev of ['online', 'offline']) window.addEventListener(ev, showConnect);
+// The Google hour is over and the person taps something that needs Drive: ask in this same tap. Browsers only let a tap
+// open Google's window; when it stays shut, the sign-in page with its button is there anyway.
+let asking = false;
+function askGoogle() {
+  if (asking || src?.kind !== 'drive' || drive.signedIn() || !drive.usedBefore() || navigator.onLine === false || !navigator.userActivation?.isActive) return;
+  asking = true; signIn().finally(() => { asking = false; });
+}
 // Google tokens last 1 hour. A few minutes before the end, offer a one-tap renewal so the video
 // does not stop (the popup needs a tap: browsers block it otherwise).
 function updateRenew() {
   const b = $('#renew');
   const left = src?.kind === 'drive' && drive.token ? drive.minutesLeft() : Infinity;
   b.hidden = left > 5;
-  if (!b.hidden) b.textContent = left > 1 ? `Gia hạn Google (còn ${Math.floor(left)} phút)` : 'Gia hạn Google';
+  if (!b.hidden) { b.textContent = left > 1 ? `Gia hạn Google (còn ${Math.floor(left)} phút)` : 'Gia hạn Google'; drive._loadGis().catch(() => {}); }
+  showConnect();
 }
 setInterval(updateRenew, 30000);
 $('#s-signout').onclick = () => { pushState().finally(() => { drive.signOut(); location.reload(); }); };
@@ -1040,26 +1081,44 @@ function showSignIn(msg) {
     : msg || (again ? 'Phiên Google 1 giờ đã hết.' : 'Đăng nhập để xem phim trong Drive.');
   $('#btn-signin').textContent = again ? 'Tiếp tục với Google' : 'Đăng nhập Google Drive';
   $('#btn-signin').hidden = !drive.configured();
+  $('#empty-later').hidden = !seriesList.length;               // the other pages work without
 }
+$('#empty-later').onclick = () => { $('#empty').hidden = true; if (view === 'watch') go('home'); };
 
 async function signIn() {
   try {
-    // already watching from Drive: only the token is renewed, the page and the video keep going
-    const watching = src?.kind === 'drive' && ep && seriesList.length;
+    // the page is up already: only the token is renewed, the page and the video keep going
+    const up = src?.kind === 'drive' && seriesList.length;
     await drive.signIn('');
     settings.source = 'drive'; saveSettings();
     updateRenew();
-    if (watching) {
-      $('#empty').hidden = true;
-      if (video.error && !pending) {     // playback already stopped on the old token
-        await reloadVideo(true);
-      }
-      pullState();
-      if (pending) { const p = pending; pending = null; openEpisode(...p); }
-      return;
-    }
-    await start();
+    if (!up) { await start(); return; }
+    $('#empty').hidden = true;
+    const fresh = freshList();
+    if (video.error && ep && view === 'watch' && !pending) await reloadVideo(true);       // playback stopped on the old token
+    pullState();
+    if (!pending) return;
+    $('#stage').classList.add('loading');
+    await fresh;                                     // the episode may have been replaced since
+    if (pending) { const p = pending; pending = null; openEpisode(...p); } else $('#stage').classList.remove('loading');
   } catch (e) { handleError(e); }
+}
+// The page was opened from the copies on this device, or hours ago: look what is new on Drive. What is on screen stays.
+async function freshList() {
+  const before = { ...drive.ids }, changed = (n) => before[n]?.m !== drive.ids[n]?.m;
+  try {
+    await loadSeriesList();
+    if (drive.old) return;
+    for (const s of seriesList) {
+      for (const e of s.episodes) if (changed(e.sub)) epCache.delete(key(s.series, e.id));
+      if (changed(`${s.series}.vocab.json`)) delete vocab[s.series];
+      if (changed(`${s.series}.thumbs.json`)) forgetThumbs(s.series);
+    }
+    series = seriesList.find((s) => s.series === series?.series) || seriesList[0];
+    renderSeries(); showDue(); getVocab(series.series);
+    if (view === 'home') renderHome();
+    if (view === 'study') refreshStudy();
+  } catch (e) { console.warn('list', e); }
 }
 
 async function start() {
@@ -1077,6 +1136,7 @@ async function start() {
     await src.ready();
     await loadSeriesList();
   } catch (e) { handleError(e); return; }
+  if (!seriesList.length && src === drive && !drive.signedIn()) { showSignIn(); return; }       // the browser has thrown the copies away
   $('#btn-signin').hidden = true;
   if (!seriesList.length) { $('#empty').hidden = false; $('#empty-msg').textContent = 'Chưa có phim nào.'; return; }
   $('#empty').hidden = true;
@@ -1084,7 +1144,11 @@ async function start() {
   series = seriesList.find((s) => s.series === last?.[0]) || seriesList[0];
   renderSeries(); showDue();
   route();
-  if (src.kind === 'drive') { pullState(); updateRenew(); }
+  if (src.kind === 'drive') {
+    pullState(); updateRenew();
+    if (!drive.signedIn()) drive._loadGis().catch(() => {});
+    if (navigator.onLine === false) toast('Đang không có mạng: học thẻ và sổ tay vẫn dùng được, xem phim thì chưa.', 5000);
+  }
   getVocab(series.series);
 }
 

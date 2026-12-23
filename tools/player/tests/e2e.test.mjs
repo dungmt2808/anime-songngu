@@ -549,6 +549,43 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.waitFor("document.querySelector('#empty').hidden && ep.id === '0002' && video.readyState >= 1 && video.src.includes('0002')", 'episode after sign-in');
   });
 
+  await t.test('opened after the Google hour: home and cards from this device; the tap on an episode asks Google and opens it', async () => {
+    await cdp.send('Network.enable');
+    await cdp.send('Network.setBlockedURLs', { urls: ['*accounts.google.com*', '*googleapis.com/drive*', '*googleapis.com/upload*'] });
+    await cdp.eval(`(async () => { const c = await caches.open('songngu-data'), ids = {};
+      for (const n of ['Demo.index.json', 'Demo.vocab.json']) { ids[n] = { id: 'id-' + n, size: 1, m: '1' }; await c.put('https://songngu.cache/id-' + n + '?m=1', await fetch('media/' + n)); }
+      localStorage.setItem('driveIds', JSON.stringify(ids)); localStorage.setItem('driveUsed', '1'); localStorage.removeItem('driveToken');
+      settings.source = 'drive'; saveSettings(); const k = Object.keys(vocab.Demo || await local.json('Demo.vocab.json'))[0];
+      state.learn = { [k]: { p: 1, d: dayNo() - 1, f: dayNo() - 2, s: 'Demo', ts: 1 } }; store.set('state', state); })()`);
+    await cdp.send('Page.navigate', { url: 'about:blank' });
+    await cdp.send('Page.navigate', { url: base });
+    await cdp.waitFor("!!document.querySelector('.hero h1')", 'home without signing in');
+    assert.deepEqual([await vis('#empty'), await vis('#connect')], [false, true]);
+    await cdp.eval("goStudy('/on'); true");
+    await cdp.waitFor("page?.kind === 'cards' && document.querySelector('.fc-w b')", 'a card to review');
+    await cdp.eval('page.load.then(() => flip())');
+    assert.equal(await cdp.eval("document.querySelector('.fc-m').textContent !== '' && document.querySelector('#empty').hidden"), true);       // no sentence here, but no sign-in page over it either
+    // the window is closed: the page says so and lets the person go back
+    await cdp.eval("drive.signIn = async () => { window.__asked = (window.__asked || 0) + 1; throw new Error('Popup window closed'); }; go('home'); document.querySelector('[data-hero=play]').click(); true");
+    await cdp.waitFor("!document.querySelector('#empty').hidden && window.__asked === 1", 'asked in the same tap');
+    await cdp.eval("document.querySelector('#empty-later button').click(); true");
+    await cdp.waitFor("view === 'home' && document.querySelector('#empty').hidden && !pending", 'back home');
+    // Google says yes: newer files are looked for before the episode opens
+    await cdp.eval(`Object.assign(drive, { signIn: async () => { drive.token = 't'; drive.expires = Date.now() + 3600e3; }, _list: async () => { window.__listed = 1; return drive._indexes(); },
+      json: (n) => local.json(n), loadState: async () => null, saveState: async () => {}, videoURL: async (n) => { if (!drive.signedIn()) throw new Error('signin'); return local.videoURL(n); } });
+      document.querySelector('[data-hero=play]').click(); true`);
+    await cdp.waitFor("view === 'watch' && ep && video.readyState >= 1 && window.__listed === 1 && document.querySelector('#empty').hidden", 'the episode');
+    assert.equal(await vis('#connect'), false);
+    // renewed while watching: the episode on screen stays, a file replaced on Drive is read the next time it is opened
+    await cdp.eval(`window.__was = ep; drive._list = async () => { for (const e of seriesList[0].episodes) drive.ids[e.sub] = { id: 'n', m: '2' }; return drive._indexes(); }; signIn()`);
+    await cdp.waitFor('!epCache.has(epKey()) && ep === __was', 'newer file noticed');
+    await cdp.eval('openEpisode(ep.series, ep.id, 1); true');
+    await cdp.waitFor("ep !== __was && loaded === epKey() && video.readyState >= 1 && document.querySelectorAll('#lines li').length === ep.lines.length", 'newer file on screen');
+    await cdp.eval("['driveIds', 'driveUsed', 'driveToken'].forEach((k) => localStorage.removeItem(k)); caches.delete('songngu-data'); state.learn = {}; store.set('state', state); true");
+    for (let i = errors.length; i--;) if (/accounts\.google\.com|BLOCKED/i.test(errors[i])) errors.splice(i, 1);      // blocked by this test
+    await cdp.send('Network.setBlockedURLs', { urls: [] });
+  });
+
   await t.test('fixing a Vietnamese line: shown everywhere, synced at once, kept after a reload, undone from the notebook', async () => {
     await cdp.eval(`window.__sent = []; drive.saveState = async (s) => { __sent.push(JSON.parse(JSON.stringify(s))); };
       openEpisode('Demo', '0001'); true`);
@@ -602,6 +639,39 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.waitFor("loaded === 'Demo/0001' && video.readyState >= 1 && pi === 2", 'line 3');
     assert.equal(await cdp.eval('recs.size'), 0);                          // not the voice recorded for episode 2
     await cdp.eval("setMode('watch'); true");
+  });
+
+  await t.test('shadowing: the film is silent while the learner speaks, one voice at a time', async () => {
+    await cdp.eval(`setMode('shadow'); window.__rec = MediaRecorder; window.MediaRecorder = class { constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; } start() { this.state = 'recording'; window.__film = !video.paused; }
+      stop() { this.state = 'inactive'; setTimeout(() => { this.ondataavailable({ data: { size: 1 } }); this.onstop(); }); } };
+      mic = {}; window.__voices = [];
+      mic.getTracks = () => []; video.play(); true`);
+    await cdp.waitFor('!video.paused', 'film playing');
+    await cdp.eval("document.querySelector('#sh-rec').click(); true");
+    await cdp.waitFor("recorder?.state === 'recording'", 'recording');
+    assert.equal(await cdp.eval('window.__film'), false);
+    await cdp.eval(`stopRecording(); window.Audio = class { constructor() { this.paused = true; __voices.push(this); } async play() { this.paused = false; } pause() { this.paused = true; } }; true`);
+    await cdp.waitFor("!document.querySelector('#sh-mine').disabled", 'a recording');
+    await cdp.eval("document.querySelector('#sh-mine').click(); document.querySelector('#sh-mine').click(); true");
+    assert.deepEqual(await cdp.eval('__voices.map((a) => a.paused)'), [true, false]);
+    await cdp.eval("document.querySelector('#sh-model').click(); true");
+    assert.deepEqual(await cdp.eval('__voices.map((a) => a.paused)'), [true, true]);
+    await cdp.eval("window.MediaRecorder = window.__rec; mic = null; recs.clear(); setMode('watch'); video.pause(); true");
+  });
+
+  await t.test('word card opens before the words are loaded; Back on Android closes it, not the episode', async () => {
+    await cdp.eval(`window.__cw = window.CloseWatcher; window.CloseWatcher = class { constructor() { window.__w = this; } destroy() { this.gone = true; } };
+      window.__v = vocab.Demo; delete vocab.Demo; window.__j = src.json; src.json = (n) => n.includes('vocab') ? new Promise((ok) => { window.__give = () => ok(window.__v); }) : local.json(n);
+      video.play().catch(() => {}); openWordAt(1, ep.lines[1].t.findIndex((x) => x.l), null); true`);
+    assert.deepEqual(await cdp.eval("[document.querySelector('#popup').hidden, video.paused, document.querySelector('#w-word').textContent !== '']"), [false, true, true]);
+    await cdp.eval('__give(); true');
+    await cdp.waitFor("document.querySelector('#w-meaning').textContent !== ''", 'its meaning');
+    await cdp.eval('__w.onclose(); true');
+    await cdp.waitFor("document.querySelector('#popup').hidden && __w.gone && view === 'watch'", 'closed, still watching');
+    // typed text is not thrown away by Back
+    await cdp.eval("openEdit(1); document.querySelector('#e-text').value = 'abc'; document.querySelector('#e-text').dispatchEvent(new Event('input')); true");
+    assert.equal(await cdp.eval("(() => { let kept = false; __w.oncancel({ preventDefault() { kept = true; } }); return kept; })()"), true);
+    await cdp.eval("closeEdit(); video.pause(); window.CloseWatcher = window.__cw; src.json = window.__j; true");
   });
 
   await t.test('a file replaced on Drive: the video is looked up again and goes on at the same spot', async () => {

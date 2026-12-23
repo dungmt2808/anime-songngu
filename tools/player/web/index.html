@@ -8,7 +8,7 @@
 <title>Song Ngữ</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -61,6 +61,7 @@
   </header>
 
   <div id="home"><div class="home-wait"></div></div>
+  <button id="connect" class="connect" hidden>Nối Google để đồng bộ</button>
   <div id="study"></div>
 
   <main id="main">
@@ -193,6 +194,7 @@
           <button class="toggle" data-nb="edits">Đã sửa <span id="nb-ec"></span></button>
         </div>
         <span class="grow"></span>
+        <button class="btn small" id="nb-learn" title="Học các từ đã lưu bằng thẻ" hidden><svg><use href="#i-star"/></svg>Học thẻ</button>
         <button class="btn small" id="nb-anki" title="Xuất cho Anki"><svg><use href="#i-down"/></svg>Anki</button>
         <button class="btn small" id="nb-csv" title="Xuất CSV"><svg><use href="#i-down"/></svg>CSV</button>
         <button class="btn small" id="nb-edits" title="Tải các câu đã sửa thành một file"><svg><use href="#i-down"/></svg>Tải danh sách</button>
@@ -214,6 +216,7 @@
     <p class="landing-vi">Hôm nay xem gì?</p>
     <p id="empty-msg" class="muted"></p>
     <button id="btn-signin" class="btn primary big-btn" hidden>Đăng nhập Google Drive</button>
+    <p id="empty-later" hidden><button class="btn ghost">Để sau</button></p>
   </div>
 </div>
 

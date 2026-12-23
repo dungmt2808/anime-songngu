@@ -22,6 +22,10 @@ async function thumbURL(s, id) {
   thumbBlobs.set(k, url);
   return url;
 }
+function forgetThumbs(s) {
+  delete thumbSets[s];
+  for (const [k, u] of thumbBlobs) if (k.startsWith(s + '/')) { URL.revokeObjectURL(u); thumbBlobs.delete(k); }
+}
 // a place for the picture; fillPics() puts it in once loaded. Without one the episode number shows.
 const picHTML = (s, id) => `<span class="pic" data-pic="${esc(s)}/${esc(id)}"><b>${+id || esc(id)}</b></span>`;
 function fillPics(root) {

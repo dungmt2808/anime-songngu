@@ -95,7 +95,7 @@ async function sentenceOf(it) {
   const inLine = (line) => (!line ? -1 : isGrammar(it.k) ? (line.gs || []).findIndex((g) => g[0] === it.k.slice(2)) : line.t.findIndex((t) => t.l === it.k && !t.sp));
   const exs = it.exs || (isGrammar(it.k) ? seriesList.find((x) => x.series === it.s)?.grammar?.[it.k.slice(2)]?.ex : vocab[it.s]?.[it.k]?.ex) || [];
   for (const [id, i] of [...(it.ep ? [[it.ep, it.i]] : []), ...exs]) {
-    let d; try { d = await getEpisode(it.s, id); } catch (e) { if (e.message === 'signin') throw e; continue; }
+    let d; try { d = await getEpisode(it.s, id); } catch { continue; }          // not on this device and no Google session, or no network: another example, else a card without one
     let at = i;
     if (inLine(d.lines[at]) < 0) at = d.lines.findIndex((l) => inLine(l) >= 0);
     if (at < 0) continue;
@@ -131,7 +131,7 @@ const backBtn = (x) => `<button class="ib" data-do="up" title="${x ? 'Dừng' : 
 
 async function renderStudy(parts) {
   const me = ++studyRun, old = page;
-  clipStop();
+  clipStop(); $('#empty').hidden = true;
   const s = (series || seriesList[0]).series;
   if (!old) draw('<div class="st"><p class="muted">Đang tải…</p></div>');
   try {
@@ -347,7 +347,7 @@ async function loadClip(quiet) {
 }
 async function playClip() {
   const box = study.querySelector('.fc-clip');
-  clipStop();
+  clipStop(); askGoogle();
   const me = soundRun;
   try {
     if (clip.parentElement !== box) box.append(clip);           // taken away when it could not be opened: try again

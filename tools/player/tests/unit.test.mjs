@@ -511,6 +511,45 @@ test('Drive json(): a re-uploaded file (stale id) is looked up again once', asyn
   assert.equal(ev('__d.ids')['Demo.vocab.json'].id, 'NEW');
 });
 
+test('Drive after the Google hour: lists, words and opened episodes come from this device, a video asks to sign in', async () => {
+  const caches = new MemoryCaches(), store = await caches.open('songngu-data');
+  let offline = false;
+  const fetch = mockFetch(() => { if (offline) throw new TypeError('Failed to fetch'); return { status: 401, body: '' }; });
+  const { ctx, ev } = loadPage(PAGE, { fetch, caches });
+  const ids = { 'Demo.index.json': { id: 'I', size: 1, m: '1' }, 'Demo-0001.sub.json': { id: 'S', size: 1, m: '1' }, 'Demo-0001.mp4': { id: 'V', size: 9 } };
+  ctx.localStorage.setItem('driveIds', JSON.stringify(ids));
+  const make = () => ev("__d = new DriveSource({ googleClientId: 'cid' })");
+  make(); await assert.rejects(ev('__d.ready()'), { message: 'signin' });            // never signed in here, or signed out
+  ctx.localStorage.setItem('driveUsed', '1');
+  await store.put('https://songngu.cache/I?m=1', new Response('{"series":"Demo"}'));
+  make(); assert.equal(await ev('__d.ready()'), true);
+  assert.deepEqual([...await ev('__d.list()')], ['Demo.index.json']);
+  assert.equal(ev('__d.old'), true);
+  assert.equal((await ev("__d.json('Demo.index.json')")).series, 'Demo');
+  await assert.rejects(ev("__d.json('Demo-0001.sub.json')"), { message: 'signin' });      // never opened here
+  await assert.rejects(ev("__d.videoURL('Demo-0001.mp4')"), { message: 'signin' });
+  assert.equal(fetch.calls.length, 0);
+  assert.equal(ev('__d.ids')['Demo-0001.sub.json'].id, 'S');                              // still known for later
+  // signed in, but the network is gone
+  offline = true; ev("__d.token = 't'; __d.expires = Date.now() + 3600e3");
+  assert.deepEqual([...await ev('__d.list()')], ['Demo.index.json']);
+  assert.equal(ev('__d.old'), true);
+  await assert.rejects(ev("__d.json('Demo-0001.sub.json')"), /Failed to fetch/);
+  assert.equal(ev('__d.ids')['Demo-0001.sub.json'].id, 'S');
+});
+
+test('a saved line is found by its words: matching the episode again moved it', () => {
+  const { ctx, ev } = loadPage(PAGE);
+  ctx.__d = JSON.parse(JSON.stringify(ep1));
+  ev('ep = __d'); const ja = ev('plain(ep.lines[2])'), at = ep1.lines[2].s;
+  ctx.__d.lines.forEach((l) => { l.s += 4; l.e += 4; });
+  assert.equal(ev(`timeOfLine(2, ${JSON.stringify(ja)}, ${at})()`), at + 4);
+  assert.equal(ev(`timeOfLine(0, ${JSON.stringify(ja)}, ${at})()`), at + 4);              // another number too
+  assert.equal(ev(`timeOfLine(2, 'もうない', ${at})()`), at);                              // gone: the time noted then
+  ev("state.shifts['Demo/0001'] = { v: 1.5, ts: 1 }");
+  assert.equal(ev('timeOfLine(1)()'), ep1.lines[1].s + 4 + 1.5);                            // an example sentence, with the shift of its episode
+});
+
 test('Drive: an expired token turns into a sign-in request', async () => {
   const fetch = mockFetch(() => ({ status: 401, body: 'expired' }));
   const { ev } = loadPage(PAGE, { fetch });

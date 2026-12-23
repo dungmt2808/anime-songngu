@@ -48,7 +48,7 @@ function refreshEdits() {
   const sig = JSON.stringify(state.edits);
   if (sig === edSeen) return;
   edSeen = sig;
-  for (const d of epCache.values()) applyEdits(d);
+  for (const d of new Set([...epCache.values(), ...(ep ? [ep] : [])])) applyEdits(d);          // ep: on screen, maybe no longer the newest file
   paintEdits();
 }
 function paintEdits() {

@@ -10,7 +10,7 @@ function setMode(m, initial = false) {
   $$('.modes button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
   $('#btn-autopause').hidden = m !== 'watch';
   stopRecording();
-  if (m !== 'shadow') { $('#sh-auto').checked = false; closeMic(); }
+  if (m !== 'shadow') { $('#sh-auto').checked = false; hushMine(); closeMic(); }
   if (m === 'watch') { segment = null; shown = -2; return; }
   if (!initial && ep) enterPractice();
 }
@@ -38,11 +38,13 @@ function practiceGoto(i, play = true) {
   pi = Math.max(0, Math.min(ep.lines.length - 1, i));
   userScrolledAt = 0;
   setCurrent(pi, true);
-  stopRecording();
+  stopRecording(); hushMine();
   if (settings.mode === 'dictation') renderDictation();
   if (settings.mode === 'shadow') renderShadow();
-  if (play) playSegment(pi);
+  if (play) practicePlay();
 }
+// automatic shadowing goes on from the line picked
+function practicePlay() { stopRecording(); hushMine(); if ($('#sh-auto').checked) autoStep(); else playSegment(pi); }
 
 // ---------- dictation ----------
 const hira = (s) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
@@ -155,6 +157,7 @@ function meter(on) {
 }
 
 async function record(onDone) {
+  segment = null; video.pause(); hushMine();              // the film must not be on the recording
   try { await getMic(); } catch (e) { toast('Không mở được micro: ' + e.message, 6000); $('#sh-auto').checked = false; return; }
   stopRecording();
   const i = pi, line = ep.lines[i], k = epKey();
@@ -185,32 +188,34 @@ function stopRecording() {
   clearInterval(recTimer);
   if (recorder && recorder.state === 'recording') recorder.stop();
 }
+let mine = null;                 // the learner's own voice while it plays: one voice at a time
+function hushMine() { mine?.pause(); mine = null; }
 function playMine(i, cb) {
+  hushMine(); segment = null; video.pause();
   const url = recs.get(i); if (!url) { cb?.(); return; }
-  const a = new Audio(url);
-  a.onended = () => cb?.();
+  const a = mine = new Audio(url), over = () => { if (mine === a) { mine = null; cb?.(); } };
+  a.onended = a.onerror = over;
   $('#sh-status').textContent = 'Đang phát giọng cậu…';
-  a.play();
+  a.play().catch(over);
 }
 
-$('#sh-model').onclick = () => playSegment(pi);
+$('#sh-model').onclick = practicePlay;
 $('#sh-rec').onclick = () => (recorder?.state === 'recording' ? stopRecording() : record());
 $('#sh-mine').onclick = () => playMine(pi, () => renderShadow());
-$('#sh-compare').onclick = () => playSegment(pi, () => setTimeout(() => playMine(pi, () => renderShadow()), 250));
+$('#sh-compare').onclick = () => { const i = pi; hushMine(); playSegment(i, () => setTimeout(() => { if (i === pi && !segment && video.paused) playMine(i, () => renderShadow()); }, 250)); };
 $('#sh-prev').onclick = () => practiceStep(-1);
 $('#sh-next').onclick = () => practiceStep(1);
 
-// auto: model -> record -> play back -> next line, until unticked
+// auto: model -> record -> play back -> next line, until unticked. Another line picked meanwhile starts a new round there
+let autoRun = 0;
 function autoStep() {
-  if (!$('#sh-auto').checked || settings.mode !== 'shadow' || view !== 'watch' || !ep) return;
-  playSegment(pi, () => {
-    if (!$('#sh-auto').checked) return;
-    record((i) => playMine(i, () => {
-      if (!$('#sh-auto').checked) return;
-      if (speechFrom(pi, 1) === null) { $('#sh-auto').checked = false; return; }
-      practiceStep(1, false);
-      setTimeout(autoStep, 400);
-    }));
-  });
+  const me = ++autoRun, on = () => me === autoRun && $('#sh-auto').checked && settings.mode === 'shadow' && view === 'watch' && !!ep;
+  if (!on()) return;
+  playSegment(pi, () => on() && record((i) => on() && playMine(i, () => {
+    if (!on()) return;
+    if (speechFrom(pi, 1) === null) { $('#sh-auto').checked = false; renderShadow(); return; }
+    practiceStep(1, false);
+    setTimeout(() => on() && autoStep(), 400);
+  })));
 }
-$('#sh-auto').onchange = (e) => { if (e.target.checked) autoStep(); else stopRecording(); };
+$('#sh-auto').onchange = (e) => { if (e.target.checked) autoStep(); else { autoRun++; stopRecording(); hushMine(); } };
