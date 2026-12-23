@@ -55,7 +55,7 @@ python3.11 prep.py ../../Doraemon-SongNgu/Doraemon-0011.ja.srt      # khoảng 4
 python3.11 remap.py ../../Doraemon-SongNgu/Doraemon-0120.ja.srt
 ```
 
-Lệnh này đánh số lại `vi.tsv` theo danh sách câu mới và in ra các câu mới cần dịch. Dịch xong thì chạy `apply.py`. `prep.py` tự chụp lại ảnh cho câu đã đổi giờ.
+Lệnh này đánh số lại `vi.tsv` theo danh sách câu mới và in ra các câu mới cần dịch. Dịch xong thì chạy `apply.py`. Cả hai lệnh nhận nhiều file một lúc. `prep.py` tự chụp lại ảnh cho câu đã đổi giờ.
 
 ## Bài học
 

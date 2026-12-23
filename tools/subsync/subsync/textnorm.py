@@ -6,6 +6,7 @@ compared as character bigram sets.
 """
 import re
 import unicodedata
+from functools import lru_cache
 
 _kakasi = None
 
@@ -20,6 +21,7 @@ def _converter():
     return _kakasi
 
 
+@lru_cache(maxsize=100_000)      # the slow part of `align`: the same captions are asked for again and again
 def kana(text: str) -> str:
     """Reduce text to unvoiced, full-size hiragana. Speaker tags like （のび太） are removed."""
     t = unicodedata.normalize('NFKC', text)

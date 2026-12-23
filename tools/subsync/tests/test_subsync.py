@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 from subsync.textnorm import kana, bigrams                       # noqa: E402
-from subsync.fit import fit_segments, late_cut, assign, build, cut, join_parts, quality, longest_gap, doubtful_windows  # noqa: E402
+from subsync.fit import fit_segments, late_cut, assign, build, cut, join_parts, quality, longest_gap, off_stretch, doubtful_windows  # noqa: E402
 from subsync.matching import anchors                              # noqa: E402
 from subsync import config as C                                   # noqa: E402
 
@@ -123,6 +123,21 @@ class Fit(unittest.TestCase):
         A = [(i, 133.3) for i in range(0, 40, 2)] + [(i, 128.6) for i in range(41, 51, 2)] + [(i, 133.4) for i in range(52, 90, 2)]
         self.assertEqual([round(s[2]) for s in fit_segments(A)], [133])
 
+    def test_a_video_longer_at_every_break_goes_down_in_steps(self):
+        A = [(i, 21.4 - 5 * (i // 20) + random.uniform(-.4, .4)) for i in range(0, 100, 3)]
+        segs = fit_segments(A)
+        self.assertEqual(len(segs), 5)
+        for s, true in zip(segs, (21.4, 16.4, 11.4, 6.4, 1.4)):
+            self.assertAlmostEqual(s[2], true, delta=.4)
+
+    def test_anchors_that_contradict_a_stretch_are_reported(self):
+        A = [(i, self.true[i]) for i in range(0, 100, 5)]
+        self.assertFalse(off_stretch(self.ev, A, self.true))
+        late = [(i, o + (2.2 if 20 <= i <= 35 else 0)) for i, o in A]
+        self.assertTrue(off_stretch(self.ev, late, self.true))
+        mixed = [(i, o + (2.2 if i % 2 else -2.2)) for i, o in A]       # one early, one late: only noise
+        self.assertFalse(off_stretch(self.ev, mixed, self.true))
+
     def test_a_long_step_back_is_kept(self):
         A = [(i, 140.0) for i in range(0, 40, 2)] + [(i, 131.0) for i in range(40, 80, 2)]
         self.assertEqual([round(s[2]) for s in fit_segments(A)], [140, 131])
@@ -194,6 +209,48 @@ class Matching(unittest.TestCase):
         self.assertAlmostEqual(A[0][1], 130.0)
 
 
+    def test_a_short_caption_before_the_heard_one_does_not_take_the_anchor(self):
+        for short in ('え？', 'ううー！', 'それ！'):                      # no, one or two pairs of kana
+            lines = [ev(10, 2, 'まったく違う言葉ですよ'), ev(20, 2, short), ev(22, 3, 'お風呂に入ろう！')]
+            self.assertEqual([(i, o) for i, o, _ in anchors([(5.0, 8.0, 'お風呂に入ろう!')], lines)], [(2, 17.0)], short)
+
+    def test_a_sentence_over_two_captions_is_timed_by_the_first(self):
+        lines = [ev(10, 2, 'それにしても'), ev(12, 3, '全然見つからないなあ')]
+        self.assertEqual([(i, o) for i, o, _ in anchors([(5.0, 9.0, 'それにしても全然見つからないな')], lines)], [(0, 5.0)])
+
+
+class Commands(unittest.TestCase):
+    """align and refine for an episode whose video was deleted after it had been heard."""
+    TALK = ['お風呂に入ろう', '宿題がまだ終わらない', '空を自由に飛びたいな', '先生に叱られてしまった', '野球の試合に負けたんだ',
+            'おやつを食べに帰ろう', '新しい漫画を貸してよ', '裏山まで競争しよう', '静かな場所で眠りたい', '明日は遠足の日だね']
+
+    def test_deleted_video(self):
+        from subsync.__main__ import cmd_align, cmd_refine
+        with tempfile.TemporaryDirectory() as d:
+            for x in ('v', 's', 'w/asr', 'o'):
+                os.makedirs(os.path.join(d, x))
+            subs = pysubs2.SSAFile(); subs.events = [ev(130 + 10 * i, 3, t) for i, t in enumerate(self.TALK)]
+            subs.save(os.path.join(d, 's', 'a.srt'))
+            with open(os.path.join(d, 'w/asr/0001.json'), 'w', encoding='utf-8') as f:
+                json.dump({'duration': 400, 'segments': [[10 * i, 10 * i + 3, t] for i, t in enumerate(self.TALK)]}, f)
+            with open(os.path.join(d, 'w/report.json'), 'w', encoding='utf-8') as f:
+                json.dump([{'id': '0001', 'video': 'one.mp4', 'subtitle': 'a.srt', 'status': 'ok'}], f)    # an old record: no "doubt"
+            with open(os.path.join(d, 'c.json'), 'w') as f:
+                json.dump({'name': 't', 'series': 'T', 'video_dir': 'v', 'video_id_regex': r'(\d+)', 'sub_dir': 's',
+                           'output_dir': 'o', 'work_dir': 'w'}, f)
+            cfg = C.load(os.path.join(d, 'c.json'))
+
+            def read():
+                with open(os.path.join(d, 'w/report.json'), encoding='utf-8') as f:
+                    return json.load(f)[0]
+            cmd_align(cfg, set())
+            self.assertEqual((read()['video'], read()['lines_kept']), ('one.mp4', '10/10'))
+            self.assertEqual(pysubs2.load(os.path.join(d, 'o/T-0001.ja.srt'))[1].start, 10000)
+            self.assertTrue(read()['doubt'])                    # nobody spoke in the last five minutes
+            cmd_refine(cfg, set())
+            self.assertFalse(read()['refined'])
+
+
 class Listening(unittest.TestCase):
     def test_extra_windows_are_added_to_the_old_transcript(self):
         import numpy as np
@@ -242,6 +299,38 @@ class Listening(unittest.TestCase):
             self.assertEqual((round(data['duration']), data['heard']), (10, [0, 7]))
             with mock.patch.object(asr, 'audio_gaps', side_effect=AssertionError('corrected twice')):
                 asr.fix_clock(v, cache, {'whisper': {}})
+
+    def test_a_damaged_frame_with_another_rate_does_not_add_silence(self):
+        import subprocess
+        import numpy as np
+        from subsync import asr
+        with tempfile.TemporaryDirectory() as d:
+            def mp3(name, rate, sec, tone):
+                subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', f'sine=frequency={tone}:duration={sec}:sample_rate={rate}',
+                                '-c:a', 'libmp3lame', '-write_xing', '0', '-id3v2_version', '0', os.path.join(d, name)], check=True)
+                with open(os.path.join(d, name), 'rb') as f:
+                    return f.read()
+            v = os.path.join(d, 'v.mp3')
+            with open(v, 'wb') as f:
+                f.write(mp3('a.mp3', 44100, 6, 300) + mp3('b.mp3', 48000, 0.1, 300) + mp3('c.mp3', 44100, 4, 2000))
+            a = asr.read_audio(v)
+            self.assertAlmostEqual(len(a) / asr.SR, 10, delta=0.5)
+            high = [np.abs(np.fft.rfft(a[t * asr.SR:(t + 1) * asr.SR])).argmax() > 1000 for t in range(9)]
+            self.assertEqual(high, [False] * 6 + [high[6]] + [True] * 2)      # the second tone starts at 6 s, not later
+
+    def test_a_broken_sample_does_not_silence_the_rest(self):
+        import subprocess
+        import numpy as np
+        from subsync import asr
+        with tempfile.TemporaryDirectory() as d:
+            x = np.sin(np.arange(4 * 16000) / 5).astype(np.float32) * .5
+            x[16000:16010] = [np.nan, np.inf, -np.inf, 1e30, -1e30] * 2
+            v = os.path.join(d, 'v.wav')
+            subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', '16000', '-ac', '1', '-i', '-', '-c:a', 'pcm_f32le', v],
+                           input=x.tobytes(), check=True)
+            a = asr.read_audio(v)
+            self.assertTrue(np.isfinite(a).all() and np.abs(a).max() < 1.5)
+            self.assertAlmostEqual(float(np.abs(a[3 * 16000:]).max()), .5, delta=.05)
 
 
 class Config(unittest.TestCase):

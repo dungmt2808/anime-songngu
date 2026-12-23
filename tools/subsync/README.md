@@ -63,6 +63,8 @@ python3.11 -m subsync configs/doraemon-2005.json asr
 python3.11 -m subsync configs/doraemon-2005.json align
 ```
 
+Tập đã xoá video vẫn khớp lại được, vì chỉ cần bản nghe trong `work_dir/asr`. Khi hai nguồn phụ đề tốt ngang nhau, tập nào giữ file của tập đó, để bản dịch không bị đổi câu chữ.
+
 Lệnh in ra từng tập và ghi báo cáo vào `work_dir/report.md` / `report.json`.
 
 Có thể gộp hai bước: `... all`.
@@ -72,7 +74,7 @@ Có thể gộp hai bước: `... all`.
 | status | Ý nghĩa | Việc cần làm |
 |---|---|---|
 | `ok` | Khớp tốt | Không cần làm gì |
-| `CHECK` | Có phụ đề nhưng mốc hơi lệch (inlier < 0.6), mất > 5% số dòng, hoặc có đoạn dài hơn 40% video không có mốc nào xác nhận | Chạy `refine` cho tập đó, rồi xem lại báo cáo |
+| `CHECK` | Có phụ đề nhưng mốc hơi lệch (inlier < 0.6), mất > 5% số dòng, có đoạn dài hơn 40% video không có mốc nào xác nhận, hoặc có từ 3 mốc liền nhau cùng nói phụ đề sớm (hay cùng nói trễ) hơn 1,7 giây (`off` trong `report.json`) | Chạy `refine` cho tập đó, rồi xem lại báo cáo |
 | `no subtitle found` | Kho không có phụ đề cho tập này | Tải thêm phụ đề vào `sub_dir` rồi chạy lại `align` |
 
 ### Bước 4: nghe lại chỗ nghi ngờ (`refine`)
@@ -83,8 +85,8 @@ python3.11 -m subsync configs/doraemon-2005.json refine --only 0108 0114
 
 - Bước 1 chỉ nghe 20 giây trong mỗi 90 giây, nên dễ bỏ sót chỗ video bị cắt 3–5 giây (thường nằm ở vài phút đầu mỗi truyện). Lúc đó lời chạy sớm hoặc trễ 3–5 giây.
 - `refine` nghe thêm 160 giây đầu của mỗi đoạn và mọi đoạn dài hơn 100 giây chưa có mốc xác nhận, rồi khớp lại. Mỗi tập mất khoảng 1–2 phút.
-- Cần có `report.json` từ bước `align`. Tập đã `refine` rồi sẽ được bỏ qua.
-- Tập đã dịch: chạy lại `apply.py` để bản tiếng Việt lấy giờ mới. Nếu số dòng tiếng Nhật thay đổi thì phải chạy `prep.py` và sửa `vi.tsv`.
+- Cần có `report.json` từ bước `align`. Tập đã `refine` rồi sẽ được bỏ qua. Tập đã xoá video thì không nghe lại được, lệnh in ra số tập.
+- Tập đã dịch: chạy lại `apply.py` để bản tiếng Việt lấy giờ mới. Chạy `tools/translate/remap.py` trước, phòng khi số dòng tiếng Nhật thay đổi.
 
 Ý nghĩa các cột: `inlier` là tỉ lệ mốc khớp trong ±1.5 giây, `median err` là sai số trung vị (giây), `segments` là độ lệch của từng đoạn (giây).
 
@@ -93,7 +95,7 @@ python3.11 -m subsync configs/doraemon-2005.json refine --only 0108 0114
 1. **Lấy mốc bằng Whisper.** Mỗi câu Whisper nghe được được đổi sang hiragana. Việc này dùng pykakasi, bỏ dấu ゛゜, đổi kana nhỏ thành kana lớn, và bỏ tên người nói trong ngoặc （のび太）. Sau đó câu được so với từng dòng phụ đề bằng tập bigram ký tự. Nhờ vậy `トラエモン` (Whisper nghe sai) vẫn khớp với `ドラえもん`.
    Một mốc gồm: (dòng phụ đề i, độ lệch = thời điểm trong phụ đề − thời điểm trong video).
 2. **Chọn phụ đề.**
-   - Lọc nhanh: chọn 6 file trong kho có nhiều bigram chung nhất với toàn bộ lời Whisper nghe được.
+   - Lọc nhanh: chọn 10 file trong kho có nhiều bigram chung nhất với toàn bộ lời Whisper nghe được.
    - Đếm số mốc tốt (độ giống ≥ 0.75) cho từng file. Dưới 8 mốc tốt nghĩa là không có phụ đề; file đúng thường có 15–56 mốc.
    - Kho thường có cùng một tập từ nhiều nguồn (theo ngày, shincaps, NanakoRaws). Công cụ căn thử tất cả và chọn bản khớp chặt nhất. Bản cần ít đoạn hơn được ưu tiên, vì có bản bị trôi đồng hồ.
 3. **Tìm các đoạn lệch.** Dùng quy hoạch động trên các mốc để tìm độ lệch hằng số theo từng đoạn, có phạt mỗi khi mở đoạn mới. Mốc sai (outlier) chỉ bị tính tối đa 3 giây.
@@ -111,8 +113,11 @@ python3.11 -m subsync configs/doraemon-2005.json refine --only 0108 0114
 - Python hệ thống: `pykakasi` cần `wrapt`/`deprecated` mới hơn bản của Ubuntu (đã ghi trong requirements). Pytest của hệ thống lỗi với 3.11, nên test dùng `unittest`.
 
 - **Video chỉ bị cắt bớt, nên độ lệch chỉ tăng.** Whisper hay nghe trễ các tiếng kêu ngắn ("うわー！"), trông như độ lệch giảm vài giây. `fit_segments` phạt nặng bước lùi từ 1,5 đến 60 giây (`BACK`). Bước lùi lớn hơn là đổi thứ tự truyện, vẫn cho phép.
+  Ngoại lệ: tập 0224 dài thêm 5 giây ở mỗi đoạn quảng cáo, nên độ lệch giảm theo bậc (21 → 16 → 11 → 6 → 1). Bước lùi nhỏ được chấp nhận khi nó giải thích thêm được ít nhất 20% số mốc (`STEPS_GAIN`).
+- **Mốc của một cặp dòng tính giờ theo dòng đầu, nên dòng đầu phải được nghe thấy.** Trước 23/12/2026, câu ngắn như "え？" đứng trước câu nghe được đã giành mất mốc, làm 43 tập lệch 1–5 giây ở vài đoạn mà báo cáo vẫn `ok`. Nay dòng đầu phải trùng ít nhất một nửa (`FIRST_HEARD`).
+- **Muốn kiểm tra giờ mà không dựa vào Whisper:** so mốc phụ đề với độ to của tiếng (lọc 300–3000 Hz, trừ trung bình 20 giây) trên khoảng 40–200 dòng, dịch từ −6 đến +6 giây. Đỉnh nằm ở 0 là đúng giờ. Cách này không chọn được phụ đề (xem trên), nhưng khi đã biết đúng file thì đo được độ lệch tới khoảng 0,3 giây. Phải đọc tiếng bằng `asr.read_audio`.
 - **Sau một chỗ cắt ngắn (≤ 10 giây), câu trước có thể còn hiện khi câu sau đã bắt đầu.** `build` rút ngắn câu trước, không bỏ câu sau.
-- **Gói âm thanh hỏng làm đồng hồ chạy thiếu.** 219/279 video Doraemon có vài gói âm thanh hỏng. ffmpeg bỏ qua chúng, nên lời sau chỗ hỏng bị tính sớm 1–7 giây, trong khi báo cáo vẫn `ok` (các mốc vẫn khớp với nhau). `read_audio` nay chèn khoảng lặng vào đó (`aresample=async`).
+- **Gói âm thanh hỏng làm đồng hồ chạy thiếu.** 219/279 video Doraemon có vài gói âm thanh hỏng. ffmpeg bỏ qua chúng, nên lời sau chỗ hỏng bị tính sớm 1–7 giây, trong khi báo cáo vẫn `ok` (các mốc vẫn khớp với nhau). `read_audio` nay đặt từng đoạn tiếng vào đúng giờ ghi trong file. Đừng dùng `aresample=async` của ffmpeg: gặp gói hỏng mang tần số khác (0014, 0120, 0142, 0228, 0260) nó khởi động lại và chèn thêm vài phút im lặng.
   Bản nghe cũ hơn 22/12/2026 thì sửa bằng lệnh dưới đây, không phải chạy lại Whisper, rồi chạy `align`, `remap.py` và `apply.py`:
   ```bash
   python3.11 -m subsync configs/doraemon-2005.json clock --only 0111 0128

@@ -12,7 +12,7 @@ DEFAULTS = {
     'output_name': '{series}-{id}',
     'video_output': 'hardlink',      # hardlink | symlink | copy | none
     'language': 'ja',
-    'shortlist': 6,
+    'shortlist': 10,                 # files compared line by line; the right one was 8th for a long special
     'overrides': {},                 # {"0039": "file.srt"}, null to skip, or a list when parts come from several files (see README)
     'whisper': {'model': 'base', 'window_s': 20, 'every_s': 90,
                 'workers': 2, 'threads_per_worker': 6, 'nice': 15},

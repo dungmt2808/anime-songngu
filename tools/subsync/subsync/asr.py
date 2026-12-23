@@ -14,17 +14,29 @@ SR = 16000
 
 
 def read_audio(path):
-    """Mono 16 kHz samples on the clock of the video. Damaged audio packets are common in these files and decode
-    to nothing: `aresample=async` puts silence there, otherwise everything after them comes seconds too early."""
-    pcm = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-vn', '-af', 'aresample=async=1:first_pts=0',
-                          '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True).stdout
-    return np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768
+    """Mono 16 kHz samples on the clock of the video. Damaged audio packets are common in these files and decode to
+    nothing, so each stretch between two gaps is put where its own time says. (ffmpeg's `aresample=async` does that
+    too, but a damaged packet with another sample rate makes it start again and add minutes of silence: 0260.)"""
+    r = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', path, '-vn', '-af', 'ashowinfo',
+                        '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True)
+    pcm = np.frombuffer(r.stdout, dtype=np.int16).astype(np.float32) / 32768
+    out = np.zeros(int(duration(path) * SR) + 1, dtype=np.float32)
+    parts = [(0.0, 0.0)] + _gaps(r.stderr.decode(errors='replace'))
+    for (t, missing), end in zip(parts, [t for t, _ in parts[1:]] + [len(pcm) / SR]):
+        a, at = round(t * SR), round((t + missing) * SR)
+        piece = pcm[a:round(end * SR)][max(0, -at):]
+        at = max(at, 0)
+        out[at:at + len(piece)] = piece[:max(0, len(out) - at)]
+    return out
 
 
 def audio_gaps(path):
     """[(t, missing)]: from second t of the audio decoded without its gaps, `missing` seconds are lost so far."""
-    log = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', path, '-vn', '-af', 'ashowinfo', '-f', 'null', '-'],
-                         capture_output=True, text=True, errors='replace').stderr
+    return _gaps(subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', path, '-vn', '-af', 'ashowinfo', '-f', 'null', '-'],
+                                capture_output=True, text=True, errors='replace').stderr)
+
+
+def _gaps(log):
     t, missing, out = 0.0, 0.0, []
     for m in re.finditer(r'pts_time:(\S+).*?rate:(\d+) nb_samples:(\d+)', log):
         if abs(float(m[1]) - t - missing) > 0.02:

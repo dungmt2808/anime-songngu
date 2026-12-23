@@ -1,6 +1,6 @@
 """Turn a finished translation (vi.tsv) into  <name>.vi.srt  next to the .ja.srt, with the same timings.
 
-  python3.11 apply.py ../../Doraemon-SongNgu/Doraemon-0002.ja.srt [--work ../../.translate-work]
+  python3.11 apply.py ../../Doraemon-SongNgu/Doraemon-0002.ja.srt [more.ja.srt ...] [--work ../../.translate-work]
 
 vi.tsv format: one line per subtitle,  idx <tab> vietnamese  ("/" = line break inside a subtitle).
 The script refuses to write if a line is missing or still contains Japanese kana.
@@ -60,14 +60,21 @@ def write_srt(ja_path, vi, out_path):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('srt')
+    p.add_argument('srt', nargs='+')
     p.add_argument('--work', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '.translate-work'))
     a = p.parse_args(argv)
-    name = os.path.basename(a.srt).split('.')[0]
-    n = sum(1 for e in pysubs2.load(a.srt, encoding='utf-8') if e.plaintext.strip())
-    vi = read_vi(os.path.join(a.work, name, 'vi.tsv'))
+    failed = [x for x in (apply_one(srt, a.work) for srt in a.srt) if x]
+    if failed:
+        sys.exit('\n'.join(failed))
+
+
+def apply_one(srt, work):
+    """Write the .vi.srt of one episode. -> None, or why it was not written."""
+    name = os.path.basename(srt).split('.')[0]
+    vi = read_vi(os.path.join(work, name, 'vi.tsv'))
+    ja = [e.plaintext for e in pysubs2.load(srt, encoding='utf-8') if e.plaintext.strip()]
+    n = len(ja)
     problems = check(n, vi)
-    ja = [e.plaintext for e in pysubs2.load(a.srt, encoding='utf-8') if e.plaintext.strip()]
     bad = drift(ja, vi)
     if bad:
         print(f'{len(bad)} lines with a speaker tag / ♬ on one side only: {bad[:15]}')
@@ -76,9 +83,9 @@ def main(argv=None):
             problems.append(f'numbering probably slipped near line {(runs or bad)[0]} (compare lines.tsv and vi.tsv there)')
     if problems:
         print('\n'.join(problems[:30]))
-        sys.exit(f'{name}: {len(problems)} problems, nothing written')
-    out = a.srt.replace('.ja.srt', '.vi.srt')
-    write_srt(a.srt, vi, out)
+        return f'{name}: {len(problems)} problems, nothing written'
+    out = srt.replace('.ja.srt', '.vi.srt')
+    write_srt(srt, vi, out)
     print(f'{name}: {n} lines -> {out}')
 
 

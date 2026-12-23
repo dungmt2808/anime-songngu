@@ -7,6 +7,7 @@ from . import subs as subio
 
 MIN_SIM = 0.6        # anchors weaker than this are ignored
 GOOD_SIM = 0.75      # "good" anchors are counted to decide which subtitle matches
+FIRST_HEARD = 0.5    # share of the first line of a pair that must have been heard
 MIN_GOOD = 8         # fewer good anchors than this -> no subtitle for this video
 
 
@@ -14,21 +15,25 @@ def anchors(asr_segments, ev, min_sim=MIN_SIM):
     """For each Whisper segment find the subtitle line (or line pair) with the most shared
     kana bigrams. Returns [(line_index, offset_s, similarity)] where
     offset = subtitle_time - video_time."""
-    K = [kana(e.plaintext) for e in ev]
-    B1 = [bigrams(k) for k in K]
-    B2 = [B1[i] | B1[i + 1] if i + 1 < len(B1) else B1[i] for i in range(len(B1))]
+    B1 = [bigrams(kana(e.plaintext)) for e in ev]
+    # A pair is timed by its first line, so that line must have been heard too. Else "え？" before the sentence
+    # that was heard makes a pair just as good as the sentence alone, and the anchor is 2-4 s wrong.
     out = []
     for vs, _ve, text in asr_segments:
         b = bigrams(kana(text))
         if len(b) < 5:          # too short ("え？", "うん") -> ambiguous
             continue
         best_sim, best_i = 0.0, -1
-        for i in range(len(ev)):
-            for B in (B1[i], B2[i]):
-                if not B:
-                    continue
-                inter = len(b & B)
-                sim = min(inter / len(b), inter / len(B) * 1.5)
+        for i, one in enumerate(B1):
+            if not one:
+                continue
+            first = len(b & one)
+            cand = [(first, len(one))]
+            if i + 1 < len(B1) and first >= FIRST_HEARD * len(one):
+                both = one | B1[i + 1]
+                cand.append((len(b & both), len(both)))
+            for inter, n in cand:
+                sim = min(inter / len(b), inter / n * 1.5)
                 if sim > best_sim:
                     best_sim, best_i = sim, i
         if best_sim >= min_sim:

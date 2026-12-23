@@ -11,21 +11,31 @@ PENALTY = 6.0   # cost of opening a new segment (in seconds of anchor error)
 BACK = 20.0     # extra cost of a small step back: cuts only ever make the offset grow, and short cries
                 # ("うわー！") that Whisper hears late look like one. Big steps back = stories reordered.
 BACK_RANGE = (1.5, 60.0)
+STEPS_GAIN = 0.2 # share of all anchors that must be won before small steps back are believed after all
 SMALL = 10.0    # a jump up to this many seconds is a short cut inside a scene
 
 
 def fit_segments(anchors):
-    """anchors: [(line_index, offset)]. Returns [[first_line, last_line, offset, n_inliers]]
-    via dynamic programming over anchors sorted by line index."""
+    """anchors: [(line_index, offset)]. Returns [[first_line, last_line, offset, n_inliers]].
+
+    A few videos are longer than the subtitle's recording at every CM break (0224: 5 s each time), so the offset
+    does go down in small steps. That is believed only when it explains many more anchors."""
     anchors = sorted(anchors)
     if not anchors:
         return []
+    segs, free = _fit(anchors, BACK), _fit(anchors, 0.0)
+    gain = sum(s[3] for s in free) - sum(s[3] for s in segs)
+    return free if gain >= STEPS_GAIN * len(anchors) else segs
+
+
+def _fit(anchors, back_cost):
+    """Dynamic programming over anchors sorted by line index."""
     idx = np.array([a[0] for a in anchors]); off = np.array([a[1] for a in anchors], dtype=float)
     grid = np.unique(np.round(off, 1))
     cost = np.minimum(np.abs(off[:, None] - grid[None, :]), CAP)
     n, K = cost.shape
     drop = grid[:, None] - grid[None, :]                      # from row j to column k
-    step = np.where((drop > BACK_RANGE[0]) & (drop < BACK_RANGE[1]), PENALTY + BACK, PENALTY)
+    step = np.where((drop > BACK_RANGE[0]) & (drop < BACK_RANGE[1]), PENALTY + back_cost, PENALTY)
     np.fill_diagonal(step, 0.0)
     dp = cost[0].copy(); back = np.zeros((n, K), dtype=int)
     for t in range(1, n):
@@ -178,6 +188,14 @@ def longest_gap(ev, anchors, offs, vdur):
     ok = sorted(ev[i].start / 1000 - o for i, o, *_ in anchors if abs(o - offs[i]) < 1.5)
     pts = [0.0, *ok, vdur]
     return max(b - a for a, b in zip(pts, pts[1:]))
+
+
+def off_stretch(ev, anchors, offs, by=1.7, need=3, span=20):
+    """True when `need` anchors in a row, over at least `span` seconds, all say the captions there are early, or all
+    say late. The share of inliers can still look fine then: the rest of the video is right."""
+    r = sorted((ev[i].start / 1000 - o, o - offs[i]) for i, o, *_ in anchors if abs(o - offs[i]) < 10)
+    return any(w[-1][0] - w[0][0] > span and (min(x[1] for x in w) > by or max(x[1] for x in w) < -by)
+               for w in (r[k:k + need] for k in range(len(r) - need + 1)))
 
 
 def doubtful_windows(ev, anchors, offs, vdur, heard, win=20, head=160, gap=100):

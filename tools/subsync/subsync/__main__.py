@@ -52,9 +52,17 @@ def cmd_clock(cfg, ids):
 
 
 def cmd_refine(cfg, ids):
-    with open(os.path.join(cfg['work_dir'], 'report.json'), encoding='utf-8') as f:
-        extra = {r['id']: r['doubt'] for r in json.load(f)
-                 if r.get('doubt') and not r.get('refined') and (not ids or r['id'] in ids)}
+    def report():
+        with open(os.path.join(cfg['work_dir'], 'report.json'), encoding='utf-8') as f:
+            return [r for r in json.load(f) if not ids or r['id'] in ids]
+    old = {r['id'] for r in report() if r.get('subtitle') and 'doubt' not in r}
+    if old:                       # reports from before this step do not say what to listen to
+        cmd_align(cfg, old)
+    extra = {r['id']: r['doubt'] for r in report() if r.get('doubt') and not r.get('refined')}
+    gone = sorted(set(extra) - set(C.videos(cfg)))
+    if gone:                      # must not be marked as refined
+        print('video deleted, cannot listen again:', *gone, flush=True)
+        extra = {i: w for i, w in extra.items() if i not in gone}
     cmd_asr(cfg, set(extra), extra)
     if extra:
         cmd_align(cfg, set(extra), refined=True)
@@ -77,7 +85,7 @@ def _place_video(src, dst, mode):
 def cmd_align(cfg, ids, refined=False):
     from .matching import SubtitleLibrary, anchors, GOOD_SIM
     from .asr import heard_windows
-    from .fit import fit_segments, late_cut, assign, build, cut, join_parts, quality, longest_gap, doubtful_windows
+    from .fit import fit_segments, late_cut, assign, build, cut, join_parts, quality, longest_gap, off_stretch, doubtful_windows
     from .subs import write_srt
     vids = C.videos(cfg)
     lib = SubtitleLibrary(C.subtitle_files(cfg), os.path.join(cfg['work_dir'], 'subgrams.json'))
@@ -87,7 +95,9 @@ def cmd_align(cfg, ids, refined=False):
     if os.path.exists(report_path):
         with open(report_path, encoding='utf-8') as f:
             report = {r['id']: r for r in json.load(f)}
-    for vid in sorted(vids):
+    # an episode whose video was deleted since can still be aligned: only its transcript is needed
+    heard = {fn[:-5] for fn in os.listdir(os.path.join(cfg['work_dir'], 'asr')) if fn.endswith('.json')}
+    for vid in sorted(heard | set(vids)):
         if ids and vid not in ids:
             continue
         cache = os.path.join(cfg['work_dir'], 'asr', f'{vid}.json')
@@ -96,12 +106,15 @@ def cmd_align(cfg, ids, refined=False):
         with open(cache, encoding='utf-8') as f:
             data = json.load(f)
         asr, vdur = [tuple(s) for s in data['segments']], data['duration']
-        rec = {'id': vid, 'video': os.path.basename(vids[vid])}
+        rec = {'id': vid, 'video': os.path.basename(vids[vid]) if vid in vids else report.get(vid, {}).get('video', '')}
         if vid in cfg['overrides']:
             ov = cfg['overrides'][vid]
             cands = [os.path.join(cfg['sub_dir'], ov)] if isinstance(ov, str) else []
         else:
             cands = lib.shortlist(asr, cfg['shortlist'])
+            before = os.path.join(cfg['sub_dir'], report.get(vid, {}).get('subtitle') or '')
+            if before in lib.files and before not in cands:
+                cands.append(before)
         parts = isinstance(cfg['overrides'].get(vid), list)      # a special whose parts are separate subtitle files
         if parts:
             contenders = []
@@ -131,20 +144,25 @@ def cmd_align(cfg, ids, refined=False):
             fits.append(((-(inl - 0.03 * (len(segs) - 1)), mad), f, ev, A, segs, offs, inl, mad))
         if parts:
             fits = [((0, 0), *join_parts([x[1:6] for x in fits]))]
-        fits.sort(key=lambda x: x[0])
+        # two sources of one episode are often equally good: stay with the file used before, its words are translated already
+        before = report.get(vid, {}).get('subtitle')
+        fits.sort(key=lambda x: (x[0][0] - (0.05 if os.path.basename(x[1]) == before else 0), x[0][1]))
         _, sub, ev, A, segs, offs, inl, mad = fits[0]
         rec['alternatives'] = [os.path.basename(x[1]) for x in fits[1:]]
         lines = build(ev, offs, vdur)
         name = cfg['output_name'].format(series=cfg['series'], id=vid)
         write_srt(lines, os.path.join(cfg['output_dir'], f"{name}.{cfg['language']}.srt"))
-        ext = os.path.splitext(vids[vid])[1]
-        _place_video(vids[vid], os.path.join(cfg['output_dir'], name + ext), cfg['video_output'])
+        if vid in vids:
+            ext = os.path.splitext(vids[vid])[1]
+            _place_video(vids[vid], os.path.join(cfg['output_dir'], name + ext), cfg['video_output'])
         gap = longest_gap(ev, A, offs, vdur)
-        # lines lost or a long stretch nobody confirms = a jump was probably missed there: run refine
-        warn = inl < 0.6 or len(lines) < 0.95 * len(ev) or gap > 0.4 * vdur
+        # lines lost, a long stretch nobody confirms, or one that several anchors contradict = a jump was
+        # probably missed there: run refine
+        off = off_stretch(ev, A, offs)
+        warn = inl < 0.6 or len(lines) < 0.95 * len(ev) or gap > 0.4 * vdur or off
         rec.update(status='CHECK' if warn else 'ok', subtitle=' + '.join(os.path.basename(f) for f in sub.split('|')),
                    segments=[[a, b, round(o, 2), k] for a, b, o, k in segs],
-                   lines_kept=f'{len(lines)}/{len(ev)}', inlier=round(inl, 2), gap_s=round(gap),
+                   lines_kept=f'{len(lines)}/{len(ev)}', inlier=round(inl, 2), gap_s=round(gap), off=off,
                    median_err_s=round(mad, 2) if mad is not None else None)
         rec['doubt'] = doubtful_windows(ev, A, offs, vdur, heard_windows(data, cfg), cfg['whisper'].get('window_s', 20))
         rec['refined'] = refined or bool(report.get(vid, {}).get('refined'))
