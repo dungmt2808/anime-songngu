@@ -55,6 +55,7 @@ svg { width: 18px; height: 18px; flex: none; }
 .ja { font-size: var(--ja-size); line-height: 1.85; font-weight: 700; font-family: var(--font-ja); letter-spacing: .02em;
   word-break: auto-phrase; overflow-wrap: anywhere; }      /* cut a row between phrases, not inside a word (needs lang=ja; other browsers ignore it) */
 .vi { font-size: var(--vi-size); color: #c9d6e8; line-height: 1.45; }
+#subs .ja { font-size: calc(var(--ja-size) * var(--fit, 1)); } #subs .vi { font-size: calc(var(--vi-size) * var(--fit, 1)); }      /* --fit: fitSubs() in app.js */
 #subs.dim .ja, #subs.dim .vi { opacity: .35; transition: opacity .3s; }
 /* subtitle look from ⚙ → Phụ đề: colour, box behind the text, outline */
 #subs .ja, #sh-ja, .sub-preview .ja { color: var(--sub-ja-color); }
@@ -107,6 +108,7 @@ body.mode-dictation .panel-dict, body.mode-shadow .panel-shadow { display: block
 #stage:fullscreen .ovl-bar { display: flex; }
 @media (orientation: landscape) { #stage:fullscreen.ui #subs, #stage:fullscreen.paused #subs { bottom: calc(var(--sub-pos) * 1% + 52px); } }
 #stage:fullscreen #subs > div { pointer-events: auto; text-shadow: 0 0 4px #000, 0 0 2px #000, 0 2px 8px #000; }
+body.box-auto #stage:fullscreen #subs > div:not(:empty) { width: fit-content; max-width: 100%; margin: 0 auto; padding: 0 .5em; border-radius: 10px; background: rgba(4, 10, 20, .5); }
 #stage:fullscreen .ja { font-size: calc(var(--ja-size) * var(--fs-scale)); }
 #stage:fullscreen .vi { font-size: calc(var(--vi-size) * var(--fs-scale)); }
 #stage:fullscreen #subs { max-width: 92%; margin: 0 auto; }
@@ -340,7 +342,7 @@ body.mode-dictation #lines li.solved .ja { filter: none; }
 }
 /* phone held sideways (any width: big phones are wider than 900px): picture only, subtitles over it */
 @media (orientation: landscape) and (max-height: 500px) {
-  :root { --ja-base: 17px; --vi-base: 13px; --fs-scale: 1; }
+  :root { --ja-base: 17px; --vi-base: 15px; --fs-scale: 1; }
   .view-watch #app { display: block; padding: 0; }
   .view-watch :is(#topbar, #controls, #side) { display: none; }
   .view-watch #main, #stage { height: 100dvh; border-radius: 0; border: 0; }
@@ -350,6 +352,7 @@ body.mode-dictation #lines li.solved .ja { filter: none; }
   #stage.ui #subs, #stage.paused #subs { bottom: calc(var(--sub-pos) * 1% + 52px); }
   #subs { transition: bottom .2s; }
   #subs > div { pointer-events: auto; text-shadow: 0 0 4px #000, 0 0 2px #000, 0 2px 6px #000; }
+  body.box-auto #subs > div:not(:empty) { width: fit-content; max-width: 100%; margin: 0 auto; padding: 0 .5em; border-radius: 8px; background: rgba(4, 10, 20, .5); }
   .ovl-bar { display: flex; } .ovl-back { display: grid; }
 }
 .nb-watched { padding: 6px 10px 4px; border-bottom: 1px solid var(--line); }

@@ -219,6 +219,31 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.eval('video.pause(); true');
   });
 
+  await t.test('stop after each line: stops once at the end of a line, play goes on into the next', async () => {
+    await cdp.eval("settings.autopause = true; applyView(); seekLine(0); true");
+    await cdp.waitFor('video.paused && !video.seeking && video.currentTime > 2.3', 'stop after line 1');
+    assert.ok(await cdp.eval('video.currentTime < 2.5 && cur === 0'), 'stopped too late');
+    await cdp.eval('video.play(); true');                                  // half a second of silence follows
+    await cdp.waitFor('cur === 1', 'the next line', 3000);
+    await cdp.waitFor('video.paused && video.currentTime > 4.8', 'stop after line 2', 4000);
+    await cdp.eval("settings.autopause = false; applyView(); seekLine(0, false); true");
+  });
+
+  await t.test('a caption of three rows is made smaller, not cut off; the next one has its size again', async () => {
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await sleep(300);
+    const r = await cdp.eval(`(() => { const L = ep.lines[1], keep = [L.t, L.vi], q = (s) => document.querySelector(s);
+      const size = () => parseFloat(getComputedStyle(q('#sub-ja')).fontSize);
+      showLine(0); const normal = size();
+      const w = { p: [['なにかいいものないかな', '']], c: '名詞' }; L.t = [w, { br: 1 }, w, { br: 1 }, w]; L.vi = 'Một\\nHai\\nBa'; showLine(1);
+      const box = q('#subs').getBoundingClientRect(), a = q('#sub-ja').getBoundingClientRect(), b = q('#sub-vi').getBoundingClientRect();
+      const out = { normal, small: size(), fits: a.top >= box.top - 1 && b.bottom <= box.bottom + 1 };
+      [L.t, L.vi] = keep; showLine(0); out.again = size(); shown = -2; return out; })()`);
+    assert.ok(r.fits && r.small < r.normal, JSON.stringify(r));
+    assert.equal(r.again, r.normal);
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+  });
+
   await t.test('phone layout: no sideways scrolling, subtitles visible', async () => {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 2, mobile: true });
     await sleep(300);

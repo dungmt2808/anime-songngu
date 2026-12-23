@@ -3,7 +3,7 @@
 Đây là một trang web, dùng được trên cả máy tính và điện thoại. Video lấy từ **Google Drive của cậu**, hoặc từ chính máy tính này.
 
 Tính năng:
-- **Xem:** phụ đề Nhật có furigana và tiếng Việt (khi có `.vi.srt`), bấm vào từ để mở bảng từ, bấm vào câu để tua, nút dừng sau mỗi câu, chỉnh tốc độ.
+- **Xem:** phụ đề Nhật có furigana và tiếng Việt (khi có `.vi.srt`), bấm vào từ để mở bảng từ, bấm vào câu để tua, nút dừng sau mỗi câu, chỉnh tốc độ. Phụ đề TV hay xuống dòng giữa câu: app nối lại thành một dòng, chỉ giữ chỗ xuống dòng khi câu đã hết hoặc đổi người nói (`joinRows` trong `app.js`; file phụ đề không đổi).
 - **Chỉnh phụ đề sớm/muộn** bằng nút `−` `+` hoặc phím `[` `]`, mỗi lần 0.5 giây. Mỗi tập lưu một độ lệch riêng.
 - **Nghĩa dưới từng từ:** bấm nút **Nghĩa** (phím `G`, hoặc nút *Nghĩa* trên thanh nhỏ khi xoay ngang điện thoại). Furigana nằm trên, nghĩa tiếng Việt ngắn nằm dưới từng từ.
   - Mẫu ngữ pháp được gạch tím. Bấm vào để xem nghĩa và giải thích.

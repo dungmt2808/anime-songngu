@@ -35,8 +35,9 @@ function applyEdits(data) {
     if (!k.startsWith(pre)) continue;
     const i = findLine(L, e.i, e.ja);
     if (i < 0) continue;
-    if (noMarks(L[i].vi0) === noMarks(e.v)) { del('edits', k); continue; }      // the file now says the same: nothing left to fix
-    L[i].vi = noMarks(e.v); L[i].ek = k;
+    const v = joinVi(e.o) === e.o ? noMarks(e.v) : joinVi(noMarks(e.v));     // fixed when the rows of the TV caption were still shown
+    if (noMarks(L[i].vi0) === v) { del('edits', k); continue; }      // the file now says the same: nothing left to fix
+    L[i].vi = v; L[i].ek = k;
   }
   return data;
 }

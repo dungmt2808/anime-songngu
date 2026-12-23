@@ -16,6 +16,7 @@ import os
 import re
 import sys
 import unicodedata
+from concurrent.futures import ProcessPoolExecutor
 from collections import Counter, defaultdict
 
 import fugashi
@@ -302,6 +303,19 @@ def han_viet(table, word):
     return ' '.join(out)
 
 
+_tk = None
+
+
+def _start(jlpt):
+    global _tk
+    _tk = Tokenizer(jlpt)
+
+
+def _words(path):
+    """The slow part, one episode per process: every line of an episode cut into words."""
+    return [_tk.line(text) for _, _, text in load_srt(path)]
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('media_dir')
@@ -325,7 +339,6 @@ def main(argv=None):
         with open(a.report, encoding='utf-8') as f:
             report = {r['id']: r for r in json.load(f)}
 
-    tk = Tokenizer(jlpt)
     srts = sorted(glob.glob(os.path.join(glob.escape(a.media_dir), f'{a.series}-*.ja.srt')))
     if a.only_vi:
         srts = [x for x in srts if os.path.exists(x[:-len('.ja.srt')] + '.vi.srt')]
@@ -335,7 +348,8 @@ def main(argv=None):
     vocab = defaultdict(lambda: {'n': 0, 'r': '', 'b': '', 'ex': []})
     gcount, gex = defaultdict(int), defaultdict(list)
     bases = defaultdict(Counter)
-    for path in srts:
+    pool = ProcessPoolExecutor(min(8, os.cpu_count() or 1, len(srts)), initializer=_start, initargs=(jlpt,))
+    for path, words in zip(srts, pool.map(_words, srts)):
         name = os.path.basename(path)[:-len('.ja.srt')]          # Doraemon-0002
         ep_id = name[len(a.series) + 1:]
         ja = load_srt(path)
@@ -343,7 +357,7 @@ def main(argv=None):
         vi = load_srt(vi_path) if os.path.exists(vi_path) else []
         lines, content = [], set()
         for idx, (s, e, text) in enumerate(ja):
-            toks, gids, gspans = tk.line(text)
+            toks, gids, gspans = words[idx]
             line = {'s': round(s, 2), 'e': round(e, 2), 't': toks}
             if gids:
                 line['g'] = gids
@@ -391,6 +405,7 @@ def main(argv=None):
                          'dur': round(ja[-1][1]) if ja else 0, **titles.get(ep_id, {})})
         print(name, len(lines), 'lines', '+vi' if vi else '', flush=True)
 
+    pool.shutdown()
     with open(os.path.join(a.media_dir, f'{a.series}.index.json'), 'w', encoding='utf-8') as f:
         defs = grammar.definitions()
         for g, d in defs.items():

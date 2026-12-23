@@ -56,6 +56,47 @@ test('fixes made before the caption marks were removed still sit on their line',
   assert.equal(ev("state.edits['Demo/0001/1'].del"), 1);
 });
 
+test('rows of a TV caption: a sentence cut in the middle becomes one row, two speakers stay two', () => {
+  const { ctx, ev } = loadPage(PAGE);
+  const t = (s, x = {}) => ({ p: [[s, '']], c: '名詞', ...x }), br = { br: 1 };
+  const rows = (toks) => { ctx.__l = { t: toks, vi: '' }; ev('joinRows(__l)'); assert.equal(ctx.__l.t.length, toks.length); return ev("plain(__l, '|')"); };
+  assert.equal(rows([t('だからって'), br, t('笑う事はないわ'), t('！')]), 'だからって 笑う事はないわ！');
+  assert.equal(rows([t('ええ'), t('｡'), br, t('スネ夫も')]), 'ええ｡|スネ夫も');
+  assert.equal(rows([t('あのね'), br, t('(ママ)', { sp: 1 }), t('なに')]), 'あのね|なに');
+  const vi = (s) => { ctx.__s = s; return ev('joinVi(__s)'); };
+  assert.equal(vi('Dù thế\ncũng đâu cần cười đến vậy!'), 'Dù thế cũng đâu cần cười đến vậy!');
+  assert.equal(vi('Ừ.\nTớ nghĩ Suneo cũng'), 'Ừ.\nTớ nghĩ Suneo cũng');
+  assert.equal(vi('Này\n(Mẹ) Gì thế?'), 'Này\n(Mẹ) Gì thế?');
+  assert.equal(vi('"Thôi!"\nCậu ấy nói vậy'), '"Thôi!"\nCậu ấy nói vậy');
+  assert.equal(vi('chữ "zu"\nbị ngược rồi'), 'chữ "zu" bị ngược rồi');
+  assert.equal(vi(undefined), '');
+});
+
+test('a fix written on two rows follows the joined rows, a break typed later stays', () => {
+  const { ctx, ev } = loadPage(PAGE);
+  const load = () => { ctx.__d = JSON.parse(JSON.stringify(ep1)); ctx.__d.lines[1].vi = 'Giúp tớ\nlàm bài.'; return ev('__d.lines.forEach(joinRows); applyEdits(__d)').lines[1]; };
+  ctx.__line = ep1.lines[1];
+  ctx.__fix = { v: 'Giúp mình\nlàm bài.', o: 'Giúp tớ\nlàm bài.', ja: ev('plain(__line)'), s: 'Demo', ep: '0001', i: 1, ts: 1 };
+  ev("state.edits['Demo/0001/1'] = __fix");
+  assert.equal(load().vi, 'Giúp mình làm bài.');
+  Object.assign(ctx.__fix, { v: 'Giúp mình\nlàm bài.', o: 'Giúp tớ làm bài.' });
+  assert.equal(load().vi, 'Giúp mình\nlàm bài.');
+});
+
+test('stop after each line: once per line, also when a frame comes late, not after a jump', () => {
+  const { ctx, ev } = loadPage(PAGE);
+  ctx.__ep = { series: 'D', id: '1', lines: [{ s: 1, e: 3 }, { s: 3, e: 5 }, { s: 8, e: 9 }] };
+  ev('ep = __ep');
+  const ended = (a, b) => { ctx.__a = a; ctx.__b = b; return ev('lineEnded(__a, __b)'); };
+  assert.equal(ended(2.90, 2.93), 0);
+  assert.equal(ended(2.93, 2.96), -1);                      // play again: goes on
+  assert.equal(ended(2.90, 3.05), 0);                       // line 1 has begun already: still stop for line 0
+  assert.equal(ended(4.95, 5.2), -1);                       // in the silence after line 1
+  assert.equal(ended(4.90, 5.0), 1);
+  assert.equal(ended(null, 2.93), -1);
+  assert.equal(ended(1, 8.5), -1);
+});
+
 test('practice skips lines without speech', () => {
   const { ctx, ev } = loadPage(PAGE);
   const w = (x, sp) => ({ p: [[x]], c: '名詞', ...(sp ? { sp: 1 } : {}) });

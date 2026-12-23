@@ -24,12 +24,14 @@ const store = {
 };
 // subtitle look (⚙ → Phụ đề). Sizes are % of the screen's own base size (smaller on phones).
 // subPos: height above the bottom of the picture, in %, when subtitles sit over the video (sideways / fullscreen)
-const SUB_DEFAULTS = { subScale: 100, viScale: 100, jaColor: '#eef3fa', viColor: '#c9d6e8', subBox: 'none', subOutline: false, subPos: 10, barCollapsed: false };
+// subBox: 'auto' = a dark backing only over the picture, 'off', 'soft', 'solid'
+const SUB_DEFAULTS = { subScale: 100, viScale: 100, jaColor: '#eef3fa', viColor: '#c9d6e8', subBox: 'auto', subOutline: false, subPos: 10, barCollapsed: false };
 const JA_COLORS = ['#eef3fa', '#f5c84b', '#8cc8f5', '#ffb4c2', '#a8e6a1'];
 const VI_COLORS = ['#c9d6e8', '#eef3fa', '#f5c84b', '#8cc8f5', '#a8e6a1'];
 const settings = Object.assign({ ja: true, furi: true, vi: true, gloss: false, level: 'N4', gramStyle: 'bubble', cardSound: 'word', autopause: false, rate: 1, source: null,
   pausePopup: true, mode: 'watch', nb: 'words', ...SUB_DEFAULTS }, store.get('settings', {}));
 delete settings.gram;            // the first version of gramStyle: saved as 'label' on every start, so it says nothing about the person's choice
+if (settings.subBox === 'none') settings.subBox = 'auto';          // the first default: saved on every start, so nobody chose it
 if (settings.cardSound === 'both') settings.cardSound = 'word';       // was: the word, then the sentence
 const saveSettings = () => store.set('settings', settings);
 
@@ -105,7 +107,7 @@ let series = null;              // series index being browsed
 let ep = null;                  // current episode {series, id, video, lines, hasVi}
 let loaded = null;              // 'series/id' whose video is in the player (ep is set a moment earlier)
 let cur = -1;                   // highlighted line
-let pausedAt = -1;              // autopause: line already paused after
+let lastT = null;               // autopause: video time of the frame before, null after a jump
 let segment = null;             // {end, cb}: stop playback at `end` (used by practice modes)
 let vocab = {};                 // series -> vocab json
 let view = 'home';              // home | study | notebook | watch (what the page shows, see route())
@@ -133,6 +135,18 @@ const plain = (line, sep = ' ') => line.t.map((t) => (t.br ? sep : t.sp ? '' : s
 const hanViet = (hv) => String(hv || '').toLocaleUpperCase('vi');          // miễn cưỡng -> MIỄN CƯỠNG, the way kanji books write it
 const hasKanji = (s) => /[㐀-鿿々]/.test(s);
 const formVi = (f) => (f ? FORM_VI[f.split('-')[0]] || '' : '');
+
+// TV captions break a row after some fifteen letters, in the middle of a sentence too. Such a break becomes a space
+// and the screen decides where to cut; a row that ends a sentence, or is followed by another speaker, stays a row.
+const ROW_ENDS = /[。｡.！!？?…‥~～〜♪♬」』）)》〉]"?\s*$/;
+function joinRows(line) {
+  line.t.forEach((t, i) => {
+    if (!t.br || !i || !line.t[i + 1] || line.t[i + 1].sp || line.t[i - 1].sp || ROW_ENDS.test(surf(line.t[i - 1]))) return;
+    line.t[i] = { p: [[' ', '']], c: '空白' };           // same place in the list: grammar spans count tokens
+  });
+  line.vi = joinVi(line.vi);
+}
+const joinVi = (s) => (s || '').split('\n').reduce((a, r) => a + (ROW_ENDS.test(a) || /^\s*[(（–—-]/.test(r) ? '\n' : ' ') + r.trim());
 
 // ---------- rendering a line ----------
 function lineHTML(line, li, words = true) {
@@ -180,10 +194,11 @@ function applyView() {
   root.setProperty('--sub-pos', settings.subPos);
   for (const k of ['ja', 'furi', 'gloss', 'vi']) $(`#ovl-bar [data-o=${k}]`).classList.toggle('on', settings[k]);
   $('#ovl-bar').classList.toggle('collapsed', !!settings.barCollapsed);
+  b.classList.toggle('box-auto', settings.subBox === 'auto');
   b.classList.toggle('box-soft', settings.subBox === 'soft');
   b.classList.toggle('box-solid', settings.subBox === 'solid');
   b.classList.toggle('sub-outline', !!settings.subOutline);
-  placeLabels();                 // the letters may have another size now
+  placeLabels(); fitSubs();      // the letters may have another size now
   buildTrack();
 }
 
@@ -239,7 +254,18 @@ function showLine(i, dim = false) {
   $('#sub-vi').textContent = l?.vi || '';
   $('#subs').classList.toggle('dim', dim);
   if (l && settings.gloss) placeLabels();
+  fitSubs();
 }
+// The panel under the video keeps its height. A caption of three rows, or big letters on a phone, would be cut off
+// there: that caption gets smaller letters.
+function fitSubs() {
+  const box = $('#subs'), ja = $('#sub-ja'), vi = $('#sub-vi'), cs = getComputedStyle(box);
+  box.style.removeProperty('--fit');
+  if (!box.clientHeight) return;
+  const room = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - (parseFloat(cs.rowGap) || 0);
+  for (let f = 95; f >= 50 && ja.offsetHeight + vi.offsetHeight > room + 1; f -= 5) box.style.setProperty('--fit', f / 100);
+}
+window.addEventListener('resize', fitSubs);
 
 let userScrolledAt = 0;
 ['wheel', 'touchmove'].forEach((ev) => $('#tab-lines').addEventListener(ev, () => (userScrolledAt = Date.now()), { passive: true }));
@@ -267,15 +293,31 @@ function lineAt(t) {
 const vStart = (i) => ep.lines[i].s + shift();
 const vEnd = (i) => ep.lines[i].e + shift();
 
+// autopause: a line is over just before its end, or before the next one starts
+const stopAt = (i) => Math.min(vEnd(i), i + 1 < ep.lines.length ? vStart(i + 1) : Infinity) - 0.08;
+// the line whose end was passed between two frames, -1 = none. Playing on after the stop passes no end, so it does not stop again
+function lineEnded(from, to) {
+  if (from === null || to - from > 1.5) return -1;            // a long step: the page was in the background
+  for (let i = lineAt(to); i >= 0 && stopAt(i) > from; i--) if (stopAt(i) <= to) return i;
+  return -1;
+}
+
 // ---------- playback loop ----------
 let shown = -2, shownLook = '';
 function tick() {
   if (ep) {
-    const t = video.currentTime;
+    let t = video.currentTime;
     if (segment && t >= segment.end) {
       const cb = segment.cb; segment = null; video.pause(); cb?.();
     }
     if (settings.mode === 'watch') {
+      const stop = settings.autopause && !segment && !video.paused ? lineEnded(lastT, t) : -1;
+      if (stop >= 0) {
+        video.pause();
+        // a slow device draws the next frame when the next line has begun: back to the one just heard
+        if (lineAt(t) !== stop) video.currentTime = t = stopAt(stop) + 0.01;
+      }
+      lastT = video.seeking ? null : t;
       const i = lineAt(t);
       const active = i >= 0 && t < vEnd(i) + 0.3;
       if (i !== cur) setCurrent(i);
@@ -285,9 +327,6 @@ function tick() {
         if (i === shown && look === 'dim' && shownLook === 'on') $('#subs').classList.add('dim');     // same words: nothing to draw again
         else showLine(look === 'off' ? -1 : i, look === 'dim');
         shown = i; shownLook = look;
-      }
-      if (settings.autopause && !video.paused && i >= 0 && pausedAt !== i && t >= vEnd(i) - 0.08 && t < vEnd(i) + 0.5) {
-        pausedAt = i; video.pause();
       }
     }
   }
@@ -304,7 +343,7 @@ function playSegment(i, cb, pad = 0.25) {
 
 function seekLine(i, play = true) {
   if (!ep || i < 0 || i >= ep.lines.length) return;
-  pausedAt = -1; segment = null;
+  lastT = null; segment = null;
   video.currentTime = vStart(i);
   userScrolledAt = 0; setCurrent(i, true);
   shown = -2;
@@ -361,7 +400,9 @@ async function loadEpisode(seriesName, id, k) {
   const s = seriesList.find((x) => x.series === seriesName);
   const e = s?.episodes.find((x) => x.id === id);
   if (!e) throw new Error(`Không có tập ${k}`);
-  const data = applyEdits(await src.json(e.sub));
+  const raw = await src.json(e.sub);
+  raw.lines.forEach(joinRows);
+  const data = applyEdits(raw);
   data.hasVi = data.lines.some((l) => l.vi);
   epCache.set(k, data);
   return data;
@@ -386,7 +427,7 @@ async function openEpisode(seriesName, id, t = null, play = false) {
     const data = await getEpisode(seriesName, id);
     if (me !== opening) return;
     const same = loaded === key(seriesName, id);
-    ep = data; cur = -1; shown = -2; pausedAt = -1; segment = null;
+    ep = data; cur = -1; shown = -2; lastT = null; segment = null;
     if (!same) {
       renderLines();
       buildTrack();
@@ -850,7 +891,7 @@ $('#btn-next').onclick = () => (settings.mode === 'watch' ? nextLine() : practic
 $('#btn-replay').onclick = () => (settings.mode === 'watch' ? replayLine() : playSegment(pi));
 $('#off-earlier').onclick = () => nudgeShift(-0.5);
 $('#off-later').onclick = () => nudgeShift(0.5);
-const toggle = (k) => { settings[k] = !settings[k]; saveSettings(); applyView(); if (k === 'autopause') pausedAt = lineAt(video.currentTime); };
+const toggle = (k) => { settings[k] = !settings[k]; saveSettings(); applyView(); };
 $('#btn-autopause').onclick = () => { toggle('autopause'); toast(settings.autopause ? 'Video sẽ dừng sau mỗi câu' : 'Video chạy liên tục', 1600); };
 $('#btn-ja').onclick = () => toggle('ja');
 $('#btn-furi').onclick = () => toggle('furi');
@@ -864,7 +905,6 @@ $('#btn-full').onclick = () => {
   else if (st.requestFullscreen) st.requestFullscreen();
   else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();   // iPhone: video only
 };
-video.addEventListener('play', () => { if (settings.autopause && settings.mode === 'watch') pausedAt = -1; });
 // lock screen / notification / headset buttons: previous and next line instead of skipping the episode
 if ('mediaSession' in navigator) {
   const ms = navigator.mediaSession;
@@ -874,7 +914,7 @@ if ('mediaSession' in navigator) {
   set('previoustrack', () => $('#btn-prev').click());
   set('nexttrack', () => $('#btn-next').click());
 }
-video.addEventListener('seeked', () => { pausedAt = -1; });
+for (const ev of ['seeking', 'seeked']) video.addEventListener(ev, () => { lastT = null; });
 
 document.addEventListener('keydown', (e) => {
   if (e.target.matches('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;     // Ctrl+F is the browser's
