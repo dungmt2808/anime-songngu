@@ -102,10 +102,12 @@ class HanViet(unittest.TestCase):
 class Pitch(unittest.TestCase):
     def test_accent_of_a_word(self):
         t = build_data.read_pitch(os.path.join(os.path.dirname(JLPT), 'pitch.tsv'))
-        pa = lambda key, base: build_data.pitch(t, key, base)
+        pa = lambda key, base: build_data.pitch(t, key, base)[0]
         self.assertEqual([pa('橋|はし', '橋'), pa('箸|はし', '箸'), pa('端|はし', '端')], [[2], [1], [0]])      # same sound, three melodies
         self.assertEqual([pa('食べる|たべる', '食べる'), pa('テレビ|てれび', 'テレビ'), pa('友達|ともだち', 'ともだち')], [[2], [1], [0]])
         self.assertEqual([pa('此れ|これ', 'これ'), pa('為る|する', 'する')], [[0], [0]])                          # not これ "hey", not 擦る
+        self.assertEqual([build_data.pitch(t, k, b) for k, b in (('皆|みな', '皆'), ('皆|みな', 'みんな'), ('何|なに', 'なん'))],
+                         [([2], []), ([2], [3]), ([1], [])])                                                      # the form that is said has its own
         self.assertEqual(pa('のび太|のびた', 'のび太'), [])
 
     def test_every_accent_falls_inside_the_word(self):

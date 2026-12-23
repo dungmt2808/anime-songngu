@@ -292,23 +292,29 @@ def jlpt_level(jlpt, key, base):
 
 
 def read_pitch(path):
-    """pitch TSV: word<TAB>reading<TAB>accents. -> {(word, reading in hiragana): [accent, ...]}"""
+    """pitch TSV: word<TAB>reading<TAB>accents. -> {(word, reading) in hiragana: [accent, ...], word as written in kana: the same}"""
     out = {}
     if path and os.path.exists(path):
         with open(path, encoding='utf-8') as f:
             for ln in f:
                 p = ln.rstrip('\n').split('\t')
                 if not ln.startswith('#') and len(p) == 3:
-                    out[kana(p[0]), kana(p[1])] = [int(x) for x in p[2].split(',')]
+                    out[kana(p[0]), kana(p[1])] = a = [int(x) for x in p[2].split(',')]
+                    if p[0] == p[1]:
+                        out[p[0]] = a
     return out
 
 
 def pitch(table, key, base):
     """Pitch accents of a word: the mora after which the voice falls, 0 = it does not fall. [] = not known.
-    The word must match with its reading: はし is bridge, chopsticks or edge, each with its own melody."""
+    The word must match with its reading: はし is bridge, chopsticks or edge, each with its own melody.
+    -> (accents of the reading in the key, accents of the word as it is mostly said when that differs: みな, みんな)"""
     lemma, _, reading = key.partition('|')
-    ways = (base, lemma) if KANJI.search(base) else (lemma, base)          # これ alone could also be "hey": the lemma 此れ tells
-    return next((table[kana(w), kana(reading)] for w in ways if (kana(w), kana(reading)) in table), [])
+    other = not KANJI.search(base) and kana(base) != kana(reading)
+    # これ alone could also be "hey": the lemma 此れ tells
+    ways = [lemma, reading] if other else [base, lemma] if KANJI.search(base) else [lemma, base]
+    own = next((table[kana(w), kana(reading)] for w in ways if (kana(w), kana(reading)) in table), [])
+    return own, table.get(base, []) if other else []        # exactly as written: なん (what) is not ナン (bread)
 
 
 def han_viet(table, word):
@@ -445,9 +451,8 @@ def main(argv=None):
         lv = jlpt_level(jlpt, k, v['b'])
         if lv:
             v['lv'] = lv
-        pa = pitch(accents, k, v['b']) if v.get('e') else []       # a particle has no melody of its own
-        if pa:
-            v['pa'] = pa
+        if v.get('e'):                                     # a particle has no melody of its own
+            v.update({f: a for f, a in zip(('pa', 'pb'), pitch(accents, k, v['b'])) if a})
     with open(os.path.join(a.media_dir, f'{a.series}.vocab.json'), 'w', encoding='utf-8') as f:
         json.dump(vocab, f, ensure_ascii=False, separators=(',', ':'))
     print(f'{len(episodes)} episodes, {len(vocab)} words, {sum(1 for v in vocab.values() if "m" in v)} with meaning')

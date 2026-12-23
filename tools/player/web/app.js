@@ -715,12 +715,12 @@ let kanjiFile = null;
 const kanjiTable = () => (kanjiFile ||= fetch(`kanji.json${BUILD}`).then((r) => { if (!r.ok) throw Error(r.status); return r.json(); })
   .catch((e) => { console.warn(e); kanjiFile = null; return {}; }));
 async function fillKanji(base) {
-  const all = [...new Set(base)].filter(hasKanji), mine = popupCtx, box = $('#w-kanji');
+  const all = [...new Set(base)].filter(hasKanji), box = $('#w-kanji');
   const same = box.dataset.of === all.join(''); box.dataset.of = all.join('');
   if (same) return;                            // the card is filled twice: at once, and when the words are there
   box.innerHTML = ''; box.hidden = true;
   const table = all.length ? await kanjiTable() : {}, known = all.filter((k) => table[k]);
-  if (popupCtx !== mine) return;
+  if (box.dataset.of !== all.join('')) return;        // another word meanwhile
   if (all.length && !Object.keys(table).length) box.dataset.of = '';                 // could not be had: tried again next time
   box.innerHTML = known.map((k) => { const [hv, m, tip] = table[k]; return `<li><b lang="ja">${k}</b><div><span class="hv">${esc(hanViet(hv))}</span> ${esc(m)}<div class="muted small">${esc(tip)}</div></div></li>`; }).join('');
   box.hidden = !known.length;
@@ -733,8 +733,10 @@ function fillWord(v = {}) {
   $('#w-pos').textContent = POS_VI[info.c] || info.c || '';
   $('#w-form').textContent = formVi(info.f);
   $('#w-count').textContent = v.n ? `${v.n} câu trong ${s}` : ''; $('#w-count').hidden = !v.n;
-  const kana = hasKanji(base) ? lemma.split('|')[1] || reading : base;
-  const tunes = /^助/.test(info.c) ? [] : (v.pa || []).slice(0, 2).map((n) => pitchHtml(kana, n)).filter(Boolean);        // a particle has no melody of its own
+  // pa: melody of the dictionary reading (みな), pb: of the form mostly said (みんな). Another form has none we know; a particle has none of its own
+  const dictKana = lemma.split('|')[1] || reading, kana = hasKanji(base) ? dictKana : base;
+  const falls = /^助/.test(info.c) ? null : hira(kana) === hira(dictKana) ? v.pa : hira(kana) === hira(v.b || '') ? v.pb : null;
+  const tunes = (falls || []).slice(0, 2).map((n) => pitchHtml(kana, n)).filter(Boolean);
   $('#w-pitch').innerHTML = tunes.map((t) => `<div>${t}</div>`).join(''); $('#w-pitch').hidden = !tunes.length;
   fillKanji(base);
   $('#w-hv').textContent = hanViet(v.hv); $('#w-hv').hidden = !v.hv;

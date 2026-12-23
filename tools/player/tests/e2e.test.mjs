@@ -180,6 +180,11 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     assert.equal(await cdp.eval("[...document.querySelectorAll('#w-pitch i.hi')].map((x) => x.textContent).join('') + '|' + document.querySelectorAll('#w-pitch .fall').length"), 'くだい|0');       // しゅくだい, flat
     await cdp.waitFor("document.querySelectorAll('#w-kanji li').length === 2", 'the two kanji of 宿題');
     assert.match(await cdp.eval("document.querySelector('#w-kanji').textContent"), /宿TÚC .+題ĐỀ /);
+    // the same word tapped again before the kanji file has come
+    await cdp.eval(`(async () => { const real = window.fetch; kanjiFile = null; document.querySelector('#w-kanji').dataset.of = '';
+      window.fetch = (u, ...a) => (String(u).startsWith('kanji.json') ? new Promise((r) => setTimeout(r, 300)) : Promise.resolve()).then(() => real(u, ...a));
+      const { lemma, info } = popupCtx; openWord(lemma, info); closePopup(); openWord(lemma, info); window.fetch = real; })(); true`);
+    await cdp.waitFor("document.querySelectorAll('#w-kanji li').length === 2 && !document.querySelector('#w-kanji').hidden", 'the kanji after a second tap');
     await cdp.eval("document.querySelector('#w-star').click(); document.querySelector('#w-close').click(); true");
     await cdp.eval("document.querySelector('.tabs button[data-tab=notebook]').click(); true");
     await cdp.waitFor("document.querySelector('#notebook').textContent.includes('宿題')", 'saved word in notebook');
