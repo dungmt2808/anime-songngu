@@ -291,6 +291,26 @@ def jlpt_level(jlpt, key, base):
     return max(found) if found else 0
 
 
+def read_pitch(path):
+    """pitch TSV: word<TAB>reading<TAB>accents. -> {(word, reading in hiragana): [accent, ...]}"""
+    out = {}
+    if path and os.path.exists(path):
+        with open(path, encoding='utf-8') as f:
+            for ln in f:
+                p = ln.rstrip('\n').split('\t')
+                if not ln.startswith('#') and len(p) == 3:
+                    out[kana(p[0]), kana(p[1])] = [int(x) for x in p[2].split(',')]
+    return out
+
+
+def pitch(table, key, base):
+    """Pitch accents of a word: the mora after which the voice falls, 0 = it does not fall. [] = not known.
+    The word must match with its reading: はし is bridge, chopsticks or edge, each with its own melody."""
+    lemma, _, reading = key.partition('|')
+    ways = (base, lemma) if KANJI.search(base) else (lemma, base)          # これ alone could also be "hey": the lemma 此れ tells
+    return next((table[kana(w), kana(reading)] for w in ways if (kana(w), kana(reading)) in table), [])
+
+
 def han_viet(table, word):
     """Sino-Vietnamese reading of a word written with kanji: 勉強 -> miễn cưỡng, 食べ物 -> thực vật. '' = none."""
     if word in table:
@@ -329,7 +349,10 @@ def main(argv=None):
                    help='TSV of JLPT word levels merged into the vocab (field lv: 5 = N5 … 1 = N1)')
     p.add_argument('--hanviet', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'meanings', 'hanviet.tsv'),
                    help='TSV of Sino-Vietnamese readings merged into the vocab (field hv)')
+    p.add_argument('--pitch', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'meanings', 'pitch.tsv'),
+                   help='TSV of pitch accents merged into the vocab (field pa)')
     a = p.parse_args(argv)
+    accents = read_pitch(a.pitch)
     meanings, hanviet = read_meanings(a.meanings), read_meanings(a.hanviet)
     jlpt = read_jlpt(a.jlpt)
     titles = read_titles(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'titles', a.series + '.tsv'))
@@ -422,6 +445,9 @@ def main(argv=None):
         lv = jlpt_level(jlpt, k, v['b'])
         if lv:
             v['lv'] = lv
+        pa = pitch(accents, k, v['b']) if v.get('e') else []       # a particle has no melody of its own
+        if pa:
+            v['pa'] = pa
     with open(os.path.join(a.media_dir, f'{a.series}.vocab.json'), 'w', encoding='utf-8') as f:
         json.dump(vocab, f, ensure_ascii=False, separators=(',', ':'))
     print(f'{len(episodes)} episodes, {len(vocab)} words, {sum(1 for v in vocab.values() if "m" in v)} with meaning')

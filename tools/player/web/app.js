@@ -143,6 +143,15 @@ function fmt(t) { const m = Math.floor(t / 60); return `${m}:${String(Math.floor
 const surf = (tok) => tok.p.map((p) => p[0]).join('');
 const plain = (line, sep = ' ') => line.t.map((t) => (t.br ? sep : t.sp ? '' : surf(t))).join('').trim();
 const hanViet = (hv) => String(hv || '').toLocaleUpperCase('vi');          // miễn cưỡng -> MIỄN CƯỠNG, the way kanji books write it
+// the melody of a word: a line over the high morae, a step down where the voice falls. n = the last high mora, 0 = no fall
+const moras = (kana) => kana.match(/[^ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ][ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ]?/g) || [];
+function pitchHtml(kana, n) {
+  const m = moras(kana);
+  if (!m.length || n > m.length) return '';
+  const high = (i) => (n === 1 ? i === 0 : i > 0 && (!n || i < n));
+  const say = !n ? (m.length > 1 ? 'lên rồi giữ giọng, không xuống' : 'giọng thấp, từ đi sau lên cao') : n === m.length ? 'xuống giọng ở từ đi sau' : `xuống giọng sau ${m[n - 1]}`;
+  return `<span class="pitch" lang="ja">${m.map((x, i) => `<i class="${high(i) ? 'hi' : ''}${i === n - 1 ? ' fall' : ''}">${esc(x)}</i>`).join('')}</span> <small>${say}</small>`;
+}
 const hasKanji = (s) => /[㐀-鿿々]/.test(s);
 const formVi = (f) => (f ? FORM_VI[f.split('-')[0]] || '' : '');
 
@@ -700,6 +709,22 @@ async function openWord(lemma, info, ctx = null) {
   }));
   if (popupCtx === mine) $('#w-ex').innerHTML = items.join('') || `<li class="muted">${v.ex.length && src.kind === 'drive' && !drive.signedIn() ? 'Nối Google để tải câu ví dụ.' : '—'}</li>`;
 }
+// kanji.json: { kanji: [Sino-Vietnamese reading, meaning, mnemonic] }, fetched with the first word card
+const BUILD = new URL(document.currentScript?.src || location.href, location.href).search;       // ?v=<commit>: kept on the device like the scripts
+let kanjiFile = null;
+const kanjiTable = () => (kanjiFile ||= fetch(`kanji.json${BUILD}`).then((r) => { if (!r.ok) throw Error(r.status); return r.json(); })
+  .catch((e) => { console.warn(e); kanjiFile = null; return {}; }));
+async function fillKanji(base) {
+  const all = [...new Set(base)].filter(hasKanji), mine = popupCtx, box = $('#w-kanji');
+  const same = box.dataset.of === all.join(''); box.dataset.of = all.join('');
+  if (same) return;                            // the card is filled twice: at once, and when the words are there
+  box.innerHTML = ''; box.hidden = true;
+  const table = all.length ? await kanjiTable() : {}, known = all.filter((k) => table[k]);
+  if (popupCtx !== mine) return;
+  if (all.length && !Object.keys(table).length) box.dataset.of = '';                 // could not be had: tried again next time
+  box.innerHTML = known.map((k) => { const [hv, m, tip] = table[k]; return `<li><b lang="ja">${k}</b><div><span class="hv">${esc(hanViet(hv))}</span> ${esc(m)}<div class="muted small">${esc(tip)}</div></div></li>`; }).join('');
+  box.hidden = !known.length;
+}
 function fillWord(v = {}) {
   const { lemma, info } = popupCtx, s = info.s || ep?.series;
   const base = info.b || v.b || lemma.split('|')[0];
@@ -708,6 +733,10 @@ function fillWord(v = {}) {
   $('#w-pos').textContent = POS_VI[info.c] || info.c || '';
   $('#w-form').textContent = formVi(info.f);
   $('#w-count').textContent = v.n ? `${v.n} câu trong ${s}` : ''; $('#w-count').hidden = !v.n;
+  const kana = hasKanji(base) ? lemma.split('|')[1] || reading : base;
+  const tunes = /^助/.test(info.c) ? [] : (v.pa || []).slice(0, 2).map((n) => pitchHtml(kana, n)).filter(Boolean);        // a particle has no melody of its own
+  $('#w-pitch').innerHTML = tunes.map((t) => `<div>${t}</div>`).join(''); $('#w-pitch').hidden = !tunes.length;
+  fillKanji(base);
   $('#w-hv').textContent = hanViet(v.hv); $('#w-hv').hidden = !v.hv;
   $('#w-meaning').textContent = v.m || info.m || '';
   const root = lemma.split('|')[0], parts = [];

@@ -177,6 +177,9 @@ test('player end to end (headless Chrome)', { skip: !chrome ? 'no Chrome/Chromiu
     await cdp.eval("[...document.querySelectorAll('#subs .w')].find((w) => w.textContent.includes('宿題')).click(); true");
     await cdp.waitFor("!document.querySelector('#popup').hidden", 'word popup');
     assert.equal(await cdp.eval("document.querySelector('#w-meaning').textContent"), 'bài tập về nhà');
+    assert.equal(await cdp.eval("[...document.querySelectorAll('#w-pitch i.hi')].map((x) => x.textContent).join('') + '|' + document.querySelectorAll('#w-pitch .fall').length"), 'くだい|0');       // しゅくだい, flat
+    await cdp.waitFor("document.querySelectorAll('#w-kanji li').length === 2", 'the two kanji of 宿題');
+    assert.match(await cdp.eval("document.querySelector('#w-kanji').textContent"), /宿TÚC .+題ĐỀ /);
     await cdp.eval("document.querySelector('#w-star').click(); document.querySelector('#w-close').click(); true");
     await cdp.eval("document.querySelector('.tabs button[data-tab=notebook]').click(); true");
     await cdp.waitFor("document.querySelector('#notebook').textContent.includes('宿題')", 'saved word in notebook');

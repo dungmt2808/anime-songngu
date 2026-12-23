@@ -99,6 +99,24 @@ class HanViet(unittest.TestCase):
         self.assertEqual(len(rows), len(set(rows)))
 
 
+class Pitch(unittest.TestCase):
+    def test_accent_of_a_word(self):
+        t = build_data.read_pitch(os.path.join(os.path.dirname(JLPT), 'pitch.tsv'))
+        pa = lambda key, base: build_data.pitch(t, key, base)
+        self.assertEqual([pa('橋|はし', '橋'), pa('箸|はし', '箸'), pa('端|はし', '端')], [[2], [1], [0]])      # same sound, three melodies
+        self.assertEqual([pa('食べる|たべる', '食べる'), pa('テレビ|てれび', 'テレビ'), pa('友達|ともだち', 'ともだち')], [[2], [1], [0]])
+        self.assertEqual([pa('此れ|これ', 'これ'), pa('為る|する', 'する')], [[0], [0]])                          # not これ "hey", not 擦る
+        self.assertEqual(pa('のび太|のびた', 'のび太'), [])
+
+    def test_every_accent_falls_inside_the_word(self):
+        small = 'ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ'
+        with open(os.path.join(os.path.dirname(JLPT), 'pitch.tsv'), encoding='utf-8') as f:
+            rows = [ln.rstrip('\n').split('\t') for ln in f if not ln.startswith('#')]
+        self.assertGreater(len(rows), 70000)
+        bad = [r for r in rows if max(map(int, r[2].split(','))) > sum(c not in small for c in r[1])]
+        self.assertLess(len(bad), 20, bad[:5])
+
+
 class JlptLevel(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

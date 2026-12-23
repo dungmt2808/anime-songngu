@@ -262,6 +262,11 @@ body.mode-dictation #lines li.solved .ja { filter: none; }
 .chip.dim { border-color: var(--line); color: var(--muted); }
 .chip.green { border-color: transparent; background: var(--green-soft); }
 .chip:empty { display: none; }
+.w-pitch { margin: 10px 0 0; line-height: 1.9; } .w-pitch small { color: var(--muted); font-size: 13px; margin-left: 8px; }
+.pitch { font-family: var(--font-ja); font-size: 18px; white-space: nowrap; }
+.pitch i { font-style: normal; padding: 3px 1px 0; border-top: 2px solid transparent; } .pitch i.hi { border-top-color: var(--gold); } .pitch i.fall { border-right: 2px solid var(--gold); }
+.w-kanji { list-style: none; margin: 4px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.w-kanji li { display: flex; gap: 14px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; line-height: 1.5; } .w-kanji b { font-family: var(--font-ja); font-size: 30px; line-height: 1.2; }
 .w-meaning { font-size: 19px; font-weight: 500; margin: 10px 0 4px; }
 .links { margin: 12px 0; font-size: 14px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
 .links a { color: var(--blue); text-decoration: none; } .links a:hover { text-decoration: underline; }

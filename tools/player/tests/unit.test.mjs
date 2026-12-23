@@ -24,6 +24,19 @@ test('merge: newest entry wins in each direction, deletions sync as tombstones',
   assert.equal(merge({ words: { y: { b: 'mine', ts: 1 } } }, b).words.y.del, 1);   // newer deletion wins
 });
 
+test('pitch accent: high morae get the line, the last one before the fall gets the step', () => {
+  const { ev } = loadPage(PAGE);
+  const show = (kana, n) => [...ev('pitchHtml')(kana, n).matchAll(/<i class="([^"]*)">([^<]*)/g)].map(([, c, x]) => x + (c.includes('hi') ? '¯' : '') + (c.includes('fall') ? '\\' : '')).join('');
+  assert.equal(show('あめ', 1), 'あ¯\\め');              // rain
+  assert.equal(show('はし', 2), 'はし¯\\');              // bridge: falls on what follows
+  assert.equal(show('ともだち', 0), 'とも¯だ¯ち¯');
+  assert.equal(show('だいじょうぶ', 3), 'だい¯じょ¯\\うぶ');     // じょ is one mora
+  assert.equal(show('テーブル', 0), 'テー¯ブ¯ル¯');
+  assert.match(ev('pitchHtml')('たべる', 2), /xuống giọng sau べ/);
+  assert.equal(ev('pitchHtml')('め', 3), '');             // an accent that cannot be: nothing rather than nonsense
+  assert.equal(ev('pitchHtml')('', 0), '');
+});
+
 test('fixes to Vietnamese lines: laid over the file, follow a renumbered line, vanish once the file says the same', () => {
   const { ctx, ev } = loadPage(PAGE);
   const load = () => { ctx.__d = JSON.parse(JSON.stringify(ep1)); return ev('applyEdits(__d)'); };
