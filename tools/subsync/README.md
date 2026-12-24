@@ -8,7 +8,7 @@ Doraemon-SongNgu/
   Doraemon-0002.ja.srt   ← phụ đề đã căn khớp
 ```
 
-Đã chạy cho Doraemon (2005): khớp 95/101 tập. 6 tập không có phụ đề trong kho. Xem bảng chi tiết trong `.subsync-cache/doraemon-2005/report.md`.
+Đã chạy cho Doraemon (2005) đến tập 0500. Tập nào không có phụ đề trong kho thì ghi trong báo cáo. Xem bảng chi tiết trong `.subsync-cache/doraemon-2005/report.md`.
 
 ---
 
@@ -123,6 +123,9 @@ python3.11 -m subsync configs/doraemon-2005.json refine --only 0108 0114
   python3.11 -m subsync configs/doraemon-2005.json clock --only 0111 0128
   ```
   Dấu hiệu: khung hình (`prep.py`) trễ hơn lời khoảng một câu; hai lần nhảy độ lệch trong một tập mà chỉ có một đoạn quảng cáo.
+- **Phụ đề của quảng cáo lọt vào tập phim.** Lời dẫn quảng cáo, trò chơi bấm nút d, phần giới thiệu phim khác nằm sát giờ của lời thoại nên có lúc còn sót, và câu thật cuối cùng trước quảng cáo có lúc bị bỏ theo (`drop_bumpers`). Một số video lại giữ nguyên các phần này. Vì thế phải xem khung hình rồi mới bỏ hoặc giữ: xem `tools/translate/batch/README.md`, bước 3 và 4.
+- **Tập đặc biệt 2–3 tiếng** có thể lẫn phim khác (Shin) hoặc ghép từ nhiều file. Ghi `overrides` với `from_s`/`to_s` để chỉ lấy phần Doraemon; vài file trong kho có giờ bị dồn vào một chỗ (thường là bản `_alt`), khi đó dùng bản kia.
+- **Không khớp lại tập đã sửa tay** (`unad.py`, `putback.py`): phần sửa sẽ mất.
 - Khớp lại một tập đã dịch có thể thêm hoặc bớt câu: chạy `tools/translate/remap.py` rồi `apply.py`.
 
 ## 5. Test

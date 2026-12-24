@@ -3,7 +3,7 @@
 Tạo `<Series>-NNNN.vi.srt` nằm cạnh `.ja.srt` và giữ **nguyên thời gian** của bản tiếng Nhật.
 Sau đó chạy `tools/player/build_data.py` để trình phát hiện dòng tiếng Việt.
 
-Đã dịch Doraemon 0001–0010 (tháng 12/2026). Claude dịch trực tiếp trong phiên làm việc, không gọi API.
+Đã dịch Doraemon 0001–0500 (tháng 12/2026). Claude dịch trực tiếp trong phiên làm việc, không gọi API.
 
 ```
 tools/translate/
@@ -12,6 +12,7 @@ tools/translate/
   apply.py             kiểm tra bản dịch rồi ghi .vi.srt
   import_edits.py      ghi các câu sửa trên web (Sổ tay → Đã sửa → Tải danh sách) vào vi.tsv
   glossary/doraemon.md bảng tên nhân vật, xưng hô, thuật ngữ (bảo bối, bánh rán…)
+  batch/               công cụ cho đợt nhiều tập, có README riêng
   tests/               python3.11 -m unittest discover -s tests -v
 .translate-work/<tập>/ (trong anime/, không nằm trong git)
   lines.tsv            idx <tab> giây <tab> câu Nhật  (" / " = xuống dòng)

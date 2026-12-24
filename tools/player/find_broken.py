@@ -1,6 +1,6 @@
 """Find the parts of the videos that cannot be decoded, so that the player jumps over them (Chrome stops there for good).
 
-  python3.11 find_broken.py ../../Doraemon-SongNgu --series Doraemon [--mib 48-66]
+  python3.11 find_broken.py ../../Doraemon-SongNgu --series Doraemon [--mib 48-66] [--start 0301]
 
 Every video of the torrent "Doraemon (2005) [JAPAN]" has the wrong bytes from 50 to 51 MiB (a copy of a later MiB), so a
 second or more of picture and sound is lost, mostly in minutes 1-4. The torrent's own checksums match: downloading again
@@ -93,11 +93,13 @@ def main():
     p.add_argument('media_dir')
     p.add_argument('--series', required=True)
     p.add_argument('--mib', help='only this part of the files, e.g. 48-66')
+    p.add_argument('--start', default='', help='only episodes from this id on, e.g. 0301 (a new batch)')
     a = p.parse_args()
     window = tuple(int(float(x) * 2 ** 20) for x in a.mib.split('-')) if a.mib else None
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'titles', a.series + '.broken.tsv')
     table = read_broken(out)
     videos = sorted(glob.glob(os.path.join(glob.escape(a.media_dir), a.series + '-*.mp4')))
+    videos = [v for v in videos if os.path.basename(v)[len(a.series) + 1:-4] >= a.start]
     with ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool:
         for v, got in zip(videos, pool.map(partial(scan, window=window), videos)):
             table[os.path.basename(v)[len(a.series) + 1:-4]] = got

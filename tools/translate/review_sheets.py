@@ -2,7 +2,8 @@
 
   python3.11 review_sheets.py Doraemon-0054 [Doraemon-0055 ...] [--all] [--work ../../.translate-work]
 
-Run prep.py first (it cuts frames/). Only lines whose Vietnamese names a person (tớ, cậu, mẹ, con, tao ...)
+Cuts the frames it needs from the video (about a third of the lines), so prep.py --no-frames is enough before it.
+Only lines whose Vietnamese names a person (tớ, cậu, mẹ, con, tao ...)
 are shown, because those depend on who is speaking to whom; --all shows every line.
 Writes <work>/<name>/review-01.jpg ... (6 x 8 cells). "*" marks lines with a speaker tag.
 """
@@ -14,7 +15,7 @@ import textwrap
 from PIL import Image, ImageDraw
 
 from apply import read_vi
-from prep import font
+from prep import cut_frames, font
 
 COLS, ROWS, W, H, TXT = 6, 8, 256, 144, 50
 PEOPLE = re.compile(r'\b(tớ|cậu|tao|mày|mình|con|mẹ|bố|em|anh|chị|cháu|ông|bà|cô|chú|bác|ta|ngươi|thầy|tôi|bạn|nó|hắn|'
@@ -26,6 +27,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('names', nargs='+')
     p.add_argument('--all', action='store_true')
+    p.add_argument('--series-dir', help='folder with <name>.ja.srt and .mp4; default ../../<Series>-SongNgu')
     p.add_argument('--work', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '.translate-work'))
     a = p.parse_args(argv)
     f_txt, f_no = font(12), font(15)
@@ -33,6 +35,8 @@ def main(argv=None):
         d = os.path.join(a.work, name)
         vi = read_vi(os.path.join(d, 'vi.tsv'))
         pick = [i for i in sorted(vi) if not SOUND.match(vi[i]) and (a.all or PEOPLE.search(vi[i]))]
+        folder = a.series_dir or os.path.join(a.work, '..', name.rsplit('-', 1)[0] + '-SongNgu')
+        cut_frames(os.path.join(folder, name + '.ja.srt'), d, only=set(pick))
         for old in os.listdir(d):
             if old.startswith('review-'):
                 os.remove(os.path.join(d, old))

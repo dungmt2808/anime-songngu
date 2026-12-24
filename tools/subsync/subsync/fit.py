@@ -12,6 +12,9 @@ BACK = 20.0     # extra cost of a small step back: cuts only ever make the offse
                 # ("うわー！") that Whisper hears late look like one. Big steps back = stories reordered.
 BACK_RANGE = (1.5, 60.0)
 STEPS_GAIN = 0.2 # share of all anchors that must be won before small steps back are believed after all
+BUMPER = 45.0   # a trailer or bumper beside the CMs is no longer than this
+PROGRAMME = 100.0  # film adverts and a gymnastics corner around the CMs: still not a story
+UNIT = 15.0     # Japanese TV sells and fills its breaks in units of 15 s
 SMALL = 10.0    # a jump up to this many seconds is a short cut inside a scene
 
 
@@ -119,6 +122,68 @@ def assign(ev, segs, anchors=()):
     return offs
 
 
+def drop_bumpers(ev, offs, heard):
+    """Offsets with NaN for the captions of a trailer or bumper that was cut together with the CMs.
+
+    The cut is then longer than the caption gap it is placed in: the 15 s before (or after) the CMs carry captions
+    that are not in the video, and they land on the lines of the next part. The side Whisper heard stays; when it
+    heard neither, the lines before the CMs go, that is where the broadcaster puts them.
+    heard: anchors, weak ones included."""
+    offs = np.array(offs, dtype=float); src = offs.copy()
+    st = np.array([e.start for e in ev]) / 1000; en = np.array([e.end for e in ev]) / 1000
+    for j in range(1, len(ev)):
+        d = src[j] - src[j - 1]
+        if d <= SMALL:
+            continue
+        a = j - 1
+        while a > 0 and src[a - 1] == src[j - 1]:
+            a -= 1
+        b = j
+        while b + 1 < len(ev) and src[b + 1] == src[j]:
+            b += 1
+        head_start = st[j] - src[j]; tail_end = en[j - 1] - src[j - 1]
+        # only where the parts follow each other in the video too: with its stories swapped they do not meet here
+        if not 0.5 < tail_end - head_start < PROGRAMME or st[a] - src[a] > head_start or en[b] - src[b] < tail_end:
+            continue
+        tail = [i for i in range(a, j) if en[i] - src[i] > head_start + 0.5]
+        head = [i for i in range(j, b + 1) if st[i] - src[i] < tail_end - 0.5]
+        good = {i for i, o, *_ in heard if abs(o - src[i]) < 1.5}
+        if tail_end - head_start >= BUMPER:
+            # too long to guess: only between the last line heard before the CMs and the first one heard after them,
+            # each story reaches as far as its next pause
+            before = [i for i in good if a <= i < j]; after = [i for i in good if j <= i <= b]
+            if len(good.intersection(tail)) < 3 or not after:
+                continue
+            t, h = max(before), min(after)
+            if st[t] - src[t] > st[h] - src[h]:
+                continue
+            t = next((i for i in range(t + 1, j) if st[i] - en[i - 1] >= 2), j)
+            h = next((i for i in range(h, j, -1) if st[i] - en[i - 1] >= 2), j)
+            offs[t:h] = np.nan
+            continue
+        # a cut two units too long: a bumper on both sides, an ad after the first part and a trailer before the next
+        last = [i for i in range(a, j) if st[i] - src[i] >= tail_end - UNIT - 0.5]
+        first = [i for i in range(j, b + 1) if st[i] - src[i] < head_start + UNIT]
+        if tail_end - head_start > 1.5 * UNIT and not good.intersection(last + first) and first[-1] < b \
+                and st[first[-1] + 1] - st[first[-1]] >= 4:
+            offs[last + first] = np.nan
+            continue
+        n = [len(good.intersection(part)) for part in (tail, head)]
+        if n[0] > n[1]:
+            i = head[-1] + 1        # its last caption may come just after the overlap; a pause follows it
+            if i < b and i not in good and st[i] - src[i] < head_start + UNIT + 3 and st[i + 1] - st[i] >= 4:
+                head.append(i)
+            offs[head] = np.nan
+            continue
+        # its first lines may fall in the silence before the overlap: a bumper is one TV unit of 15 s
+        if tail_end - head_start >= 4 and not good.intersection(last):
+            tail = sorted({*tail, *last})
+        while tail and tail[0] > a and ev[tail[0] - 1].text.rstrip().endswith("→"):
+            tail.insert(0, tail[0] - 1)     # the first half of the same sentence
+        offs[tail] = np.nan
+    return offs
+
+
 def build(ev, offs, vdur):
     """Map lines to video time -> [(start_s, end_s, text)].
 
@@ -127,6 +192,8 @@ def build(ev, offs, vdur):
     around a short cut the earlier line is shortened instead."""
     cand = []
     for e, o in zip(ev, offs):
+        if np.isnan(o):
+            continue
         s = e.start / 1000 - o; t = e.end / 1000 - o
         if t <= 0.2 or s >= vdur - 0.2:
             continue

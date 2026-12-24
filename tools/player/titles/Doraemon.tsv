@@ -1,4 +1,3 @@
-# id<TAB>tên tập<TAB>mô tả một câu. build_data.py gộp vào <Series>.index.json (name, desc).
 0001	Câu cá, biển sâu và rắn tám đầu	Tập đặc biệt mở màn: Nobita câu cá trong phòng, thám hiểm biển sâu, rồi ngược thời gian gặp rắn tám đầu.
 0002	Quick và Slow / Đêm trước đám cưới Nobita	Viên thuốc làm người ta chạy như bay hoặc chậm như rùa, và chuyến ghé thăm tương lai của Nobita với Shizuka.
 0003	Muối tắm / Công tắc độc tài	Bấm một cái là người mình ghét biến mất. Nobita lỡ tay, và cả thế giới trống trơn.
@@ -258,3 +257,246 @@
 0298	Máy tạo cơ hội / Hạnh phúc tự đi đến!	Thắng thì được gấp bội, thua thì mất hết, rồi món bảo bối làm người đang buồn thấy vui lên.
 0299	Bánh giống hệt / Máy gửi đồ bỏ quên	Ăn vào là giống hệt người nổi tiếng, rồi Nobita làm ảo thuật bằng cách nhờ Doraemon gửi đồ.
 0300	Anh hùng côn trùng xuất hiện!! / Mũ Một Tấc	Đội mặt nạ vào là thành chiến sĩ côn trùng, rồi chiếc mũ thu cả người bé bằng ngón tay.
+0301	Phòng Nobita cấm vào / Yên tâm! Bảo hiểm Jaian	Lắp khóa mật khẩu để mẹ khỏi vào phòng, rồi mua bảo hiểm phòng khi bị Jaian bắt nạt.
+0302	Quyết chiến! Jaian đấu quân đoàn ma / Đá kỷ lục thế giới	Dùng ma dọa Jaian ra khỏi căn cứ bí mật, rồi hòn đá giúp ai cũng lập được kỷ lục thế giới.
+0303	Xuất kích! Tàu ngầm Nobita / Đi tìm công việc vui vẻ	Lái tàu ngầm từ trong phòng ra tận đảo hoang tìm bào ngư, rồi Nobita làm thử đủ thứ nghề.
+0304	Làm ma thích quá không bỏ được / Cách nhận trả lời cho lá thư chưa gửi	Nobita ăn kẹo hóa thành ma để dọa người, rồi hòm thư cho biết câu trả lời trước khi gửi thư.
+0305	Chạy đi! Mì somen trôi / Siêu năng lực chậm 10 phút	Máng mì somen dài đuổi theo tận tàu Shinkansen, rồi siêu năng lực của Nobita đến muộn 10 phút.
+0306	Bom sự kiện / Sách trò chơi đại phiêu lưu	Quả bom làm ngày buồn chán xảy ra đủ chuyện, rồi cả nhóm lạc vào cuốn sách tìm báu vật rồng lửa.
+0307	Đại đào thoát khỏi Arigatodesu	Tập đặc biệt sinh nhật: Nobita ước một thế giới cấm mắng người, thế là Doraemon bị bắt vào tù.
+0308	Cá bay trên trời / Thiên vị nhờ gỗ thiên vị	Cả đàn cá biển bơi quanh Nobita giữa trời, rồi đeo miếng gỗ vào là được mọi người thiên vị.
+0309	Kem người sói / Công tắc hẹn giờ cho người	Mẹ bôi nhầm kem, cứ thấy vật tròn là hóa sói, rồi Nobita hẹn nhầm giờ chiều thành nửa đêm.
+0310	Nobita về nhất nhờ dưa chuột? / Bình xịt xem tiếp	Nobita phải chạy lượt cuối trong cuộc chạy tiếp sức, rồi bình xịt làm tranh ảnh cử động tiếp.
+0311	Song ca kỳ diệu! Jaian và Suneo / Nỗi kinh hoàng của bộ bài hạnh phúc	Hai người đi thi karaoke bằng bài hát trong mơ, rồi bộ bài cho 52 điều ước nhưng cuối cùng là xui xẻo.
+0312	Bảng hô diễn nhập vai!! / Bộ đồ con lười	Nobita diễn dở bỗng diễn hay đến cảm động, rồi mặc bộ đồ con lười đi học mà không ai mắng.
+0313	Kẹo dạy ngoan / Kèn charumera Hamelin	Ăn kẹo vào thì lời dọa của người lớn thành thật, rồi chiếc kèn dụ chuột lẫn đồ vật kéo nhau ra núi sau.
+0314	Bố, Nobita và dòng sông có rượu bơi / Tên lửa trả đũa bay tới	Nobita nhầm cá hồi với rượu nên thả chai rượu xuống sông, rồi tên lửa mini trả đũa Jaian và Suneo.
+0315	Đôi giày cứ có nhạc là nhảy / Nàng lửng yêu Doraemon	Bố xỏ nhầm đôi giày nhảy theo nhạc, rồi cô lửng Tanuko đem lòng yêu Doraemon.
+0316	Pizza Jaian kinh hoàng / Thành lập ban nhạc! The Nobeatles	Pizza Jaian làm gặp khách ngoài hành tinh, rồi cả nhóm lập ban nhạc với nhạc cụ thôi miên dịp Giáng sinh.
+0317	Tập đặc biệt giao thừa: Vé số của bố / Thẻ tích điểm Đen Đủi / Huy hiệu truyện kể / Săn Tsuchinoko	Bố trúng số 300 triệu yên, Nobita gom vận xui đổi may mắn, lạc vào truyện cổ tích, rồi đi săn rắn huyền thoại.
+0318	Ống heo người / Ra đời! Thám tử lừng danh Nobita	Ống heo thế kỷ 22 giữ tiền quá chặt, rồi Nobita mặc đồ Sherlock Holmes đi tìm quyển sách bị mất.
+0319	Muốn ăn cua! / Mua sắm xuyên thời đại	Nobita và Doraemon biến thành cua hoàng đế suýt bị luộc, rồi máy bán hàng mua được đồ giá rẻ ngày xưa.
+0320	Cuốn ehoumaki Ultra / Nóng bỏng vì tuyết	Ăn hết cuốn cơm mà không nói một lời thì điều ước thành thật, rồi kem Ngược Ngạo làm trời lạnh hóa nóng.
+0321	Suneo yêu từ cái nhìn đầu tiên / Bồn tắm lộ thiên vũ trụ của Shizuka	Suneo nhờ cả nhóm giúp làm quen Susie, rồi Nobita dựng suối nước nóng trên Mặt Trăng cho Shizuka.
+0322	Siêu trộm Nobita xuất hiện! / Đội mũ chim bay lên trời	Nobita gửi thư báo trước rồi đi lấy lại đồ bị Suneo và Jaian lấy, sau đó cả nhóm dạy một con vịt trời bay.
+0323	Bố mẹ đại chiến trong nhà / Bộ chỉ tay chắc chắn ứng nghiệm?	Bố và Nobita đấu với mẹ và Doraemon để đòi rượu với truyện tranh, rồi Nobita vẽ nhầm toàn tướng xui lên tay.
+0324	Mạnh nhất! Chuyên gia làm ngã Z	Nobita lỡ miệng nên bị chính chuyên gia làm ngã của mình săn đuổi, lại thêm cỗ máy Z không gì dừng nổi.
+0326	Hạt tiêu Bùng Nổ / Dù thế nào cũng phải ngắm hoa	Nobita hắt xì là bay đi khắp nơi, tới tận châu Phi, rồi Doraemon giữ lời hứa cho cậu ngắm hoa anh đào cùng cả nhà.
+0327	Xoay Xở để đi Hawaii / Áo tiên của Shizuka	Hạt dẻ Xoay Xở bắt cả nhà tiết kiệm để đi Hawaii, rồi dải lụa Bồng Bềnh thổi Shizuka bay vào tận núi sâu.
+0328	Ngủ trưa trên thiên đường / Công tắc độc tài	Nobita xây thiên đường trên mây để ngủ trưa, rồi lỡ tay xóa hết mọi người trên thế giới.
+0329	Mẹ bản sao / Jaian bị nhắm đến	Mẹ được nhân ra cả đàn để đỡ việc nhà, rồi cả nhóm lo Jaian bị trường nhạc Grand Prix hãm hại.
+0330	Thoát khỏi ngôi nhà kinh hoàng của Suneo / Mũ Thấu Tâm	Cả nhóm bị trò chơi lỗi nhốt trong nhà Suneo, rồi Jaian lấy mất chiếc mũ đọc được suy nghĩ người khác.
+0331	Chong chóng nhà / Sinh nhật tệ nhất của Shizuka	Nobita lái cả ngôi nhà bay đi du lịch, rồi quay ngược thời gian để cứu bữa sinh nhật toàn chuyện xui của Shizuka.
+0332	Gậy Gần Mực Thì Đen / Jaian là gấu trúc	Cây gậy cho Nobita hòa vào nhóm người ở gần, rồi Jaian thành gấu trúc dễ thương nên muốn làm gì cũng được tha.
+0333	Khăn gói Quà Biếu / Mạnh nhất! Nobita đai đen	Chiếc khăn gói ra đúng món quà vừa được gọi tên, rồi Nobita đeo đai đen quật bay bất cứ ai chạm vào.
+0334	Buổi diễn giải nghệ của Jaian / Ghế đạo diễn giấc mơ	Cả nhóm tìm cách để Jaian giải nghệ thật, rồi Nobita và Doraemon chen vào chỉ đạo giấc mơ của Suneo.
+0335	Gương thế giới Ngược Ngạo / Đường hầm bí mật của Nobita	Một Nobita mạnh mà xấu tính bước ra từ trong gương, rồi Nobita đục lối thoát khắp nơi để trốn mẹ và lấy lại truyện.
+0336	Bản đồ chuyển nhà / Quảng cáo trên gương	Nobita đổi chỗ nhà cửa trên bản đồ làm mẹ lạc đường, rồi giúp một tiệm bánh vắng khách bằng quảng cáo trên gương.
+0337	Que kem Gì Cũng Được / Bê tông quyết tâm	Cắm que vào là thứ gì cũng thành kem, rồi Nobita uống bê tông nên chưa làm được điều đã quyết thì không về được nhà.
+0338	Thú cưng máy hút bụi / Con tàu ma đêm hè / Nước Siêu Thích	Số đặc biệt mùa hè: Nobita dạy máy hút bụi Soji thành thú cưng, cả nhóm lạc lên con tàu ma ở biển nhà Suneo, rồi thứ mình ghét uống vào lại thành mê.
+0339	Đạp xe dưới đáy biển / Máy quay Bất Ngờ của Nobita	Nobita không biết đi xe đạp nên đạp xe dưới đáy biển đến biệt thự nhà Suneo, rồi dùng máy quay Bất Ngờ trả đũa và bị Shizuka làm cho hết hồn.
+0340	Trồng pháo hoa nào! / Búa Phân Thân	Cả nhóm gieo hạt giống pháo hoa, nhưng bài 0 điểm của Nobita cũng lẫn vào; rồi Nobita gõ búa tách mình thành hai để vừa học vừa chơi.
+0341	Kỳ nghỉ hè sống cùng ma / Đèn pin Cứng Ngắc	Cái hộp Ma Tổng Hợp bị vỡ nên cả đám ma phải ở nhờ nhà Nobita, rồi chiếc đèn pin làm cứng cả khói lẫn lửa cứu buổi nướng thịt của Suneo.
+0342	Đại tác chiến lễ hội mùa hè / Sa mạc Sahara không học bài được	Trời mưa nên Nobita mở lễ hội tí hon dưới gầm sàn đền, rồi chiếu cảnh khắp thế giới để học bài mà lại gặp người mắc nạn ở Sahara.
+0343	Cách dùng năng lượng Nobita / Bay lên trời bằng bóng bay Hana	Chiếc van Năng Lượng giúp Nobita dồn sức cả ngày vào một lúc để đấu với Jaian, rồi Nobita và Doraemon thổi bóng bay từ mũi để bay lên trời.
+0344	Số đặc biệt sinh nhật Doraemon: Nina và thú hại vũ trụ	Cô bé vũ trụ Nina mê Perman đuổi theo con Mongu háu ăn, nhưng nó lại đang ký sinh trong người Doraemon.
+0345	Đầu Tàu Người / Hái nấm tùng nhung trong vườn thu nhỏ	Nobita gắn ống khói, ăn than để chạy như tàu hỏa, rồi cả nhóm chui vào vườn thu nhỏ hái nấm còn bố đi câu cá iwana.
+0346	Halloween là ngày gì? / Thìa Nếm Thử	Jaian tưởng Halloween là ngày được lấy đồ người khác nên hóa trang thành đạo tặc, rồi chiếc thìa giúp nếm được món ăn trong ảnh.
+0347	Bàn tay ma thuật tha hồ nghịch / Đầu Gorgon	Nobita đeo găng tay ma thuật trêu mọi người từ xa, rồi chiếc đầu Gorgon hóa đá người ta sổng ra núi sau trường.
+0348	Tấm lòng củ khoai nướng / Sao chổi lấp lánh	Củ khoai nướng có hồn đem lòng yêu Shizuka, rồi Nobita và Doraemon tự làm bầu trời sao có cả sao chổi ở bãi đất trống.
+0349	Nobita đấu Musashi: trận chiến trước đảo Ganryu	Muốn biết Miyamoto Musashi có nhát gan không, Nobita về quá khứ gặp anh và cùng cứu Shizuka khỏi băng Umazura.
+0350	Đặc biệt mùa đông: mất cỗ máy thời gian	Doraemon hẹn hò với khuôn mặt bị vẽ bậy, Dorami huấn luyện Nobita trượt băng, rồi cả hai về thời Yayoi tìm cỗ máy thời gian và gặp quái vật Yamata no Orochi.
+0351	Vòng Áo Lông / Đại tác chiến Giáng sinh lấp lánh	Nobita và Doraemon mọc lông đầy người nên bị tưởng là người tuyết, rồi bánh quy phát sáng biến bố thành đèn trang trí Giáng sinh.
+0352	Cánh Cửa Vinh Quang / Hàm Khéo Nịnh / Đêm trước đám cưới trên núi tuyết	Nobita luyện nhảy bục 5 tầng để qua Cánh Cửa Vinh Quang, đeo hàm nịnh nhầm cả tên trộm, rồi đến tương lai cứu Shizuka trên núi tuyết.
+0353	Nhà tốt nhà xấu / Chứng sợ hình ○△□	Chiếc máy đổi không khí ngôi nhà để mời Shizuka lại gọi ra toàn chuyện rùng rợn, rồi Nobita và Doraemon tìm cách làm Jaian biết sợ.
+0354	Kế hoạch thoát khỏi Trái Đất / Bút Cấm Lời Nói	Nobita và Doraemon tự làm một ngôi sao để lánh nạn, rồi chiếc bút gạch từ nào thì không ai nói được từ đó nữa.
+0355	Thuốc động vật trả ơn / Người tuyết đến phố	Uống thuốc vào, con vật được cứu sẽ hóa thành người đến trả ơn, rồi robot người tuyết Yukita từ khu trượt tuyết tìm về tận phố.
+0356	Mời ăn Nobita sô cô la / Mèo Luna dưới trăng	Nobita lỡ biến mình thành sô cô la ngày Valentine, rồi Doraemon mê cô mèo Luna sắp đi xa và cả nhóm làm bài hát tặng cô.
+0357	Người muốn gặp chạy băng chuyền / Nhàn nhờ não sao chép	Gọi tên ai thì người đó hiện ra trên băng chuyền như sushi, rồi Nobita gắn não của mình cho mèo và chó để chúng làm việc hộ.
+0359	Cặp đôi Phúc và Nghèo / Đi bộ lên mặt trăng	Robot Thần Phúc dồn hết xui xẻo của Nobita sang Jaian, rồi Nobita đi bộ lên mặt trăng trên con đường ánh sáng.
+0360	Trang trại Umatake / Thùng Muối Một Đêm	Nobita cưỡi ngựa tre Nobix đua với chú ngựa Stallone của Suneo, rồi ngâm mình trong thùng cám một đêm là giỏi ngay.
+0361	Cá heo ở bãi đất trống / Súng Thời Gian	Nobita kết bạn với chú cá heo Ruka bơi dưới lòng đất, rồi dùng khẩu súng bắn mọi thứ vướng víu sang tương lai.
+0362	Làm vua thời đồ đá / Cờ cá chép sống dậy	Nobita muốn làm vua thời đồ đá nhưng lại bị nuôi làm khỉ cưng, rồi mồi Khỏe Mạnh khiến cờ cá chép sống dậy bơi khắp trời.
+0363	Tự làm cánh cửa thần kỳ / Hạc ơi trả ơn đi	Nobita tự tay làm cánh cửa thần kỳ để đưa Shizuka đi Hawaii, rồi dùng bộ Hạc Trả Ơn để kiếm máy chơi game.
+0364	Đường sắt Nobita / Súng Biến Đổi bằng chơi chữ	Nobita vẽ đường ray bằng phấn để đi tàu tới trường, rồi cầm khẩu súng biến đồ vật thành thứ có tên gần giống.
+0365	Nobita được 100 điểm / Kho báu đèo Chinkara	Nobita được 100 điểm và nhờ robot đi khoe khắp nơi, rồi cùng các bạn dùng máy dò tìm kho báu ở đèo Chinkara.
+0366	Đèn pin sang trọng / Bài 100 điểm và sự kiện 25 năm sau	Chiếc đèn pin làm mọi thứ thành hàng sang trọng, rồi Nobita đi tìm chiếc hộp mình chôn mà 25 năm sau con trai sẽ đào lên.
+0367	Tôm chiên của Nobita / Thuyền Cứu Trợ	Bộ Bảo Vệ Phòng khóa cả căn bếp chỉ vì đĩa tôm chiên, rồi Nobita lái thuyền cứu trợ để được lên báo như Dekisugi.
+0368	Bố cũng nhõng nhẽo / Sinh nhật Zundoko của Takeshi	Bố say rượu được gặp lại bà ở quá khứ, rồi Jaian biến sinh nhật mình thành ngày lễ của cả nước.
+0369	Đội Mười Một Nobita / Máy đổi đồ butsubutsu	Mười một Nobita đá bóng với đội Jaian có "Messi", rồi Nobita đem đồ thừa đổi dần lấy thứ mình muốn.
+0370	Lâu đài Doraemon ở núi sau / Lá cờ luôn đúng	Tòa lâu đài bật ra ở núi sau bị Jaian chiếm mất, rồi lá cờ khiến Nobita nói gì cũng thành đúng.
+0371	Cá biến thành thuyền / Vi-rút mốt	Con thuyền chép từ cá đua với du thuyền của Suneo, rồi vi-rút mốt khiến cả phố ăn mặc giống Nobita.
+0373	Mũ hòn đá cuội / Sinh nhật 25 năm sau	Đội mũ đá cuội thì chẳng ai để ý đến Nobita nữa, rồi Nobita đến 25 năm sau xem mình đã cưới ai.
+0374	Mùa hè trong nhà mini / Phao Phơi Phới	Nobita chuyển vào nhà đồ chơi nhờ đường hầm Gulliver, rồi chiếc phao khiến cả trường phơi phới quá mức.
+0375	Sinh nhật Doraemon: tàu lặn đất Mogu Mogu	Đúng ngày sinh nhật, Doraemon và các bạn lên tàu lặn đất Mogu Mogu giúp Lapis tìm tàu vũ trụ và bướm bảy màu.
+0376	Shizuka hóa thành Kappa!? / Thiên Thần Dẫn Đường	Shizuka biến thành Kappa hễ thấy dưa chuột, rồi Nobita làm theo lời khuyên của Thiên Thần Dẫn Đường.
+0377	Chào mừng đến hãng bay Nobita / Trò chơi làm thần linh	Nobita mở hãng hàng không và bị Jaian cướp máy bay, rồi làm thần linh nhận tiền cúng.
+0378	Cắm trại tuyệt vời kiểu thế kỷ 22 / Quốc Hội Bỏ Túi	Cả nhóm đi cắm trại mùa thu với Lều Vạn Năng, rồi Nobita tự đặt ra luật như một thủ tướng.
+0379	Bỏng ngô giận dữ / Máy Lửng Chó	Chiếc mũ biến cơn giận thành bỏng ngô, rồi Nobita dùng Máy Lửng Chó lừa Jaian và Suneo.
+0380	Bí ngô Halloween nổi loạn / Tổ tiên Nobi Khoác Lác	Quả bí ngô biết đi quậy tung đêm Halloween, rồi ông tổ hay khoác lác của Nobita đến thời hiện đại.
+0381	Cuốn truyện tranh biết bay / Áo Ướt Oan	Nobita ám thị đồ vật để giấu truyện tranh, rồi dùng chiếc áo đổ hết tội cho người khác.
+0382	Đất Nặn Cơ Thể cuồn cuộn / Dùng bão trị cho biết tay!	Đất nặn làm Jaian cuồn cuộn cơ bắp, rồi Nobita khoác lên mình áo giáp bằng gió bão.
+0383	Lá rụng và Jaiko / Nobita thành Shizuka	Nobita nhảy theo lá rụng và gặp Jaiko bên chiếc lá cuối cùng, rồi chui vào thú bông hình Shizuka.
+0384	Nước Nhân Bản kiểu Ngộ Không / Thế giới không cần tiền	Nobita nhổ tóc tạo phân thân để đòi lại truyện từ Jaian, rồi đến thế giới mà ai cũng khổ vì thừa tiền.
+0385	Vì sao Dorami đeo nơ / Kiến Xoay Xở	Vào ngày sinh nhật Dorami, Doraemon tìm lại lý do em gái đeo nơ, rồi đàn kiến biến rác thành đồ mới.
+0386	Son Nịnh / Bảng hiệu trưởng môn	Bôi son vào là Nobita nịnh ai cũng vui, rồi Nobita thành trưởng môn phái chơi dây Nobi.
+0388	Nendron bẻ cong cả phố / Thành nữ quỷ tuyết ngày lạnh	Nobita bẻ cong mọi thứ bằng Nendron và mẹ con Suneo nặn hỏng cả mặt mình; rồi Nobita thành nữ quỷ tuyết, lạc trong bão ở núi sau.
+0389	Căn cứ bí mật bảo vệ thế giới / Đạp xe bốn chiều	Nobita xây căn cứ dưới lòng đất để canh chừng cả phố, rồi cưỡi Xe Ba Bánh Bốn Chiều đuổi theo nhóm Jaian đi đạp xe.
+0390	Thợ săn khủng long	Nobita và Doraemon về kỷ Phấn Trắng săn khủng long với một hướng dẫn viên khó tính, và Nobita phải làm mồi nhử.
+0391	Valentine với mochi và sumo / Khu trượt tuyết thu nhỏ với Shizuka	Mochi chơi chữ khiến Nobita phải đấu sumo với Jaian; rồi Nobita làm khu trượt tuyết trong vườn cho Shizuka.
+0392	Người giàu hơn Suneo / Bánh bao Giống Thú Cưng	Suneo thua độ giàu của bạn mới Bill nên tiêu bạt mạng bằng Séc Tương Lai; rồi cả bọn tìm mẹ cho một chú mèo con.
+0393	Siêu cặp sách vô địch / Hộp Con Ngao	Cặp sách của Nobita đấu với cặp của Suneo và Jaian; rồi Hộp Con Ngao giấu mọi thứ dưới đất, kể cả mẹ.
+0395	Trạm vũ trụ bằng thùng các-tông	Nobita làm trạm vũ trụ từ thùng các-tông, rồi phải ra ngoài không gian cứu Jaian và Suneo bị trôi đi.
+0396	Trị Jaian hay cướp đồ / Chuyển nhà đi khắp nơi	Bình xịt làm đồ vật tự về chỗ cũ để trị Jaian; rồi cả căn nhà chuyển đi khắp nơi và mẹ bị bỏ lại trong rừng.
+0397	Ô chung đôi / Tìm thủ phạm bằng cỗ máy thời gian / Đồng Hồ Bứt Rứt	Chiếc ô làm người bên trái yêu người bên phải, vụ kính lớp học bị vỡ, và Đồng Hồ Bứt Rứt cho đập phá thoải mái.
+0398	Gậy tách đôi dòng sông / Phiếu Trả Đũa	Cây gậy tách nước đưa cả nhóm xuống đáy hồ tìm tiền vàng; rồi Nobita dùng Phiếu Trả Đũa để đấm lại Jaian.
+0399	Cưỡi cá heo du ngoạn biển / Robot An Ủi	Cả nhóm biến cá heo thành du thuyền và tìm đàn cho nó; rồi Robot An Ủi nuông chiều Nobita đến mức tương lai đáng lo.
+0400	Jaian bay tới rồi! / Cỏ Quên Đi	Cây vợt giao hàng đánh Jaian bay qua bay lại khắp phố; rồi Nobita dùng Cỏ Quên Đi để trốn Jaian.
+0401	Trận không chiến của chúng mình / Thuốc Nikumenain	Cả nhóm lái máy bay mini đua quanh phố; rồi Nobita uống thuốc không ai ghét được, nhưng uống nhầm.
+0402	Nhà Nobi ở tầng ba mươi / Cây quà tặng / Video Nước	Căn nhà lên tận tầng 30, cây quà mọc ra khoai nướng cho sinh nhật Shizuka, và dòng nước kể lại chuyện người anh bỏ nhà đi.
+0403	Ấm May Mắn / Lò nướng thú bông / Cải trang người lớn	Nobita tin sái cổ chiếc ấm giả, làm rái cá bông tặng Shizuka, rồi giả người lớn đi uống cà phê.
+0404	Bảy giờ sẽ có chuyện xảy ra / Gậy Hộp Hù Dọa / Bạn mới Tame	Nobita phải thú nhận bài 0 điểm lúc 7 giờ, đi hù cả phố, rồi gặp cậu bạn còn kém hơn mình.
+0405	Thủy cung trong phòng khách / Tinh Tinh Tiền Công / Radar Lướt Qua Nhau	Cá thu nhỏ bơi trong nhà, tinh tinh trả công cho việc vặt, và Nobita mãi không gặp được Shizuka.
+0406	Nhìn thấu lòng đất / Máy Quay Ẩm Thực / Sinh nhật Jaian	Nobita soi lòng đất tìm heo đất rồi cứu người trên núi, giúp quán cà ri ế khách, và lo sinh nhật Jaian.
+0407	Chụp tớ đi! Máy ảnh mê mặt đẹp / Nối từ biến hình / Kéo Cắt Bóng	Máy ảnh chỉ chụp người đẹp, trò nối từ hóa thành quái vật hồ Loch Ness, và cái bóng muốn chiếm chỗ Nobita.
+0408	Cắt một miếng biển mang về / Găng tay Chạm / Kẹo nhịn ăn	Nobita cắt biển mang về vườn tập bơi, chạm một cái là đẩy việc cho người khác, rồi học cách quý đồ ăn.
+0409	Lề mề với cuống cuồng / Giấc mơ đập dưa / Hồn về ngày xưa	Thuốc Quick và Slow làm nhịp sống đảo lộn, Nobita mơ đập dưa hấu, rồi hồn bay về hồi còn là em bé.
+0410	Đặc biệt lễ hội mùa hè: Dàn nhạc tâm trạng / Bộ nướng BBQ / Chuyến tàu cướp biển	Dàn nhạc đệm theo cảm xúc của Nobita, rồi cả nhóm lên tàu cướp biển đi tìm kho báu của Vasco da Gama.
+0411	Nobita khóc là trời mưa / Đi thám hiểm rừng nhớ mang giấy gấp	Thời tiết đổi theo tâm trạng của Nobita; rồi cả nhóm vào rừng tìm bọ hung với đồ gấp giấy biến thành thật.
+0412	Nén hương gọi ma / Tin đồn nở khắp phố	Nobita gọi ma dọa bạn; rồi hoa tung tin đồn lan nhầm thành "Nobita thích Jaiko".
+0413	Jaian trả ơn / Lắp ráp hòn đảo phương nam	Jaian đội Mũ Trả Ơn tử tế đến phát sợ; rồi máy ảnh biến cả hòn đảo thành mô hình lắp ráp.
+0414	Đặc biệt sinh nhật Doraemon: Chuyến tàu bí ẩn	Nhà Nobita thành tàu hỏa đi tới ga bí mật, giữa đường bị nhà sưu tập Mosaro cướp mất toa tàu.
+0415	Đèn Đêm / Chiến dịch giải cứu thỏ	Cả nhóm cắm trại đêm ngay giữa ban ngày; rồi giúp gia đình thỏ ở núi sau thoát khỏi Jaian và Suneo.
+0416	Lãnh chúa Nobita / Buổi hòa nhạc của côn trùng mùa thu	Nobita làm lãnh chúa với gia thần robot quá trung thành; rồi uống nhầm lon tiếng dế và hát tiếng côn trùng.
+0417	Bóng Chìm / Nobita thẩm định báu vật	Quả bóng làm mọi thứ chìm xuống đất, kể cả nhà Jaian; rồi Máy Cầm Đồ định giá từng món Nobita mang đến.
+0418	Halloween hoàng tử ếch / Chiếc kéo Quyết Đoán	Phù thủy Shizuka biến Nobita thành ếch; rồi tiếng kéo giúp Jaiko dám gửi truyện đi dự thi.
+0419	Đàn cá thu đao nổi loạn / Quả hồng ngày xưa	Đàn cá thu đao thuần hóa làm loạn cả phố; rồi Nobita về 30 năm trước hái hồng và gặp bố hồi nhỏ.
+0420	Đi ngắm lá đỏ / Mẹ thành học sinh tiểu học	Đôi giày biến thành đủ loại xe đưa cả nhóm lên núi Takai; rồi mẹ hóa bé Tamae đi theo Nobita tìm bài kiểm tra.
+0421	Muốn ăn nấm matsutake! / Đá tớ đi! Ngựa Tái Ông	Cả nhà lên núi sau hái nấm giả; rồi con ngựa đá một phát là đổi họa thành phúc.
+0422	Bút Sáp Đồ Thật / Túi Cảm Cúm	Ông họa sĩ ngạo mạn bước ra từ tranh chiếm luôn nhà; rồi Nobita gom cảm của mẹ để giả bệnh trốn bài tập.
+0423	Bắt lấy tên trộm Nobita! / Cô bạn cau có	Trò cảnh sát bắt trộm bằng bảo bối; rồi Nobita kết bạn với Musuko lúc nào cũng cau có.
+0424	Nghiện giọng hát Jaian / Pizza và gyoza trên trời đêm	Cả bọn không bỏ nổi tiếng hát Jaian; rồi Nobita xếp chòm sao Pizza và Gyoza làm người vũ trụ nổi giận.
+0425	Thoát khỏi bánh kem Giáng sinh khổng lồ / Trượt băng thì phải đến kỷ băng hà	Nobita bị kẹt trong bánh kem, Doraemon và Dorami thu nhỏ đi cứu; rồi cả nhóm trượt băng cùng cô bé Gonne.
+0426	Đặc biệt giao thừa 2015: Dry Light / Thi bài karuta / Bỏ nhà đi / Miếng dán nóng lạnh	Nobita bán ánh nắng, học thơ karuta bằng Bánh Mì Ghi Nhớ, rồi bỏ nhà đến làm ở khách sạn cũ Tsuzureya.
+0427	Đại chiến Genpei: Cứu lấy tiểu thư Shizuka!	Cả nhóm lạc về thời Heian, gặp Yoshitsune và Benkei, rồi phi ngựa xuống vách Hiyodorigoe cứu Shizuka.
+0428	Thức Ăn Giống Hệt Chủ / Người lâu ngày gặp lại	Động vật khắp phố mang mặt người; rồi chiếc vali giúp mọi người gặp lại người xưa, nhưng Nobita bị quên mất.
+0429	Bí ẩn tượng đất Nobita / Phòng số bốn	Túi rác siêu không gian dẫn về thời Jomon; rồi Nobita thử sống tự lập trong căn phòng kỳ lạ.
+0430	Tớ là Mari đây / Máy Dịch Chỗ	Nobita đổi chỗ với thần tượng Marui Mari; rồi chuyển vết bẩn trên truyện của Jaian đi chỗ khác.
+0431	Đang yêu!? Bánh quy biến hình / Kính Nhìn Ý Định	Doraemon hẹn hò nhầm với con chuột tưởng là Mii-chan; rồi chiếc kính cho biết ai sắp làm gì.
+0432	Máy đổi chất liệu / Người tuyết không quên	Kính thành sắt, tường thành cao su, bắt luôn cướp ngân hàng; rồi người tuyết quay lại tìm Jaian.
+0433	Nobita quan lẩu khó tính / Máy Xuống Khỏi Trái Đất	Nobita chỉ huy nồi lẩu cho đến khi mẹ Jaian xuất hiện; rồi trượt tuyết giả và trôi mãi về phía tây.
+0434	Đặc biệt 2 tiếng: Shin ở Hokuriku / Nobita và những hiệp sĩ không gian	Shin gặp nữ gián điệp trên tàu Shinkansen; rồi nhóm Nobita quay phim siêu anh hùng và cứu hành tinh Pokkuru thật.
+0435	Safari động vật tưởng tượng	Doraemon làm thêm ở safari, kỳ lân hồng Momo vừa ra đời thì bọn săn trộm kéo đến.
+0436	Đặc biệt: Cờ xúc xắc với người vũ trụ / Thẻ Vạn Năng	Nobita chơi cờ cứu Trái Đất với người ốc sên Namera; rồi dùng thẻ đi khắp nơi miễn phí và gặp Hoshino Sumire.
+0437	Đôi đũa dài ra mãi / Máy gom từng mẩu nhỏ	Nobita luyện Siêu Đũa rồi đấu với Jaian; sau đó gom mỗi nơi một mẩu khắp Nhật Bản thành bánh rán khổng lồ.
+0438	Cây đậu lên mây / Huy hiệu đào hoa	Trên mây có nhà của "người khổng lồ"; rồi Nobita đeo huy hiệu đào hoa để làm Shizuka ghen.
+0439	Thảm Bay Loại Mỏng / Chim săn tin	Tấm thảm mỏng thành áo của Shizuka, cứ nghe tiếng "bay" là bay; rồi chim Sakidori đi săn tin khắp phố.
+0440	Bạn mình là cá heo to? / Thang giấc mơ	Nobita tưởng cá voi sát thủ là cá heo; rồi trèo vào giấc mơ để trả đũa Jaian và Suneo.
+0441	Máy Làm Hướng Dẫn / Thám tử giẻ lau Nobita	Ai cũng có sách hướng dẫn, của Shizuka dày cộp; rồi Nobita lau gương tìm kẻ giẫm mầm hoa của Jaian.
+0442	Miếng Dán N・S / Viên ngọc trai của Shizuka	Nam châm giúp Nobita chạy tiếp sức với Usami Bolt; rồi cả nhóm nuôi ngọc trai thay chuỗi hạt bị đứt.
+0443	Ghép lại mặt khách / Ba vạn dặm tìm mẹ	Nobita ghép mặt khách lạ, hóa ra là tên trộm; rồi uống thuốc xong không sao gặp được mẹ.
+0444	Mũ Esper / Chuyện chiếc ô dễ thương	Nobita diễn ảo thuật bằng siêu năng lực; rồi chiếc ô vàng bị bỏ quên tự tìm đường về nhà.
+0445	Thiên nhiên hùng vĩ trong phòng / Nhang Nhập Hội	Căn phòng ngày mưa thành núi rừng thu vé 10 yên; rồi làn khói giúp ai cũng được cho nhập hội.
+0446	Người khổng lồ bơm hơi / Đôi Mắt Triệu Vôn	Doraemon làm giả người khổng lồ để trị Jaian; rồi chỉ cần chớp mắt là ai cũng mê Nobita.
+0447	Không được! Biển Báo Cấm / Giấy Thần Hộ Mệnh	Nobita cắm biển cấm khắp nơi rồi tự đông cứng; sau đó lấy nhầm Giấy Thần Xui Xẻo.
+0448	Đi tour khủng long nào! / Miếng Dán Ngủ Gật	Cả nhà trúng thưởng về kỷ Phấn Trắng mà bố mẹ không hay biết; rồi Nobita vừa ngủ vừa làm bài, đi chợ.
+0449	Chuyến phiêu lưu của Nobita 3 cm	Cả nhóm thu nhỏ, trôi theo dòng suối, gặp bọ ngựa rồi cứu con quạ mắc dây câu.
+0450	Bể bơi nhà mình là Thái Bình Dương / Tái chế thành ma	Bồn tắm rộng như đại dương; rồi đồ Suneo vứt đi hóa thành ma đòi nợ.
+0451	Thú thế thân đi biển / Quạt ba tiêu	Nobita sốt nằm nhà điều khiển thú thế thân đi biển cùng Shizuka; rồi quạt ra đủ loại gió để lướt.
+0452	Hạ gục bằng câu chơi chữ! / Máng trượt nước núi sau	Câu chơi chữ nào cũng thành thật, bố cứu cả Trái Đất; rồi máng trượt nước dài từ núi xuống tận trường.
+0453	Quái ngư trong vũng nước / Nhà của người vũ trụ	Nobita thi câu cá với nhà Suneo ngay ở vũng nước; rồi rình căn nhà tây nghi có người vũ trụ.
+0454	Biến mọi thứ thành đồ chơi / Miếng dán đổi nhân vật	Nobita trêu người bằng đồ chơi để trả đũa Suneo; rồi dán vào là thành mọt sách, nghệ sĩ hay nhà vô địch.
+0455	Đặc biệt sinh nhật Doraemon: Công viên trên khinh khí cầu	Công viên bay do thiên tài Nobita thiết kế bị chú hề Jester chiếm, cả nhóm tìm mã bí mật để cứu.
+0456	Đèn Tiểu Sử / Mũi tên tìm người cần	Nobita gọi vĩ nhân ra khỏi sách, cho Musashi đấu Quan Vũ; rồi tìm chủ mới cho chiếc xe và chú mèo con.
+0457	Shizuka vòi voi / Công Tắc Đổi Phòng	Shizuka thành Mặt Nạ Voi bảo vệ các bạn nữ; rồi Nobita đổi phòng với thần tượng đúng lúc lên tivi.
+0458	Xào xạc! Hái trái cây dưới lòng đất / Rào Chắn	Shizuka đào tìm khoai nướng dưới núi sau; rồi Nobita dựng rào chắn mà vẫn bị Jaian và Suneo lừa.
+0459	Kim ép xẹp / Vệ sĩ vô hình	Nobita ép xẹp mọi thứ để mở bãi đỗ xe 10 yên; rồi robot Vệ Sĩ Trong Bóng canh Shizuka ở nhà một mình.
+0460	Con ma Pandora / Ăng-ten báo trước	Chiếc hộp không được mở suốt 24 tiếng đêm Halloween; rồi ăng-ten bắt mọi người chuẩn bị đủ thứ lạ.
+0461	Khí Sửa Thói Quen / Nhiệt huyết! Bóng ném	Nobita sửa tật xấu của cả nhà; rồi ra sân thay Jaian bị thương đấu với đội Super Dodgers.
+0463	Máy tập lái tên lửa / Câu lạc bộ fan Jaian	Nobita lái đĩa bay nhỏ thám hiểm trong nhà như ngoài vũ trụ; rồi bị bắt viết thư hâm mộ Jaian.
+0464	Khăn Siêu Anh Hùng / Trứng Cúc Cu	Nobita thành siêu nhân nhưng chẳng có kẻ xấu nào; rồi chui vào trứng để làm con nhà người khác.
+0465	Trượt băng ở Nam Cực / Lịch Đổi Ngày	Cơn giận của Jaian phá núi băng cứu chim cánh cụt; rồi Nobita đổi lịch để được quà Giáng sinh sớm.
+0466	Tuyết cho đêm Giáng sinh / Xem vận số đồ vật	Nobita tưởng mình làm tuyết rơi nên è cổ xúc tuyết; rồi dán nhầm vận số, đi đâu cũng gặp nạn.
+0467	Đặc biệt giao thừa 2016: Nobita và công chúa thời Chiến Quốc / Perman và tớ / Hoshino Sumire	Nobita về thời Chiến Quốc giúp tổ tiên lười biếng cứu công chúa Shizu. Phần sau của tập chưa có phụ đề.
+0468	Thang máy xuyên Trái Đất / Dây dắt tìm chiếc còn lại	Cả nhóm xuyên Trái Đất 42 phút sang Brazil đón đầu Suneo; rồi đi tìm găng tay, tất bị mất một chiếc.
+0469	Sợi dây nghe tiếng sáo / Miếng Dán Anh Em	Sợi dây làm theo tiếng sáo nhưng hay gây họa; rồi Nobita thử làm em trai của Jaian.
+0470	Quần Tarzan / Huy hiệu theo dõi	Nobita đu dây, gọi thú bằng tiếng hét rồi đưa sư tử về châu Phi; sau đó dùng radar quản lý đội bóng.
+0471	Chàng Tí Hon Nobita diệt quỷ / Cặp bác sĩ	Nobita bé xíu ra trận ở lễ ném đậu trường mẫu giáo; rồi làm bác sĩ, chỉ mong được khám cho Shizuka.
+0472	Sô-cô-la Trái Tim / Độc lập! Nước Nobita	Sô-cô-la làm cả lớp chung một lòng trị Jaian, rồi kéo cả phố đến nhà Shizuka; sau đó Nobita lập nước riêng để khỏi đi học.
+0473	Boomerang Cảm Giác Mạnh / Lời tiên tri: ngày tận thế	Nobita thử thách lòng can đảm; rồi nhật ký mật mã của Doraemon bị tưởng là sách tiên tri tận thế.
+0474	Tuyết và khủng long / Gửi bạn Nijitani Yumeko	Cả nhóm giúp khủng long con có lông tìm mẹ ở Alaska thời tiền sử; rồi Nobita giả làm con gái để kết bạn qua thư.
+0475	Phim: Nobita và nước Nhật thời nguyên thủy (bản mới)	Cả nhóm bỏ nhà đi, dựng thiên đường ở Nhật Bản 70 nghìn năm trước và cứu tộc của cậu bé Kukuru. Đầu tập có 3 truyện ngắn của Shin.
+0476	Paopao đi lạc	Nobita nuôi chú voi hồng Paopao đến từ ngoài vũ trụ rồi đưa nó về quê.
+0477	Đặc biệt: Đại điều tra lửng chó / Viên Chạy Trốn Kiểu Động Vật / Ăn, hát, ngắm hoa sinh học	Doraemon bị lửng chó nhận làm anh; Suneo uống thuốc thành chồn hôi; ngắm hoa trong nhà. Phần sau của video là phim Shin, không có phụ đề.
+0478	Chào mừng đến lâu đài giả / Vụ án con ma mắt miệng	Nobita cùng lúc đón thầy ở nhà giả và Shizuka ở lâu đài giả; rồi cho mắt và miệng đi ăn vụng, đọc trộm.
+0479	Thuốc nhỏ mắt tàng hình / Ăn bằng mắt	Nobita tưởng mình tàng hình nên lẻn vào nhà Jaian; rồi chỉ nhìn sách nấu ăn mà cả nhà no căng.
+0480	Dã ngoại sao Hỏa / Telepa-shii	Cả nhóm lên sao Hỏa tìm người sao Hỏa giữa bão cát; rồi Nobita nghĩ gì ai cũng nghe thấy.
+0481	Bắt lấy mẹ! / Thùng rác bốn chiều	Ngày của Mẹ, con mèo lại chui vào người mẹ; rồi Nobita dẫn Shizuka đi núi bằng toàn bảo bối hỏng.
+0482	Mũ Tự Tin / Mặt Nạ Trường Học là ai?	Nobita tự tin quá mức làm phiền cả khu phố; rồi một gia sư bí ẩn ép cậu học, hóa ra là người rất quen.
+0483	Nobita và kiến chúa	Nobita cứu một nàng kiến, dõi theo vương quốc của nó rồi cùng cả nhóm thu nhỏ chui vào tổ kiến.
+0484	Búa Quên / Hưởng vận may với Ayakarin	Nobita giúp một ông chú mất trí nhớ tìm lại mình là ai; rồi dùng Ayakarin để hưởng lây vận may của người khác.
+0485	Uraomotex / Bí ý! Bài hát mới của Jaian	Uraomotex làm lộ mặt trái của Suneo; rồi cả nhóm tìm cách để Jaian không kịp có bài mới trong ngày sinh nhật.
+0487	Quà kèm tạp chí 100 năm sau / Hoa Hồng Gỡ Gai khó ở	Nobita chơi bộ quà kèm của tạp chí thế kỷ 22; rồi nhờ Hoa Hồng Gỡ Gai làm hòa với Shizuka.
+0488	Máy Quay Nhà Hát Kinh Điển / Gối Ba Năm Netarou	Shizuka ốm nên Nobita phải đóng vai Juliet; rồi cứ ngủ là nghĩ ra cách cứu núi sau khỏi sân golf.
+0489	Bơi trong phòng / Phố đêm là đáy biển	Nobita tập bơi trong nhà rồi mắc kẹt trong nước; ban đêm cả khu phố thành đáy biển để lặn cùng Shizuka.
+0490	Tớ là Mini-Dora / Con voi và bác	Mini-Dora thay Doraemon lên núi cùng cả nhóm; rồi Nobita và Doraemon về thời chiến cứu chú voi Hanao.
+0491	Chiến tranh vũ trụ trên gác mái	Robot RO-BO nhờ Nobita và Doraemon cứu công chúa Are khỏi tay Akanbeda, kẻ đóng căn cứ trên một gác mái.
+0492	Cố lên! Nhà Ma / Bộ Robinson Crusoe	Doraemon gọi ma thật đến dọa ông Kaminari mà ma lại sợ ông; rồi Nobita và Shizuka dạt vào đảo hoang.
+0493	Nông trại bánh kẹo / Khu rừng đang sống	Nobita nuôi sô-cô-la ở bãi đất trống; rồi thân với núi sau đến mức không muốn về nhà nữa.
+0494	Kim tự tháp bí ẩn!? Đại phiêu lưu Ai Cập	Cả nhóm giúp vị Pharaoh nhỏ tuổi Nemuses giành lại ngai vàng từ tay Waruehebu ở Ai Cập cổ đại.
+0495	Đồng Hồ Lịch Trình / Bộ Tập Luyện Nin Nin	Doraemon bị chiếc đồng hồ đuổi bắt làm theo lịch của Nobita; rồi Nobita tập làm ninja và hóa thành cóc.
+0496	Nuôi mèo Nobita không? / Cowbot Thợ Săn Giải Thưởng	Doraemon và Nobita đóng giả mèo để mẹ chịu nuôi Kuro; rồi robot cao bồi bắt đúng người mình cần, đổi lấy đồ thưởng.
+0497	Thuốc Nhân Đôi / Trường Vận Động Cưỡng Ép	Bánh hạt dẻ cứ 5 phút lại nhân đôi, ăn mãi không hết; rồi cả ngôi trường biến thành sân tập khổng lồ.
+0498	Mii-chan tuyệt vời / Cô bé phép thuật Shizu-chan	Doraemon phải lòng một chú mèo đồ chơi; rồi Shizuka cưỡi chổi bay đi giúp người gặp khó.
+0499	Hoàng đế cởi truồng!? Áo Giáp Ultra / Cô bé giày đỏ	Bộ áo giáp mà kẻ ngốc không nhìn thấy; rồi Nobita quay về quá khứ trả chiếc giày đỏ cho Non-chan.
+0500	Kumonoiton / Chiến dịch cầu hôn	Tơ nhện giăng thành sân chơi trên trời; rồi Nobita và Doraemon về 12 năm trước xem bố hay mẹ cầu hôn trước.
+0501	Thám tử lá cây Nobita / Lãnh chúa thế kỷ 21	Nobita nhìn qua lá cây để tìm thủ phạm thật, giải oan cho Doraemon; rồi một vị lãnh chúa đi lạc sang thời nay.
+0502	Đại phát minh bằng Máy Phát Minh / Chuyện bí mật bằng đại bác	Giận nhau với Doraemon, Nobita tự chế bảo bối; rồi khẩu đại bác bắn lời nhắn làm lộ bí mật cây sung.
+0503	Thế giới không có gương / Xịn hay bét! Thẩm định kho báu tương lai	Không ai biết mặt mình trông thế nào; rồi Nobita làm thợ thẩm định, xem đồ vật sau này đáng giá bao nhiêu.
+0504	Giáng Sinh trong ngôi nhà bánh kẹo / Quá đà! Máy Thực Hiện Điều Ước	Cả nhóm thu nhỏ vào ngôi nhà bánh kẹo rồi mắc kẹt bên trong; rồi điều ước ăn mì Sapporo thành sự thật theo cách rắc rối.
+0505	Xúc Xắc Mười Hai Con Giáp / Tivi Giấc Mơ / Fuuko, bé bão	Gieo xúc xắc là hóa thành con giáp; Nobita chiếu giấc mơ của bạn bè lên tivi; và chiếu lại chuyện cơn bão con Fuuko.
+0507	Tay súng Nobita	Nobita một mình đến miền Tây nước Mỹ và phải bảo vệ thị trấn của chị Bess trước băng Wild Punch.
+0508	Viking muốn gì được nấy / Jack, Betty và Jenny	Lên thuyền Viking là ai cũng phục vụ; rồi con búp bê Jack của Shizuka mất tích và được tìm thấy bên Betty.
+0509	Trứng Nhân Vật Hư Cấu / Chiến dịch điệp viên Dora Dora	Lọ Lem, Lupin và người hùng Mightyman chui ra từ quả trứng giúp Nobita; rồi hai cậu làm điệp viên đi lấy trộm bài kiểm tra.
+0510	Tình yêu của Roboko / Nguy to! Bài kiểm tra của Suneo	Cô bạn robot yêu Nobita quá mức và ghen dữ dội; rồi Suneo tìm mọi cách giấu bài kiểm tra điểm kém.
+0511	Robot tí hon / Thám hiểm vũ trụ!? Hành tinh Urayama	Các chú robot tí hon làm hộ mọi việc trong lúc Nobita ngủ; rồi cả nhóm đi thám hiểm một hành tinh trông quen lắm.
+0512	Jaian đấu với Jaian Máy / Chuyện bị cáo véo	Robot Jaian Máy đối đầu với Jaian thật; rồi một bảo bối biến các câu ví von như "đỏ mặt vì nói dối" thành cảnh thật trước mắt.
+0513	Gulliver phiền phức / Chuyến bỏ nhà dài đằng đẵng của Nobita	Nobita đến hành tinh người tí hon để làm anh hùng nhưng chỉ gây rối; rồi cậu bỏ nhà đi, và với mẹ thì thời gian dài gấp mấy lần.
+0515	Đảo giấu vàng vừa phải	Chú cá heo Hodoho dẫn cả nhóm đi phiêu lưu "vừa phải" tìm kho báu, nhưng Jaian lại muốn hồi hộp hơn.
+0516	Giành lại bằng mèo điều khiển! / Bộ đồ Fukuroman / Tìm thấy Tsuchinoko rồi!	Điều khiển chú mèo Kuro lấy lại đồ chơi cho Suneo; Nobita làm siêu anh hùng Fukuroman; rồi đi tìm con rắn huyền thoại để ghi tên vào lịch sử.
+0517	Bánh quy biến hình động vật / Súng tia tiến hóa thoái hóa	Vị khách của mẹ ăn nhầm bánh quy biến thành động vật; rồi Nobita muốn cho bố tiến hóa thành người tương lai.
+0518	Ấm trà Dora thần kỳ / Cả đời một lần được 100 điểm…	Doraemon lạc về thời xưa và bị tưởng là lửng chó yêu quái; rồi Nobita định dùng Bút Chì Máy Tính trong giờ kiểm tra.
+0519	Công viên sinh vật nguy hiểm núi sau / Dây cương phi ngựa	Các con vật nguy hiểm thoát khỏi từ điển, cả nhóm phải đi bắt lại; rồi sợi dây cương biến con gì cũng thành ngựa.
+0520	Đổi mẹ cho nhau / Đệm ngồi cũng có linh hồn	Nobita, Shizuka và Suneo đổi mẹ cho nhau; rồi Gậy Linh Hồn làm đồ vật biết nói, biết giận.
+0521	Nobita là con duy nhất trên thế giới / Băng Đường Chân Trời	Nobita được bảo vệ như loài vật quý hiếm; rồi cuộn băng mở ra vùng đất rộng đến tận chân trời.
+0522	Nininja! Nhà ninja đầy cạm bẫy / Vòng tình bạn	Robot ninja trông nhà đặt bẫy khắp nơi, bắt nhầm cả bố và khách; rồi Nobita dùng Vòng Tình Bạn để làm quen với Mizue.
+0523	Hè rồi! Lên núi thôi! Nhà Nobi đi cắm trại / Robot ăn liền	Quên mang lều nên Nobita vẽ ra mọi thứ bằng Sơn Lập Thể; rồi cậu nặn robot tí hon để bắt chúng làm bài tập và nhổ cỏ.
+0524	Đèn Trái Tim / Khổ như người gọi mưa	Đèn Trái Tim làm cảm xúc của mỗi người bùng cháy; rồi Nobita và Doraemon xua mưa để bố được chơi golf trong Ngày của Bố.
+0525	Bài hát ru của Jaian / Nâng cấp cho tao	Jaian phải trông một em bé khóc mãi không nín; rồi Thuốc Nâng Cấp làm mọi thứ xịn hơn, kể cả Jaian.
+0526	Mở đài truyền hình rồi / Súng đặt mình vào vị trí người khác	Nobita và Dorami mở đài truyền hình tại nhà; rồi khẩu súng đổi chỗ người bắt nạt với người bị bắt nạt.
+0527	Vui cùng Máy Ghi Trải Nghiệm / Quỹ Mồ Hôi	Nobita đi gom trải nghiệm vui của mọi người; rồi cậu đổ mồ hôi làm việc để đổi lấy chiếc xe điều khiển.
+0528	Câu sao trên dải Ngân Hà / Ngôi sao điều ước	Đêm Thất Tịch, Nobita đi câu một ngôi sao tặng Shizuka; rồi ngôi sao điều ước nghe nhầm hết lời mọi người.
+0529	Kính Thử Gan / Giấy gấp sinh vật	Đeo kính vào là phố xá thành đường thử gan đầy ma; rồi những con vật gấp bằng giấy cử động như thật.
+0530	Tuyệt cảnh! Mì somen trôi trong vườn thu nhỏ / Một nửa của một nửa của một nửa…	Nobita ăn mì somen trôi trên những con sông lớn nhất thế giới; rồi cậu tự chia đôi mình mãi đến khi bé tí.
+0531	Viên Nang Tình Bạn / Người yêu của Jaiko là Nobita?	Suneo dùng viên nang để giành Doraemon làm bạn thân; rồi Jaian tin rằng em gái mình thích Nobita.
+0533	Gương Nói Dối / Tiệm 10 yên bán mọi thứ	Tấm gương nịnh ai cũng đẹp nhất thế giới làm cả khu phố mê mẩn; rồi cửa hàng tí hon chỉ cần 10 yên là mua được đủ thứ.
+0535	Sinh nhật Doraemon: Cá voi và hòn đảo ống huyền ảo	Con cá voi cô đơn đưa nhóm bạn về hòn đảo 7000 năm trước, nơi Pito và Nana đang tìm cách cứu mọi người khỏi núi lửa.
+0536	Bài hát của Doraemon / Máy tạo sơ đồ quan hệ	Doraemon bỗng mê hát dở như Jaian và mở liveshow; rồi Nobita đổi quan hệ của mọi người, thành bố của chính bố mình.
+0538	Nobita phù thủy / Nhà Nobi, chuyến suối nước nóng trong mơ	Nobita tự viết thần chú để dùng phép thuật; rồi cả nhà đi khách sạn suối nước nóng mà không cần ra khỏi nhà.
+0539	Keo Hợp Thể / Tiến lên! Nobitaman	Nobita và Doraemon hợp thể với chó, quạ để tìm chiếc trực thăng đồ chơi; rồi đến một hành tinh nơi hai cậu mạnh như siêu nhân.
+0540	Bộ Soda Đủ Loại / Hộp Ma Thuật	Uống soda là thắng, thua hay được yêu, bị ghét; rồi Nobita thò tay chân qua chiếc hộp để đòi Jaian trả truyện.
+0532	Chui qua khung tranh ra biển / Robot chó Chukenpa	Cả nhóm chui qua một khung tranh để ra bãi biển rồi suýt không về được; rồi chú chó robot trung thành bảo vệ Nobita quá nhiệt tình.
+0534	Khóa học thành tiên dễ ợt / Kim Cương Vận Xui	Nobita lên núi tu luyện với ông tiên robot để cưỡi mây; rồi viên kim cương đẩy vận xui của cậu sang người đang giữ nó.
+0537	Chạy đi! Chạy mượn đồ xuyên thời gian / Bom Ngốc	Hội thao có trò mượn đồ ở khắp các thời đại; rồi quả bom khiến ai trúng cũng làm trò ngốc nghếch.
+0541	Gậy Đồng Đội / Loa Nói Sau Thành Thật	Nắm chung cây gậy là hai người thành cộng sự ăn ý; rồi những lời nói dối của Suneo lần lượt thành sự thật.
+0542	Sao băng của Nobita / Áo Khoác Quá Lên	Nobita tự làm sao băng thả khắp bầu trời đêm; rồi chiếc áo khoác biến chuyện nhỏ xíu ngoài phố thành cuộc phiêu lưu thót tim.
+0543	Lò sưởi Doraemon / Một đêm hồng ra quả	Máy Cơ Khí Hóa biến người thành lò sưởi hay máy bay; rồi Nobita đi tìm lại quả hồng ngày bé cho hai anh em chú Nobiro.
+0544	Nhờ Làm Tiếp Nhé / Thức trưa bằng Bốt Giá Như!?	Việc đang làm dở thì nhờ người khác làm tiếp; rồi Nobita đổi ngày với đêm cho nhau để được thức khuya thoải mái.
+0545	Nỗi sợ Bộ Bài Hạnh Phúc / Thiệp Giáng sinh tương lai	Lá bài nào cũng cho một điều ước, nhưng hết bài là bất hạnh ập xuống; rồi cả nhóm chui vào tấm thiệp Giáng sinh của Dorami.
+0546	Kẹo Urashima / Dán nhãn mà chạy trốn!	Ăn kẹo vào là ai được giúp cũng trả ơn mãi không thôi; rồi Nobita nghịch nhãn dán để thoát khỏi Jaian và Suneo.
+0547	Đặc biệt đêm giao thừa: Người tuyết, Kamaitachi Kukku và UFO sao Hỏa	Ba câu chuyện về sinh vật bí ẩn, yêu quái và người ngoài hành tinh, xen giữa là góc giới thiệu những điều kỳ lạ trên thế giới.
+0548	Ma khói trong cây đèn / Món hầm Jaian	Robot Khói nghe lời người chà đèn nhưng làm gì cũng quá tay; rồi cả nhóm phải đi ăn món hầm do Jaian nấu.
+0549	Pyonta trong túi / Ăng-ten Hòa Bình	Chú kangaroo nhỏ trốn trong túi của Doraemon và phải tập cho mạnh lên; rồi chiếc ăng-ten dừng mọi cuộc cãi vã.
+0550	Bóng Bay Lễ Hội / Ném tuyết bằng tuyết ấm	Viết tên lễ hội lên quả bóng là cả phố mở hội; rồi bộ làm thời tiết cho Nobita và bạn bè chơi tuyết mà không thấy lạnh.
+0506	Thần Linh Robot / Kho báu của ông Nobizaemon	Shizuka tốt bụng được Thần Linh Robot ban ba điều ước; và chiếu lại chuyện Nobita về thời Edo tìm kho báu tổ tiên để lại.
+# id<TAB>tên tập<TAB>mô tả một câu. build_data.py gộp vào <Series>.index.json (name, desc).

@@ -12,7 +12,7 @@ The user asked to translate **in this session** (no API key, no paid API). Do no
 ## Per episode
 
 1. Run `python3.11 prep.py ../../<Series>-SongNgu/<Name>.ja.srt`. It takes about 40 s for 1 episode.
-   - Prep several episodes in one command, then translate them one by one.
+   - `prep.py` takes several files in one command. For a batch of 10 or more episodes use the flow in `tools/translate/batch/README.md` instead: translate per subtitle file, carry over, check, then review sheets (`review_sheets.py` cuts its own frames, no `prep.py` needed).
 2. Read `.translate-work/<Name>/lines.tsv`.
 3. Look at the `sheet-XX.jpg` files. Each one shows 40 frames labelled `#idx`, one frame per line.
    - Always look where the scene changes, or where speaker and listener are unclear.

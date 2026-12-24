@@ -6,11 +6,14 @@
   "video_id_regex": "Broadcast (\\d{4})",
   "sub_dir": "../../../Doraemon-JA",
   "sub_include_regex": [
-    "^Doraemon_\\(20(0[5-9]|1[0-3])",
+    "^Doraemon_\\(20(0[5-9]|1\\d)",
+    "^Doraemon \\d{3}\\.srt$",
     "^\\[shincaps\\] Doraemon",
     "^Doraemon \\(2005\\) - Broadcast",
     "Latter Part \\(2008",
-    "^\\[NanakoRaws\\] Doraemon (Birthday|New Year)"
+    "^\\[NanakoRaws\\] Doraemon (Birthday|New Year)",
+    "^Toshiwasure Da Yo! Doraemon",
+    "^Doraemon Three-Hour"
   ],
   "overrides": {
     "0132": ["Doraemon_(2008.06.27).srt", "Doraemon Latter Part (2008.06.27).srt"],
@@ -18,7 +21,15 @@
              "[shincaps] Doraemon (2005) - 069 (CS-EX1 1440x1080 MPEG2 AAC).srt",
              "[shincaps] Doraemon (2005) - 070 (CS-EX1 1440x1080 MPEG2 AAC).srt"],
     "0196": ["[NanakoRaws] Doraemon New Year's Eve Special (2009) (EX-CS1 1920x1080 x265 AAC).srt",
-             {"file": "Doraemon_(2008.07.25).srt", "to_s": 600}]
+             {"file": "Doraemon_(2008.07.25).srt", "to_s": 600}],
+    "0317": ["[NanakoRaws] Doraemon New Year's Eve Special (2012) (EX-CS1 1920x1080 x265 AAC).srt",
+             {"file": "Doraemon Three-Hour Special On New Year's Eve (2012.12.31).srt", "from_s": 2665, "to_s": 3160}],
+    "0397": [{"file": "Doraemon_(2015.04.10).srt", "from_s": 0, "to_s": 2720}],
+    "0436": [{"file": "Doraemon_(2016.04.01).srt", "from_s": 0, "to_s": 2133}],
+    "0477": [{"file": "Doraemon_(2017.04.07).srt", "from_s": 0, "to_s": 2581}],
+    "0484": ["Doraemon_(2017.06.02).srt"],
+    "0505": ["[NanakoRaws] Doraemon New Year's Eve Special (2017) (EX-CS1 1920x1080 x265 AAC).srt", "Doraemon_(2007.10.26).srt"],
+    "0506": [{"file": "Doraemon 587.srt", "from_s": 683, "to_s": 1384}, {"file": "Doraemon_(2009.01.09).srt", "to_s": 1562}]
   },
   "output_dir": "../../../Doraemon-SongNgu",
   "output_name": "Doraemon-{id}",

@@ -35,13 +35,14 @@ def write_tsv(lines, path):
 def grab(video, t, out):
     if os.path.exists(out):
         return
-    subprocess.run(['ffmpeg', '-v', 'error', '-ss', f'{t:.2f}', '-i', video, '-frames:v', '1',
+    subprocess.run(['ffmpeg', '-v', 'error', '-threads', '1', '-ss', f'{t:.2f}', '-i', video, '-frames:v', '1',
                     '-vf', f'scale={TW}:{TH}', '-q:v', '5', '-y', out],
                    check=False, stderr=subprocess.DEVNULL)
 
 
 def forget_moved(frames_dir, jobs):
-    """Delete saved frames cut at another time (the .ja.srt was re-timed since), so grab() cuts them again."""
+    """Delete saved frames cut at another time (the .ja.srt was re-timed since), so grab() cuts them again.
+    jobs: every line of the episode, also those that need no frame."""
     memo = os.path.join(frames_dir, 'times.json')
     old = {}
     if os.path.exists(memo):
@@ -53,6 +54,20 @@ def forget_moved(frames_dir, jobs):
             os.remove(os.path.join(frames_dir, fn))
     with open(memo, 'w', encoding='utf-8') as f:
         json.dump(now, f)
+
+
+def cut_frames(srt, out, only=None, video=None):
+    """Cut the frame of each line (or of the lines `only`) into <out>/frames. Returns [(idx, path)]."""
+    frames = os.path.join(out, 'frames')
+    os.makedirs(frames, exist_ok=True)
+    jobs = [(i, (s + e) / 2, os.path.join(frames, f'{i:04d}.jpg')) for i, (s, e, _t) in enumerate(load_lines(srt))]
+    forget_moved(frames, jobs)
+    if only is not None:
+        jobs = [j for j in jobs if j[0] in only]
+    video = video or srt.split('.ja.srt')[0] + '.mp4'
+    with ThreadPoolExecutor(8) as ex:
+        list(ex.map(lambda j: grab(video, j[1], j[2]), jobs))
+    return [(i, path) for i, _t, path in jobs]
 
 
 def font(size):
@@ -102,11 +117,7 @@ def main(argv=None):
         return
     if not os.path.exists(video):
         sys.exit(f'video not found: {video} (use --no-frames to skip)')
-    jobs = [(i, (s + e) / 2, os.path.join(out, 'frames', f'{i:04d}.jpg')) for i, (s, e, _t) in enumerate(lines)]
-    forget_moved(os.path.join(out, 'frames'), jobs)
-    with ThreadPoolExecutor(8) as ex:
-        list(ex.map(lambda j: grab(video, j[1], j[2]), jobs))
-    paths = sheets([(i, path) for i, _t, path in jobs], out)
+    paths = sheets(cut_frames(a.srt, out, video=video), out)
     print(f'{len(paths)} contact sheets ({COLS * ROWS} lines each)')
 
 

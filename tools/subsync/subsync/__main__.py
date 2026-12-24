@@ -85,7 +85,7 @@ def _place_video(src, dst, mode):
 def cmd_align(cfg, ids, refined=False):
     from .matching import SubtitleLibrary, anchors, GOOD_SIM
     from .asr import heard_windows
-    from .fit import fit_segments, late_cut, assign, build, cut, join_parts, quality, longest_gap, off_stretch, doubtful_windows
+    from .fit import fit_segments, late_cut, assign, drop_bumpers, build, cut, join_parts, quality, longest_gap, off_stretch, doubtful_windows
     from .subs import write_srt
     vids = C.videos(cfg)
     lib = SubtitleLibrary(C.subtitle_files(cfg), os.path.join(cfg['work_dir'], 'subgrams.json'))
@@ -149,7 +149,7 @@ def cmd_align(cfg, ids, refined=False):
         fits.sort(key=lambda x: (x[0][0] - (0.05 if os.path.basename(x[1]) == before else 0), x[0][1]))
         _, sub, ev, A, segs, offs, inl, mad = fits[0]
         rec['alternatives'] = [os.path.basename(x[1]) for x in fits[1:]]
-        lines = build(ev, offs, vdur)
+        lines = build(ev, drop_bumpers(ev, offs, A if parts else anchors(asr, ev, 0.35)), vdur)
         name = cfg['output_name'].format(series=cfg['series'], id=vid)
         write_srt(lines, os.path.join(cfg['output_dir'], f"{name}.{cfg['language']}.srt"))
         if vid in vids:

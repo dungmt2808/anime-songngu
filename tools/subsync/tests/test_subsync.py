@@ -6,13 +6,14 @@ import sys
 import tempfile
 import unittest
 
+import numpy as np
 import pysubs2
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 from subsync.textnorm import kana, bigrams                       # noqa: E402
-from subsync.fit import fit_segments, late_cut, assign, build, cut, join_parts, quality, longest_gap, off_stretch, doubtful_windows  # noqa: E402
+from subsync.fit import drop_bumpers, fit_segments, late_cut, assign, build, cut, join_parts, quality, longest_gap, off_stretch, doubtful_windows  # noqa: E402
 from subsync.matching import anchors                              # noqa: E402
 from subsync import config as C                                   # noqa: E402
 
@@ -157,6 +158,63 @@ class Fit(unittest.TestCase):
     def test_line_from_material_cut_out_is_still_dropped(self):
         lines = [ev(10, 5, 'A'), ev(112, 3, 'B'), ev(130, 3, 'C')]
         self.assertEqual([t for *_, t in build(lines, [5.0, 105.0, 105.0], vdur=60)], ['A', 'C'])
+
+    def bumper(self, heard=()):
+        """20 story lines to 60 s, a 15 s bumper cut out of the video with the CMs, the next part from 62 s on."""
+        evs = [ev(3 * i, 3, f"a{i}") for i in range(20)]
+        evs += [ev(62, 2, "nazo"), ev(70, 3, "quiz"), ev(74, 3, "answer")]
+        evs += [ev(200 + 3 * i, 3, f"b{i}") for i in range(20)]
+        offs = np.array([0.0] * 23 + [132.0] * 20)      # next part starts at 68 s of the video
+        return evs, drop_bumpers(evs, offs, [(i, offs[i]) for i in heard])
+
+    def test_a_bumper_cut_with_the_cms_does_not_replace_the_next_part(self):
+        evs, offs = self.bumper(heard=[23, 25])
+        texts = [x[2] for x in build(evs, offs, 500)]
+        self.assertEqual(texts, [f"a{i}" for i in range(20)] + [f"b{i}" for i in range(20)])
+
+    def test_a_bumper_that_whisper_heard_stays(self):
+        evs, offs = self.bumper(heard=[21, 22])
+        texts = [x[2] for x in build(evs, offs, 500)]
+        self.assertIn("quiz", texts); self.assertIn("answer", texts); self.assertNotIn("b0", texts)
+
+    def test_the_first_half_of_a_dropped_sentence_goes_too(self):
+        # the bumper starts in a pause of the video: only its second caption overlaps the next part
+        evs = [ev(3 * i, 3, f"a{i}") for i in range(20)] + [ev(64, 3, "tonight→"), ev(67, 3, "a song")]
+        evs += [ev(200 + 3 * i, 3, f"b{i}") for i in range(20)]
+        offs = np.array([0.0] * 22 + [132.0] * 20)      # next part starts at 68 s of the video
+        texts = [x[2] for x in build(evs, drop_bumpers(evs, offs, [(23, 132.0)]), 500)]
+        self.assertEqual(texts, [f"a{i}" for i in range(20)] + [f"b{i}" for i in range(20)])
+
+    def test_a_bumper_on_both_sides_of_the_cms(self):
+        # ad after part a (62-77 s), trailer before part b: only the story lines are in the video
+        evs = [ev(3 * i, 3, f"a{i}") for i in range(20)] + [ev(62, 4, "ad1"), ev(66, 4, "ad2"), ev(71, 4, "ad3")]
+        evs += [ev(180, 3, "t1"), ev(184, 3, "t2"), ev(190, 3, "t3")] + [ev(200 + 3 * i, 3, f"b{i}") for i in range(20)]
+        offs = np.array([0.0] * 23 + [132.0] * 23)      # the trailer lands on the last lines of part a
+        texts = [x[2] for x in build(evs, drop_bumpers(evs, offs, [(18, 0.0), (28, 132.0)]), 500)]
+        self.assertEqual(texts, [f"a{i}" for i in range(20)] + [f"b{i}" for i in range(20)])
+
+    def test_the_last_caption_of_a_trailer_goes_with_it(self):
+        evs = [ev(3 * i, 3, f"a{i}") for i in range(20)]
+        evs += [ev(200, 3, "t1"), ev(204, 3, "t2"), ev(209, 3, "t3"), ev(214, 2, "t4")] + [ev(222 + 3 * i, 3, f"b{i}") for i in range(20)]
+        offs = np.array([0.0] * 20 + [153.0] * 24)      # trailer at 47-63 s of the video, part a ends at 60 s
+        texts = [x[2] for x in build(evs, drop_bumpers(evs, offs, [(18, 0.0), (19, 0.0)]), 500)]
+        self.assertEqual(texts, [f"a{i}" for i in range(20)] + [f"b{i}" for i in range(20)])
+
+    def test_a_whole_programme_corner_between_two_stories(self):
+        # film advert and gymnastics corner of 60 s before part b, one more advert after part a: neither is in the video
+        evs = [ev(3 * i, 3, f"a{i}") for i in range(40)] + [ev(125, 3, "ad1"), ev(128, 3, "ad2")]
+        evs += [ev(300 + 5 * i, 3, f"t{i}") for i in range(11)] + [ev(372 + 3 * i, 3, f"b{i}") for i in range(20)]
+        offs = np.array([0.0] * 42 + [242.0] * 31)      # the corner lands on 58-111 s of the video, b starts at 130 s
+        heard = [(i, 0.0) for i in range(0, 38, 4)] + [(i, 242.0) for i in range(54, 73, 3)]
+        texts = [x[2] for x in build(evs, drop_bumpers(evs, offs, heard), 500)]
+        self.assertEqual(texts, [f"a{i}" for i in range(40)] + [f"b{i}" for i in range(20)])
+        # nothing heard after the corner: too long to guess, nothing goes
+        self.assertFalse(np.isnan(drop_bumpers(evs, offs, heard[:10])).any())
+
+    def test_swapped_stories_are_not_a_bumper(self):
+        evs = [ev(3 * i, 3, f"a{i}") for i in range(40)] + [ev(300 + 3 * i, 3, f"b{i}") for i in range(40)]
+        offs = [-120.0] * 40 + [300.0] * 40             # the video shows b first
+        self.assertFalse(np.isnan(drop_bumpers(evs, offs, [])).any())
 
     def test_reordered_stories_keep_every_line(self):
         # the video shows part B first, then part A
