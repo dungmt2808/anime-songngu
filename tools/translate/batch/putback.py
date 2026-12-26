@@ -10,7 +10,7 @@ for a in sys.argv[1:]:
     p=f'{R}Doraemon-SongNgu/Doraemon-{i}.ja.srt'; v=f'{W}Doraemon-{i}/vi.tsv'
     ja=pysubs2.load(p); vi=rd(v); assert len(vi)==len(ja),(i,len(vi),len(ja))
     shutil.copy(p,f'{S}{i}.srt'); shutil.copy(v,f'{S}{i}.tsv')
-    sub=rep[i]['subtitle']; raw=pysubs2.load(R+'Doraemon-JA/'+sub); rv=rd(f'{W}raw/{os.path.splitext(sub)[0]}/vi.tsv')
+    sub=rep[i]['subtitle']; raw=pysubs2.load(R+'Doraemon-JA/'+sub); rp=f'{W}raw/{os.path.splitext(sub)[0]}/vi.tsv'; rv=rd(rp) if os.path.exists(rp) else {}   # other copy of the file was translated: fill the text by hand
     T={}
     for e in ja: T.setdefault(n(e),[]).append(e.start/1000)
     off={}

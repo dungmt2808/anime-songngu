@@ -7,7 +7,7 @@ k=sys.argv[1]; a,b=(int(x) for x in (sys.argv[2:4] or (0,9999)))
 f=[p for p in glob.glob(_R+'/Doraemon-JA/*.srt') if k in os.path.basename(p)]
 f=[p for p in f if 'KANSAI' not in p and '_alt' not in p] if len(f)>1 else f
 assert len(f)==1,f
-d=f_R+'/.translate-work/raw/{os.path.basename(f[0])[:-4]}'; os.makedirs(d,exist_ok=True)
+d=_R+f'/.translate-work/raw/{os.path.basename(f[0])[:-4]}'; os.makedirs(d,exist_ok=True)
 L=load_lines(f[0]); one=lambda t:t.replace('\n',' / ')
 open(f'{d}/lines.tsv','w',encoding='utf-8').writelines(f'{i}\t{s:.1f}\t{one(t)}\n' for i,(s,_,t) in enumerate(L))
 prev=None; print('##',os.path.basename(f[0]),len(L))

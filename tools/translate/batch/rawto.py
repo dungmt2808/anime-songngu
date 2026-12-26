@@ -1,7 +1,6 @@
 """rawto.py 0338 ...: carry the translation of the matched subtitle file(s) over to the episode's .ja.srt, apply it, list what is still missing"""
-import os as _os; _R=_os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'../../..'))
 import sys,os,json,subprocess
-R=_R+''; T=f'{R}/tools/translate'; sys.path.insert(0,T)
+import pathlib; R=str(pathlib.Path(__file__).resolve().parents[3]); T=f'{R}/tools/translate'; sys.path.insert(0,T)
 from prep import load_lines
 from remap import remap,read_tsv
 rep=json.load(open(f'{R}/.subsync-cache/doraemon-2005/report.json')); rep=rep if isinstance(rep,list) else rep.get('episodes',list(rep.values())); rep={x['id']:x for x in rep}
@@ -10,6 +9,9 @@ ALIAS={f'Doraemon {n}.srt':f'Doraemon_({"" if d[:4]=="2019" else "2018."}{d}).sr
  05.11 05.18 05.25 06.01 06.08 06.15 06.22 06.29 07.06 07.20 07.27 08.03 08.17 08.24 08.31 09.07 09.14 10.12 10.19 10.26 11.02 11.09 11.16 11.23 11.30
  12.07 12.14 2019.01.18 2019.01.25 2019.02.08'''.split())}
 ALIAS['[NanakoRaws] Doraemon Birthday Special 2018 (EX-CS1 1920x1080 x265 AAC).srt']='Doraemon_(2018.09.07).srt'
+# 0554+: here the numbered file was translated
+for d,n in {'2019.04.26':558,'2019.06.14':563,'2019.06.21':564,'2019.06.28':565,'2019.07.05':566,'2019.08.02':568,'2019.08.09':569,'2019.11.09':577}.items():
+    ALIAS[f'Doraemon_({d}).srt']=ALIAS[f'Doraemon_({d})_alt.srt']=f'Doraemon {n}.srt'
 for e in sys.argv[1:]:
     if not rep.get(e,{}).get('subtitle'): print(e,'NO SUBTITLE'); continue
     old=[];vi={}

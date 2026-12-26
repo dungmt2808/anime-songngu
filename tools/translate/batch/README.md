@@ -16,3 +16,5 @@ Các lệnh chỉ dùng cho Doraemon; đổi tên phim thì sửa chữ `Doraemo
 `show.py 0484 12-20` in cặp câu Nhật – Việt. `term.sh 空き地` tra cách dịch cũ.
 
 Tập đã qua `unad.py` hoặc `putback.py` thì **không** `align`/`refine` lại, vì sẽ mất phần sửa tay.
+
+`rawpre.py` điền trước các câu đã dịch ở chỗ khác, `rawmiss.py <ngày> <từ> <đến>` in câu chưa có, `inter.py` tìm câu cảm thán dịch lệch nhau.

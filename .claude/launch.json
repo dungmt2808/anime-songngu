@@ -4,7 +4,7 @@
     {
       "name": "player",
       "runtimeExecutable": "python3.11",
-      "runtimeArgs": ["tools/player/serve.py", "Doraemon-SongNgu", "--port", "8765"],
+      "runtimeArgs": ["tools/player/serve.py", "Doraemon-SongNgu", "Shirokuma-SongNgu", "Haikyuu-SongNgu", "--port", "8765"],
       "port": 8765
     }
   ]
